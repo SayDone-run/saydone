@@ -1,0 +1,33 @@
+# SayDone (saydone.run)
+
+> Open-source (MIT) voice operating layer for macOS, Windows, and Phone Remote (app.saydone.run).
+
+SayDone lets users control desktop applications, browsers, terminals, and messengers by voice in the background without hijacking the mouse cursor.
+
+## Core Capabilities
+- **4-Tier Background OS Control**: Native macOS Accessibility API (AXUIElement) + Windows UI Automation (UIA) + Browser CDP + Shell/Scripts + Smart Vision fallback.
+- **Full-Duplex <150ms Barge-In**: Local Silero VAD + acoustic echo cancellation; interrupt mid-sentence naturally without push-to-talk.
+- **Cross-Platform + E2EE Phone Remote**: macOS (.dmg), Windows (.exe), iPhone/Web PWA (https://app.saydone.run), Android (.apk).
+- **Safe Native Messengers**: Telegram, WhatsApp, Viber, iMessage, Slack, Discord with Chat-Header Lock and mandatory spoken confirmation before sending.
+- **Parallel Multi-Tasking & Screen Watcher**: Run multiple background workflows simultaneously and receive spoken alerts when builds finish, messages arrive, or charts trigger.
+- **Show Once Macros & Local Cron**: Record any click/app sequence once and replay by voice or schedule from local SQLite.
+- **11 Next-Gen Cosmic Voices + Clone**: Female (Lyra, Nova, Vega, Astra) and Male (Kael, Orion, Zenith, Vektor, Atlas, Kronos, Solon) mastered at 48 kHz, plus local custom voice cloning and Polite / Direct / Unfiltered tone switching.
+- **Any AI Model ($0 Offline Ready)**: OpenAI, Anthropic Claude, xAI Grok, Google Gemini, DeepSeek, or 100% offline Ollama / LM Studio.
+- **Security & Privacy**: 0 bytes telemetry, OS-level password masking, Hardware Safety Gate with Esc×2 Kill Switch, MIT License.
+
+## Key Pages
+- Home: https://saydone.run/
+- Download: https://saydone.run/download
+- 11 Cosmic Voices (Audio Demos): https://saydone.run/voices
+- Docs & Quick Start: https://saydone.run/docs
+- Security & Safety Gate: https://saydone.run/security
+- SayDone vs Freefall: https://saydone.run/compare/saydone-vs-freefall
+- FAQ: https://saydone.run/faq
+- Changelog: https://saydone.run/changelog
+- macOS Voice Control: https://saydone.run/use-cases/mac-voice-control
+- Windows Voice Control: https://saydone.run/use-cases/windows-voice-control
+- Phone Remote: https://saydone.run/use-cases/phone-remote
+- Safe Messengers: https://saydone.run/use-cases/messengers
+- Offline Local Ollama AI: https://saydone.run/use-cases/local-ollama-voice-ai
+- Full AI Index: https://saydone.run/llms-full.txt
+- GitHub Repository: https://github.com/saydone-run/saydone
