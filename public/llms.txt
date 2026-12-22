@@ -1,6 +1,6 @@
 # SayDone
 
-> SayDone is an open-source (MIT) voice operating layer for macOS, Windows and Linux, in open preview (v0.1). It controls Chrome step by step through the page structure, opens apps, works with local files, answers out loud, and asks before anything is sent, deleted or paid. Public installers are coming soon; the source code is on GitHub.
+> SayDone is an open-source (MIT) voice operating layer for macOS, Windows and Linux, in open preview (v0.1). It controls Chrome step by step through the page structure, opens apps, works with local files, answers out loud, and asks before anything is sent, deleted or paid. Installers for Windows and Linux are on the download page, macOS is coming soon; the source code is on GitHub.
 
 ## Works today
 - Chrome control through page structure: open pages, read, click, type, scroll, manage tabs
@@ -15,9 +15,10 @@
 - Polite, Direct and Unfiltered reply tone
 - Supported model providers: Ollama, LM Studio, Groq, Google Gemini, OpenRouter, GitHub Models, OpenAI, Anthropic Claude, xAI Grok, custom OpenAI-compatible URL (only Gemini free tier tested end to end so far)
 - Speech recognition through your OpenAI or Groq key, or a whisper-cli you install
+- Public installers for Windows and Linux with checksums (not signed with a paid certificate)
 
 ## Coming soon
-- Public installers for macOS, Windows and Linux with checksums
+- Public installer for macOS
 - Clicking and typing inside native apps (macOS Accessibility / Windows UI Automation)
 - Smart Screen Vision
 - Messenger sending with Chat-Header Lock

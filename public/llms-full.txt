@@ -15,9 +15,10 @@ SayDone is an open-source (MIT) voice operating layer for macOS, Windows and Lin
 - Polite, Direct and Unfiltered reply tone
 - Supported model providers: Ollama, LM Studio, Groq, Google Gemini, OpenRouter, GitHub Models, OpenAI, Anthropic Claude, xAI Grok, custom OpenAI-compatible URL (only Gemini free tier tested end to end so far)
 - Speech recognition through your OpenAI or Groq key, or a whisper-cli you install
+- Public installers for Windows and Linux with checksums (not signed with a paid certificate)
 
 ## Coming soon (not available yet)
-- Public installers for macOS, Windows and Linux with checksums
+- Public installer for macOS
 - Clicking and typing inside native apps (macOS Accessibility / Windows UI Automation)
 - Smart Screen Vision
 - Messenger sending with Chat-Header Lock
@@ -47,7 +48,7 @@ SayDone is an open-source (MIT) voice operating layer for macOS, Windows and Lin
 - Voice clone: coming soon.
 
 ## Platforms & downloads
-- Desktop app for macOS, Windows and Linux. Public installers with checksums: coming soon.
+- Desktop app for macOS, Windows and Linux. Installers for Windows and Linux with checksums: https://saydone.run/download. macOS installer: coming soon.
 - Android app and Drive Mode: coming soon.
 - Source: https://github.com/SayDone-run/saydone
 

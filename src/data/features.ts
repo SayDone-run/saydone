@@ -23,6 +23,7 @@ export const FEATURES = {
   toneModes: { label: "Polite, Direct and Unfiltered reply tone", status: "available" },
   providers: { label: "Ollama, LM Studio, Groq, Gemini, OpenRouter, GitHub Models, OpenAI, Claude, xAI Grok, custom URL", status: "available" },
   studioVoices: { label: "OpenAI voices with your own OpenAI key", status: "available" },
+  installers: { label: "Public installers for Windows and Linux with checksums", status: "available" },
 
   // Not available yet
   nativeAppControl: { label: "Clicking and typing inside native apps (Accessibility / UI Automation)", status: "soon" },
@@ -39,7 +40,7 @@ export const FEATURES = {
   newVoices: { label: "18 new SayDone voices in the desktop app", status: "soon" },
   voiceClone: { label: "Your own voice clone", status: "soon" },
   android: { label: "Android app and Drive Mode", status: "soon" },
-  installers: { label: "Public installers for macOS, Windows and Linux with checksums", status: "soon" },
+  macInstaller: { label: "Public installer for macOS", status: "soon" },
 } as const satisfies Record<string, Feature>;
 
 export type FeatureId = keyof typeof FEATURES;

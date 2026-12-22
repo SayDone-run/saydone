@@ -130,12 +130,12 @@ export default function HomePage() {
                 <h3 className="slab-title">Mac · Windows · Linux</h3>
                 <p className="slab-desc">
                   One desktop app for macOS, Windows and Linux. Your computer does
-                  the work and reports back by voice. Public installers and an
-                  Android app are coming soon.
+                  the work and reports back by voice. Installers for Windows
+                  and Linux are ready; macOS and Android are coming soon.
                 </p>
               </div>
               <div className="slab-foot">
-                <span>Installers <Soon id="installers" prefix="" /></span>
+                <span>Windows and Linux installers</span>
                 <span>Explore →</span>
               </div>
             </Link>

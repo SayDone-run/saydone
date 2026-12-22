@@ -7,7 +7,7 @@ const ITEMS: { q: string; a: string }[] = [
   { q: "How do I stop it?", a: "Click Cancel on the confirmation card and nothing is sent or changed. Interrupting by voice and a double-Esc stop are coming soon." },
   { q: "Will it send, delete, or buy things without asking?", a: "No. SayDone stops before sending, deleting or paying and shows an Approve / Cancel card, then continues from the same step. Banking, wallet, payment, password and 2FA pages are blocked." },
   { q: "Which platforms does SayDone support?", a: "The desktop app is built for macOS, Windows and Linux; our end-to-end tests run on Linux and macOS first. The Android app and Drive Mode are coming soon." },
-  { q: "How do I install it?", a: "Public installers are coming soon. The source code is on GitHub today, with no account or login required." },
+  { q: "How do I install it?", a: "Download the installer for Windows or Linux from the Download page. No account or login is required. The macOS installer is coming soon." },
 ];
 
 export function HomeFaqSection() {

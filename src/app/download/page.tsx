@@ -9,11 +9,12 @@ import { AppleIcon, GitHubIcon, PhoneIcon, ShieldIcon, WindowsIcon } from "@/com
 export const metadata: Metadata = {
   title: "Download SayDone — macOS, Windows & Linux",
   description:
-    "SayDone is free and open source under the MIT License. Public installers for macOS, Windows and Linux are coming soon; the source code is on GitHub today.",
+    "SayDone is free and open source under the MIT License. Download the installer for Windows or Linux; macOS is coming soon.",
   alternates: { canonical: `${SITE.url}/download` },
 };
 
 const installersReady = isAvailable("installers");
+const platformReady = (key: string) => installersReady && (key !== "mac" || isAvailable("macInstaller"));
 const latest = (file: string) => `${SITE.releasesUrl}/latest/download/${file}`;
 
 const PLATFORMS = [
@@ -63,7 +64,7 @@ export default function DownloadPage() {
           <h1 className="page-title">Install on your computer.</h1>
           <p className="page-lead">
             Free and open source. {installersReady
-              ? "Desktop installers are published on GitHub Releases."
+              ? "Installers for Windows and Linux are ready. macOS is coming soon."
               : "Public installers are coming soon. Until then, the full source code is on GitHub and you can follow releases there."}
           </p>
           <div style={{ marginTop: "28px", display: "flex", gap: "14px", flexWrap: "wrap" }}>
@@ -88,10 +89,10 @@ export default function DownloadPage() {
                   <p className="panel-body">{p.body}</p>
                   <div className="spec-list" style={{ marginTop: "20px" }}>
                     <div className="spec-row"><span className="spec-label">Requirement</span><span className="meta-quiet">{p.requirement}</span></div>
-                    <div className="spec-row"><span className="spec-label">Installer</span><span className="meta-quiet">{installersReady ? "Free, direct download" : SOON_TEXT}</span></div>
+                    <div className="spec-row"><span className="spec-label">Installer</span><span className="meta-quiet">{platformReady(p.key) ? "Free, direct download" : SOON_TEXT}</span></div>
                   </div>
                 </div>
-                {installersReady ? (
+                {platformReady(p.key) ? (
                   <div>
                     <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
                       {p.files.map((f) => (
@@ -134,7 +135,7 @@ export default function DownloadPage() {
           <h2 className="section-h2">Checksums with every installer.</h2>
           <p className="section-sub">
             {installersReady
-              ? "SayDone is not signed with a paid Apple or Microsoft certificate, so your system warns you on first launch. Each release lists SHA-256 checksums so you can verify the files before installing."
+              ? "SayDone is not signed with a paid certificate, so Windows may warn you on first launch. Each release lists SHA-256 checksums so you can verify the files before installing."
               : "When installers are published, each release on GitHub will list SHA-256 checksums next to the files so you can verify them before installing. Coming soon."}
           </p>
           <div style={{ marginTop: "24px", display: "flex", alignItems: "center", gap: "10px" }}>
