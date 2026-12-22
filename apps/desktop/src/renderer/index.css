@@ -194,8 +194,8 @@ body,
 
 .hud-orbit-wrap {
   position: relative;
-  width: 56px;
-  height: 56px;
+  width: 64px;
+  height: 64px;
   flex-shrink: 0;
   border-radius: 50%;
   background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.055), rgba(0, 0, 0, 0.5));
@@ -203,7 +203,7 @@ body,
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .hud-center {

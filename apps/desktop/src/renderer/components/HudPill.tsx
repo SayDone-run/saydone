@@ -42,7 +42,7 @@ export const HudPill: React.FC<HudPillProps> = ({
   return (
     <div className="hud-pill" role="region" aria-label="SayDone Floating HUD">
       <div className="hud-orbit-wrap">
-        <OrbitCoreCanvas state={session.state} size={54} />
+        <OrbitCoreCanvas state={session.state} size={64} />
       </div>
 
       <div className="hud-center">
