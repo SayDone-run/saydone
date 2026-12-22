@@ -107,7 +107,7 @@ export const App: React.FC = () => {
       : DEFAULT_SETTINGS,
   );
   const [permissions, setPermissions] = useState<PermissionSnapshot>(DEFAULT_PERMISSIONS);
-  const [settingsOpen, setSettingsOpen] = useState(previewMode === "settings" || previewMode === "extensions");
+  const [settingsOpen, setSettingsOpen] = useState(previewMode === "settings" || previewMode === "extensions" || previewMode === "photos");
   const [stopStatus, setStopStatus] = useState<EmergencyStopStatus | null>(null);
   const [session, setSession] = useState<VoiceSessionSnapshot>(() =>
     previewMode === "hud-confirm" ? DEMO_CONFIRM_SESSION : DEFAULT_SESSION,
@@ -366,7 +366,7 @@ export const App: React.FC = () => {
           onClearBrowserData={async () => {
             await window.saydone?.clearBrowserData?.();
           }}
-          initialTab={previewMode === "extensions" ? "extensions" : "general"}
+          initialTab={previewMode === "extensions" ? "extensions" : previewMode === "photos" ? "photos" : "general"}
           previewExtensionsDemo={previewMode === "extensions"}
           onClose={() => setSettingsOpen(false)}
         />

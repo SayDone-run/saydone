@@ -2,6 +2,7 @@ import type { ProviderConfig, ProviderId, ToneMode } from "../../shared/types";
 import { TONE_MODES } from "../../shared/voices";
 import type { ExecutionResult, NativeOsEngine, ToolCallInput } from "../os/engine";
 import { FILE_DOCUMENT_TOOLS, UNTRUSTED_FILE_OUTPUT_TOOLS } from "../files";
+import { PHOTO_SEARCH_TOOLS } from "../photos";
 import { FORMS_MATH_TOOLS, UNTRUSTED_FORMS_OUTPUT_TOOLS } from "../forms";
 
 export type ExtraToolDispatcher = (
@@ -87,6 +88,7 @@ export const DEFAULT_OS_TOOLS: ToolDefinition[] = [
     },
   },
   ...FILE_DOCUMENT_TOOLS,
+  ...PHOTO_SEARCH_TOOLS,
   ...FORMS_MATH_TOOLS,
   {
     name: "telegram_send",

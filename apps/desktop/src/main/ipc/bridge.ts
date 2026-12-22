@@ -42,6 +42,7 @@ import { DEFAULT_OS_TOOLS, resumeAgentTurn, runAgentTurn, type AgentResumeState 
 import { McpClientManager } from "../mcp/clientManager";
 import { SayDoneMcpHostServer } from "../mcp/hostServer";
 import { registerMcpIpc } from "../mcp/ipc";
+import { PhotoEngine, registerPhotoIpc } from "../photos";
 import { McpSecretStore } from "../mcp/secretStore";
 import { DEFAULT_GUARDRAILS } from "../os/confirmGuard";
 import { NativeOsEngine, type ToolCallInput } from "../os/engine";
@@ -118,6 +119,7 @@ export class DesktopIpcBridge {
   private memoryStore: LocalMemoryStore;
   private recorderStore: BrowserRecorderStore;
   private scheduleManager: ScheduleManager;
+  private photoEngine: PhotoEngine;
   private lastInstantResult: {
     matched: boolean;
     kind: string;
@@ -256,12 +258,24 @@ export class DesktopIpcBridge {
 
         this.dryRunCtrl.setEnabled(Boolean(this.settings.dryRun));
 
+    this.photoEngine = new PhotoEngine({
+      dataDir: path.join(app.getPath("userData"), "photo-index"),
+      cryptoBackend: safeStorage,
+      onProgress: (progress) => {
+        const win = this.getWindow();
+        if (win && !win.isDestroyed()) {
+          win.webContents.send("saydone:photos-progress", progress);
+        }
+      },
+    });
+
     this.engine = new NativeOsEngine({
       browserEngine: this.browserEngine,
       dryRunController: this.dryRunCtrl,
       guardrails: this.settings.guardrails,
       visionAdapter: visionService,
       nativeUiAdapter,
+      photoEngine: this.photoEngine,
     });
 
     this.emergencyStopCtrl = new EmergencyStopController({
@@ -509,6 +523,11 @@ export class DesktopIpcBridge {
         }
       },
     );
+
+    registerPhotoIpc({
+      engine: this.photoEngine,
+      getWindow: this.getWindow,
+    });
 
     registerMcpIpc({
       manager: this.mcpManager,

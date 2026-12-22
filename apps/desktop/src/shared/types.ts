@@ -1,3 +1,4 @@
+import type { SayDonePhotosBridge } from "./photoTypes";
 import type { McpBridgeApi } from "./mcpTypes";
 export type OrbitState =
   | "idle"
@@ -368,5 +369,6 @@ export interface SayDoneBridge {
   onTargetClear(listener: () => void): () => void;
   emitTargetHighlight(payload: TargetHighlightPayload): Promise<void>;
   clearTargetHighlight(): Promise<void>;
+  photos?: SayDonePhotosBridge;
   mcp?: McpBridgeApi;
 }

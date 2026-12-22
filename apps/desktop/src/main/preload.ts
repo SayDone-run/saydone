@@ -5,6 +5,7 @@ import type {
   McpServerInput,
   McpToolPolicy,
 } from "../shared/mcpTypes";
+import type { FaceConsentInput, PhotoIndexProgress, PhotoSearchQuery } from "../shared/photoTypes";
 import type {
   AppSettings,
   OrbitState,
@@ -85,6 +86,32 @@ const api: SayDoneBridge = {
   emitTargetHighlight: (payload: TargetHighlightPayload) =>
     ipcRenderer.invoke("saydone:target-highlight", payload),
   clearTargetHighlight: () => ipcRenderer.invoke("saydone:target-clear"),
+  photos: {
+    getSnapshot: () => ipcRenderer.invoke("saydone:photos-get-snapshot"),
+    pickFolder: () => ipcRenderer.invoke("saydone:photos-pick-folder"),
+    addFolder: (folderPath: string) => ipcRenderer.invoke("saydone:photos-add-folder", folderPath),
+    removeFolder: (folderPath: string) => ipcRenderer.invoke("saydone:photos-remove-folder", folderPath),
+    startIndexing: (folderPath?: string) => ipcRenderer.invoke("saydone:photos-start-indexing", folderPath),
+    pauseIndexing: () => ipcRenderer.invoke("saydone:photos-pause-indexing"),
+    resumeIndexing: () => ipcRenderer.invoke("saydone:photos-resume-indexing"),
+    stopIndexing: () => ipcRenderer.invoke("saydone:photos-stop-indexing"),
+    search: (query: PhotoSearchQuery) => ipcRenderer.invoke("saydone:photos-search", query),
+    enableFaceMemory: (input: FaceConsentInput) => ipcRenderer.invoke("saydone:photos-face-enable", input),
+    disableFaceMemory: () => ipcRenderer.invoke("saydone:photos-face-disable"),
+    namePersonFromPhoto: (photoPath: string, personName: string, faceIndex?: number) =>
+      ipcRenderer.invoke("saydone:photos-face-name-person", photoPath, personName, faceIndex),
+    findPhotosByPerson: (personName: string) =>
+      ipcRenderer.invoke("saydone:photos-face-find-person", personName),
+    deletePerson: (personIdOrName: string) =>
+      ipcRenderer.invoke("saydone:photos-face-delete-person", personIdOrName),
+    deleteAllFaceData: () => ipcRenderer.invoke("saydone:photos-face-delete-all"),
+    onProgress: (listener: (progress: PhotoIndexProgress) => void) => {
+      const wrapped = (_event: Electron.IpcRendererEvent, progress: PhotoIndexProgress) =>
+        listener(progress);
+      ipcRenderer.on("saydone:photos-progress", wrapped);
+      return () => ipcRenderer.removeListener("saydone:photos-progress", wrapped);
+    },
+  },
   mcp: {
     getSnapshot: () => ipcRenderer.invoke("saydone:mcp-get-snapshot"),
     addServer: (input: McpServerInput) => ipcRenderer.invoke("saydone:mcp-add-server", input),

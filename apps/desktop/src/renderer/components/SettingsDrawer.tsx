@@ -25,6 +25,7 @@ import {
 import { COSMIC_VOICES, SUPPORTED_LANGUAGES, TONE_MODES } from "../../shared/voices";
 import { ExtensionsPanel } from "./ExtensionsPanel";
 import { MemoryPanel } from "./MemoryPanel";
+import { PhotosPanel } from "./PhotosPanel";
 import { RecordingsPanel } from "./RecordingsPanel";
 import { SchedulesPanel } from "./SchedulesPanel";
 import { PillButton, SurfaceCard, ToggleSwitch } from "./ui";
@@ -37,12 +38,12 @@ interface SettingsDrawerProps {
   onSaveKey: (provider: ProviderId, key: string) => void;
   onRequestPermission?: (kind: "microphone" | "accessibility" | "screenRecording") => void;
   onClearBrowserData?: () => Promise<void> | void;
-  initialTab?: "general" | "extensions";
+  initialTab?: "general" | "extensions" | "photos";
   previewExtensionsDemo?: boolean;
   onClose: () => void;
 }
 
-type SettingsTab = "general" | "extensions" | "memory" | "recordings" | "schedules";
+type SettingsTab = "general" | "extensions" | "photos" | "memory" | "recordings" | "schedules";
 
 export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   settings,
@@ -97,6 +98,15 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
             <button
               type="button"
               role="tab"
+              aria-selected={activeTab === "photos"}
+              className={activeTab === "photos" ? "settings-tab active" : "settings-tab"}
+              onClick={() => setActiveTab("photos")}
+            >
+              Photos
+            </button>
+            <button
+              type="button"
+              role="tab"
               aria-selected={activeTab === "memory"}
               className={activeTab === "memory" ? "settings-tab active" : "settings-tab"}
               onClick={() => setActiveTab("memory")}
@@ -138,7 +148,9 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
       <div className="settings-body">
         {activeTab === "extensions" ? (
           <ExtensionsPanel previewDemo={previewExtensionsDemo} />
-        ) : activeTab === "memory" ? (
+        ) : activeTab === "photos" ? (
+        <PhotosPanel />
+      ) : activeTab === "memory" ? (
           <MemoryPanel />
         ) : activeTab === "recordings" ? (
           <RecordingsPanel />

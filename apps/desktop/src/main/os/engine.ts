@@ -10,6 +10,7 @@ import type {
 import { CdpBrowserEngine } from "../browser/cdpEngine";
 import { DryRunController, isReadOnlyTool } from "../control/dryRun";
 import { FILE_TOOLS, FileOpsEngine, inspectFileToolRisk } from "../files";
+import { executePhotoTool, inspectPhotoToolRisk, PHOTO_TOOLS, type PhotoEngine } from "../photos";
 import { FORMS_MATH_TOOL_NAMES, FormsMathEngine, inspectFormsMathToolRisk } from "../forms";
 import {
   DEFAULT_GUARDRAILS,
@@ -197,7 +198,7 @@ export function resolveActionTier(
   if (requiresConfirm) return "tier4_confirm_guard";
   const normalized = tool.trim().toLowerCase();
   if (TIER1_TOOLS.has(normalized)) return "tier1_native_api";
-  if (TIER2_TOOLS.has(normalized) || FILE_TOOLS.has(normalized) || FORMS_MATH_TOOL_NAMES.has(normalized)) return "tier2_fs_browser";
+  if (TIER2_TOOLS.has(normalized) || FILE_TOOLS.has(normalized) || PHOTO_TOOLS.has(normalized) || FORMS_MATH_TOOL_NAMES.has(normalized)) return "tier2_fs_browser";
   if (TIER3_TOOLS.has(normalized)) return "tier3_screen_vision";
   return "tier3_screen_vision";
 }
@@ -212,6 +213,7 @@ export class NativeOsEngine {
   private isAbortedCheck?: () => boolean;
   private dryRunController?: DryRunController;
   public readonly fileOps: FileOpsEngine;
+  private photoEngine?: PhotoEngine;
   public readonly formsMath: FormsMathEngine;
 
   constructor(options?: {
@@ -223,6 +225,7 @@ export class NativeOsEngine {
     platform?: NodeJS.Platform;
     execCommand?: CommandRunner;
     backupRoot?: string;
+    photoEngine?: PhotoEngine;
   }) {
     this.guardrails = options?.guardrails ?? DEFAULT_GUARDRAILS;
     this.visionAdapter = options?.visionAdapter;
@@ -239,12 +242,17 @@ export class NativeOsEngine {
             ? new MacOsNativeUiAdapter()
             : new UnsupportedNativeUiAdapter(this.platform));
     this.runCmd = options?.execCommand ?? defaultExecCommand;
+    this.photoEngine = options?.photoEngine;
     this.fileOps = new FileOpsEngine({
       platform: this.platform,
       runCmd: this.runCmd,
       backupRoot: options?.backupRoot,
     });
     this.formsMath = new FormsMathEngine({ undoManager: this.fileOps.undoManager });
+  }
+
+  public setPhotoEngine(photoEngine: PhotoEngine): void {
+    this.photoEngine = photoEngine;
   }
 
   public setGuardrails(guardrails: GuardrailSettings): void {
@@ -275,6 +283,35 @@ export class NativeOsEngine {
       return this.dryRunController.simulateTool(input, {
         browserEngine: this.browserEngine,
       });
+    }
+    const photoRisk = inspectPhotoToolRisk(input.tool, input.payload);
+    if (photoRisk?.requireConfirm && !options?.approvedByUser) {
+      const reason = photoRisk.reason ?? "Biometric face data deletion requires confirmation.";
+      const photoEval: ConfirmEvaluation = {
+        requiresConfirm: true,
+        hardBlocked: false,
+        risk: "high",
+        category: "delete",
+        reason,
+      };
+      const proposedAction: ProposedAction = {
+        id: input.id,
+        tool: input.tool,
+        title: input.title ?? reason,
+        target: input.target ?? "Local Face Memory",
+        summary: reason,
+        payload: input.payload,
+        tier: "tier4_confirm_guard",
+        risk: "high",
+        requiresConfirm: true,
+        reason,
+      };
+      return {
+        status: "needs_confirm",
+        tier: "tier4_confirm_guard",
+        proposedAction,
+        evaluation: photoEval,
+      };
     }
     const fileRisk =
       inspectFileToolRisk(input.tool, input.payload, this.guardrails) ??
@@ -393,7 +430,8 @@ export class NativeOsEngine {
     }
 
     const normalizedTool = input.tool.trim().toLowerCase();
-    if (UNIMPLEMENTED_TOOLS.has(normalizedTool) && !FILE_TOOLS.has(normalizedTool) && !FORMS_MATH_TOOL_NAMES.has(normalizedTool)) {
+    if (UNIMPLEMENTED_TOOLS.has(normalizedTool) && !FILE_TOOLS.has(normalizedTool) &&
+      !PHOTO_TOOLS.has(normalizedTool) && !FORMS_MATH_TOOL_NAMES.has(normalizedTool)) {
       return {
         status: "error",
         tier: "tier4_confirm_guard",
@@ -407,6 +445,7 @@ export class NativeOsEngine {
       !TIER2_TOOLS.has(normalizedTool) &&
       !FILE_TOOLS.has(normalizedTool) &&
       !FORMS_MATH_TOOL_NAMES.has(normalizedTool) &&
+      !PHOTO_TOOLS.has(normalizedTool) &&
       !TIER3_TOOLS.has(normalizedTool)
     ) {
       return {
@@ -1129,6 +1168,12 @@ export class NativeOsEngine {
 
     if (FILE_TOOLS.has(tool)) {
       return this.fileOps.execute(tool, input.payload, signal);
+    }
+    if (PHOTO_TOOLS.has(tool)) {
+      if (!this.photoEngine) {
+        throw new Error("Photo engine is not initialized.");
+      }
+      return executePhotoTool(this.photoEngine, tool, input.payload);
     }
     if (FORMS_MATH_TOOL_NAMES.has(tool)) {
       return this.formsMath.execute(tool, input.payload);
