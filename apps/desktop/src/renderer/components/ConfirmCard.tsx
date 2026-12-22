@@ -50,6 +50,7 @@ export const ConfirmCard: React.FC<ConfirmCardProps> = ({
         <span className="confirm-risk-text">{riskLabel}</span>
       </div>
 
+      {entries.length > 0 && (
       <div className="confirm-payload">
         {entries.map(([key, value]) => (
           <div className="payload-row" key={key}>
@@ -60,6 +61,7 @@ export const ConfirmCard: React.FC<ConfirmCardProps> = ({
           </div>
         ))}
       </div>
+      )}
 
       <div className="confirm-footer">
         <span className="confirm-note">

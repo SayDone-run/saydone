@@ -213,85 +213,12 @@ a {
   gap: 8px;
 }
 
-/* Bespoke 3D Prismatic Glass Sculpture Stage */
-.sculpture-stage {
-  position: relative;
-  width: 100%;
-  max-width: 1060px;
-  height: 515px;
-  margin: 0 auto 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 3;
-}
 
-.sculpture-img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: center;
-  display: block;
-  -webkit-mask-image: radial-gradient(ellipse 76% 80% at 50% 50%, #000 60%, transparent 100%);
-  mask-image: radial-gradient(ellipse 76% 80% at 50% 50%, #000 60%, transparent 100%);
-}
 
-.voice-strip {
-  position: absolute;
-  left: 50%;
-  bottom: 20px;
-  transform: translateX(-50%);
-  z-index: 8;
-  height: 54px;
-  padding: 0 8px 0 20px;
-  border-radius: 999px;
-  background: rgba(12, 13, 16, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(26px);
-  display: inline-flex;
-  align-items: center;
-  gap: 18px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.18);
-  max-width: calc(100% - 32px);
-}
 
-.wave {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  height: 20px;
-  flex-shrink: 0;
-}
 
-.wave span {
-  width: 2px;
-  border-radius: 2px;
-  background: #E8ECF2;
-}
 
-.voice-cmd {
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--ink);
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 
-.voice-confirm {
-  height: 38px;
-  padding: 0 18px;
-  border-radius: 999px;
-  background: #F5F6F8;
-  color: #050507;
-  font-size: 13px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
-  flex-shrink: 0;
-}
 
 /* ── ACT 2: MONUMENTAL 3D HALFTONE DOT-MATRIX ──────────────────────────── */
 .dot-band {
@@ -1017,18 +944,6 @@ a.slab:hover {
   .hero-sub {
     font-size: 15.5px;
   }
-  .sculpture-stage {
-    height: 430px;
-  }
-  .voice-strip {
-    width: calc(100% - 8px);
-    height: 48px;
-    padding: 0 6px 0 14px;
-    gap: 10px;
-  }
-  .voice-cmd {
-    font-size: 12px;
-  }
   .editorial-statement {
     font-size: 34px;
   }
@@ -1060,8 +975,6 @@ a.slab:hover {
 @media (max-width: 768px) {
   .hero { min-height: 0; justify-content: flex-start; }
   .hero-top { padding-top: 28px; }
-  .sculpture-stage { height: 360px; margin: 8px auto 12px; }
-  .voice-strip { position: relative; left: auto; bottom: auto; transform: none; margin: 0 auto 28px; }
   .dot-band { padding: 48px 0; }
   .dot-layout { gap: 24px; }
   .dot-canvas-wrap { height: 300px; }
@@ -1081,7 +994,6 @@ a.slab:hover {
 @media (max-width: 640px) {
   .hero { min-height: 0; }
   .hero-top { padding-top: 24px; }
-  .sculpture-stage { height: 280px; margin: 0 auto 8px; }
   .dot-band { padding: 40px 0; }
   .dot-canvas-wrap { height: 230px; }
   .glass-band, .platinum-band { padding: 48px 0; }
@@ -1091,11 +1003,6 @@ a.slab:hover {
 
 /* ── MOBILE HERO STACK FIX: glass above, voice pill below ── */
 @media (max-width: 768px) {
-  .sculpture-stage { flex-direction: column; align-items: center; justify-content: flex-start; height: auto; gap: 16px; padding: 0 16px; margin: 8px auto 24px; box-sizing: border-box; max-width: 100%; }
-  .sculpture-img { width: min(300px, 82vw); height: auto; max-height: 240px; object-fit: contain; }
-  .voice-strip { position: static; transform: none; left: auto; bottom: auto; width: 100%; max-width: 358px; margin: 0 auto; box-sizing: border-box; }
-  .voice-cmd { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; font-size: 12px; }
-  .voice-confirm { flex: 0 0 auto; }
 }
 
 
@@ -2456,3 +2363,30 @@ a.slab:hover,.demo-card:hover{border:0;box-shadow:none;background:rgba(190,196,2
 .code-block{border:0;box-shadow:none}
 .vpill-badge,.vpill.playing .vpill-badge{border:0}
 .vpill-badge::after{box-shadow:inset 0 0 7px rgba(160,190,245,.4)}
+
+/* ── hero: the app at work inside one smoky glass plate ── */
+.hero-demo{position:relative;isolation:isolate;z-index:3;width:min(1040px,calc(100% - 48px));margin:44px auto 72px;padding:22px;border-radius:44px;background:linear-gradient(135deg,rgba(38,30,38,.62),rgba(20,24,36,.56) 55%,rgba(24,34,52,.62));-webkit-backdrop-filter:blur(26px) saturate(150%);backdrop-filter:blur(26px) saturate(150%);box-shadow:inset 0 0 44px rgba(150,165,205,.07),0 40px 90px rgba(0,0,0,.5)}
+/* Coloured light behind the plate, so the glass has something to let through. */
+.hero::after{content:"";position:absolute;z-index:0;left:0;right:0;bottom:0;height:820px;pointer-events:none;background:radial-gradient(ellipse 34% 46% at 14% 44%,rgba(150,34,50,.62),transparent 72%),radial-gradient(ellipse 36% 50% at 88% 52%,rgba(44,84,164,.62),transparent 72%),radial-gradient(ellipse 24% 22% at 62% 76%,rgba(196,96,44,.4),transparent 72%)}
+.hero-demo-screen{position:relative;overflow:hidden;border-radius:26px;aspect-ratio:1440/896;background:#0b0d14}
+.hero-demo-screen img,.hero-demo-screen video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.hero-demo-screen video{opacity:0;transition:opacity .35s ease}
+.hero-demo-screen video.started{opacity:1}
+/* Otherwise the light picture shines through along the round corners. */
+.hero-demo-screen:has(video.started) picture{opacity:0;transition:opacity 0s .35s}
+.hero-demo figcaption{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:18px 6px 0 10px;text-align:left}
+.hero-demo-text{min-width:0}
+.hero-demo-app{display:block;font-size:14px;color:rgba(245,246,248,.66);letter-spacing:-.01em}
+.hero-demo-said{display:block;margin-top:3px;font-size:21px;line-height:1.3;letter-spacing:-.02em;color:var(--ink)}
+.hero-demo button{flex:0 0 48px;width:48px;height:48px;border:0;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.hero-demo button:hover{background:rgba(255,255,255,.2)}
+.hero-demo button svg{fill:currentColor}
+.hero-demo-note{margin:10px 10px 2px;font-size:13px;color:rgba(245,246,248,.58);text-align:left}
+@media (max-width:760px){
+.hero-demo{width:calc(100% - 32px);margin:30px auto 52px;padding:12px;border-radius:34px}
+.hero-demo-screen{aspect-ratio:824/720;border-radius:23px}
+.hero-demo figcaption{padding:14px 4px 0 8px;gap:12px}
+.hero-demo-said{font-size:17px;min-height:2.6em}
+.hero-demo-note{margin:8px 8px 4px}
+.hero::after{height:640px;background:radial-gradient(ellipse 62% 40% at 0 40%,rgba(150,34,50,.6),transparent 74%),radial-gradient(ellipse 66% 42% at 100% 62%,rgba(44,84,164,.6),transparent 74%)}
+}

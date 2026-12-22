@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
+import { HeroDemo } from "@/components/HeroDemo";
 import { SiteFooter } from "@/components/SiteFooter";
 import { HomeFaqSection } from "@/components/HomeFaqSection";
 import { ModelPickerSection } from "@/components/ModelPickerSection";
@@ -51,30 +52,7 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="sculpture-stage">
-          <img
-            src="/assets/hero-glass-sculpture.png"
-            alt="Stacked prismatic smoked glass SayDone OS sculpture"
-            className="sculpture-img"
-          />
-          <div className="voice-strip">
-            <div className="wave" aria-hidden="true">
-              <span style={{ height: "6px", opacity: 0.45 }} />
-              <span style={{ height: "14px", opacity: 0.85 }} />
-              <span style={{ height: "20px" }} />
-              <span style={{ height: "11px", opacity: 0.75 }} />
-              <span style={{ height: "17px" }} />
-              <span style={{ height: "8px", opacity: 0.55 }} />
-              <span style={{ height: "13px", opacity: 0.85 }} />
-            </div>
-            <span className="voice-cmd">
-              &ldquo;Fill in the contact form and send it&rdquo;
-            </span>
-            <Link href="/security" className="voice-confirm">
-              Confirm
-            </Link>
-          </div>
-        </div>
+        <HeroDemo />
       </section>
 
       {/* ACT 2: MONUMENTAL 3D HALFTONE DOT-MATRIX (v0.1) */}
