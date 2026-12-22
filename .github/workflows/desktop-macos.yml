@@ -107,6 +107,10 @@ jobs:
           echo "=== spctl Gatekeeper assessment (expected rejected for ad-hoc) ==="
           (spctl --assess --type execute --verbose=4 "$MOUNT_DIR/SayDone.app" 2>&1 || true) | tee release/spctl-info.txt
 
+          echo "=== Startup check (NODE_OPTIONS unset) & sharp load against mounted SayDone.app ==="
+          env -u NODE_OPTIONS npm run check:startup -- "$MOUNT_DIR/SayDone.app/Contents/MacOS/SayDone" "$MOUNT_DIR/SayDone.app/Contents/Resources/app.asar"
+          env -u NODE_OPTIONS ELECTRON_RUN_AS_NODE=1 "$MOUNT_DIR/SayDone.app/Contents/MacOS/SayDone" -e 'const sharp = require(process.argv[1]); sharp({ create: { width: 8, height: 8, channels: 4, background: { r: 10, g: 20, b: 30, alpha: 1 } } }).png().toBuffer().then((b) => { if (b.length < 20) process.exit(1); console.log("ok: sharp loaded from packaged app.asar, png bytes=" + b.length); }).catch((e) => { console.error(e); process.exit(1); });' "$MOUNT_DIR/SayDone.app/Contents/Resources/app.asar/node_modules/sharp"
+
           echo "=== Run real macOS Chrome + Voice E2E against mounted SayDone.app ==="
           mkdir -p release/e2e-artifacts
           SAYDONE_APP_BIN="$MOUNT_DIR/SayDone.app/Contents/MacOS/SayDone" \
