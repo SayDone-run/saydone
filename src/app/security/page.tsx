@@ -42,6 +42,26 @@ export default function SecurityPage() {
 
       <section className="section">
         <div className="wrap">
+          <span className="eyebrow">SMART SCREEN VISION · SCOPED BY DESIGN</span>
+          <h2 className="section-h2">Sees only what you allow. Stops when in doubt.</h2>
+          <div className="grid-2">
+            <article className="panel"><div><h3 className="panel-title"><ShieldIcon size={18} /><span>App-Scoped Capture &amp; Fail-Closed</span></h3><p className="panel-body">When Smart Screen Vision is used, capture targets only the application window you explicitly permitted — never the full desktop. If window access is denied, the target window cannot be identified unambiguously, or focus moves to another app, SayDone fails closed: it stops immediately, captures nothing, and tells you why.</p></div><div className="meta-quiet">NEVER FULL-DESKTOP</div></article>
+            <article className="panel"><div><h3 className="panel-title"><ShieldIcon size={18} /><span>Built-In Sensitive-App Blocklist</span></h3><p className="panel-body">Banking apps, crypto wallets, payment checkouts, password managers, OS keychain dialogs, and 2FA / biometric screens are never read, captured, or clicked. When one comes into focus, SayDone enters the <code>Blocked</code> state and hands control back to you.</p></div><div className="meta-quiet">HARD PAUSE · BLOCKED STATE</div></article>
+          </div>
+          <div className="sec-table-wrap">
+            <table className="sec-table">
+              <thead><tr><th scope="col">What leaves your device</th><th scope="col">What never leaves your device</th></tr></thead>
+              <tbody><tr>
+                <td><p>Only to the model endpoint <em>you</em> configure — and nothing at all in local Ollama mode:</p><ul><li>Your spoken transcript / active task text</li><li>The scoped context needed for that single step (e.g. the permitted window)</li></ul></td>
+                <td><ul><li>API keys (stored locally)</li><li>Passwords and masked OS fields</li><li>Banking, wallet and 2FA screens</li><li>Full-desktop screenshots</li><li>Usage telemetry, analytics, crash logs — 0 bytes to SayDone servers</li></ul></td>
+              </tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="wrap">
           <span className="eyebrow">OPEN-SOURCE AUDITABILITY</span>
           <h2 className="section-h2">Inspect every line under the MIT License.</h2>
           <p className="section-sub">Security researchers and power users can audit our OS drivers, Safety Gate hooks, and E2EE Phone Remote bridge directly on GitHub.</p>

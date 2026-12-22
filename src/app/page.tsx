@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { HomeFaqSection } from "@/components/HomeFaqSection";
 import { MottoCanvas } from "@/components/MottoCanvas";
 import { OrbitCoreSection } from "@/components/OrbitCoreSection";
 import { LiveDemosSection } from "@/components/LiveDemosSection";
@@ -36,7 +37,7 @@ export default function HomePage() {
             </a>
           </div>
           <div style={{ marginTop: "16px" }}>
-            <span className="meta-quiet" style={{ flexWrap: "wrap", justifyContent: "center", gap: "10px 16px" }}>
+            <span className="meta-quiet hero-meta" style={{ flexWrap: "wrap", justifyContent: "center", gap: "10px 16px" }}>
               <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", whiteSpace: "nowrap" }}><AppleIcon size={13} /> macOS</span>
               <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", whiteSpace: "nowrap" }}><WindowsIcon size={12} /> Windows</span>
               <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", whiteSpace: "nowrap" }}><PhoneIcon size={13} /> Phone Remote</span>
@@ -262,6 +263,8 @@ export default function HomePage() {
       </section>
 
       <HowItWorksSection />
+
+      <HomeFaqSection />
 
       {/* ACT 5: DARK PRISMATIC ARCHITECTURAL FOOTER */}
       <SiteFooter />
