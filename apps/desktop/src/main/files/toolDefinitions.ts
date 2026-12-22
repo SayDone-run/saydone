@@ -45,7 +45,7 @@ export const FILE_DOCUMENT_TOOLS: ToolDefinition[] = [
   {
     name: "fs_read_document",
     description:
-      "Read text from a local file (.txt, .md, .csv, .json, .docx, .xlsx, .pdf with selectable text). Supports reading long files in parts using offset and maxChars, selecting an xlsx sheet, or PDF page range. For a question about a whole long document use doc_ask_whole.",
+      "Read text from a local file (.txt, .md, .csv, .json, .docx, .xlsx, .pdf, and also scanned .pdf and photos of documents .jpg, .png, .heic, .tiff, which are read on this computer). Supports reading long files in parts using offset and maxChars, selecting an xlsx sheet, or PDF page range. For a question about a whole long document use doc_ask_whole.",
     parameters: {
       type: "object",
       properties: {
@@ -55,6 +55,7 @@ export const FILE_DOCUMENT_TOOLS: ToolDefinition[] = [
         sheet: { type: "string", description: "Optional worksheet name for .xlsx files" },
         startPage: { type: "number", description: "Optional 1-based start page for .pdf files" },
         endPage: { type: "number", description: "Optional 1-based end page for .pdf files" },
+        languages: { type: "string", description: "For a scan or photo: its likely languages, e.g. 'eng+rus'. Give the language the user speaks and any language named; fewer is faster" },
       },
       required: ["path"],
     },
@@ -323,7 +324,7 @@ export const FILE_DOCUMENT_TOOLS: ToolDefinition[] = [
   },
   {
     name: "fs_ocr",
-    description: "Run local OCR on a scanned PDF or photographed document. Supports English (eng), Russian (rus), Ukrainian (ukr), German (deu), Latvian (lav), Arabic (ara). Flags low-confidence text instead of guessing.",
+    description: "Run local OCR on a scanned PDF or photographed document. Languages: eng, rus, ukr, deu, lav, ara, spa, fra, ita, por, pol, nld, tur, lit, est, ces, chi_sim, jpn, kor, hin. Flags low-confidence text instead of guessing.",
     parameters: {
       type: "object",
       properties: {

@@ -1,3 +1,4 @@
+import "./sharpForLinux";
 import {
   app,
   BrowserWindow,

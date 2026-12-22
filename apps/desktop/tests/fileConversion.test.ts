@@ -574,4 +574,33 @@ describe("Nested folders, format conversions, Office/MS formats, PDFs, resize, O
       await fs.rm(tmpDir, { recursive: true, force: true });
     }
   }, 60000);
+
+  it("reads a scanned page inside an ordinary PDF and a photo lying on its side", async () => {
+    const tmpDir = await makeTmpDir();
+    try {
+      const engine = new NativeOsEngine({ platform: process.platform, backupRoot: path.join(tmpDir, "_bk") });
+      const picture = path.join(tmpDir, "page.png");
+      await createSamplePng(picture, 900, 200, "INVOICE TOTAL 450 USD");
+      const page = await sharp(picture).extend({ top: 300, bottom: 700, left: 100, right: 100, background: "#fff" }).flatten({ background: "#fff" }).png().toBuffer();
+
+      const pdf = await PDFDocument.create();
+      pdf.addPage([600, 800]).drawText("Ordinary first page", { x: 50, y: 700 });
+      const img = await pdf.embedPng(page);
+      pdf.addPage([600, 600]).drawImage(img, { x: 0, y: 0, width: 600, height: (600 * img.height) / img.width });
+      const mixed = path.join(tmpDir, "mixed.pdf");
+      await fs.writeFile(mixed, await pdf.save());
+      const res = await engine.dispatch({ id: "1", tool: "fs_read_document", payload: { path: mixed, languages: "eng" } });
+      expect(res.status).toBe("executed");
+      const out = res.output as { content: string; readFromPicture: { pages: number[] } };
+      expect(out.content).toMatch(/Page 1 ---\s+Ordinary first page[\s\S]+Page 2 ---[\s\S]*INVOICE TOTAL 450 USD/);
+      expect(out.readFromPicture.pages).toEqual([2]);
+
+      const side = path.join(tmpDir, "side.jpg");
+      await sharp(page).rotate(90).jpeg().toFile(side);
+      const photo = await engine.dispatch({ id: "2", tool: "fs_read_document", payload: { path: side, languages: "eng" } });
+      expect((photo.output as { content: string }).content).toContain("450 USD");
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  }, 60000);
 });

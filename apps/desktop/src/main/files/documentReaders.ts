@@ -6,9 +6,11 @@ import ExcelJS from "exceljs";
 import { PDFParse } from "pdf-parse";
 import { parseCsv } from "./csvUtils";
 import { decryptOfficeBufferIfNeeded } from "./convert/passwordGuard";
+import { IMAGE_EXTENSIONS } from "./convert/imageAndPdfOps";
+import { runLocalOcr, type OcrResult } from "./convert/ocrEngine";
 import { getExtendedReadFormat, getHonestGapMessage, readExtendedDocument, type ExtendedReadFormat } from "./convert/officeFormats";
 
-export type SupportedReadFormat = "txt" | "md" | "csv" | "json" | "docx" | "xlsx" | "pdf" | ExtendedReadFormat;
+export type SupportedReadFormat = "image" | "txt" | "md" | "csv" | "json" | "docx" | "xlsx" | "pdf" | ExtendedReadFormat;
 
 export interface ReadDocumentOptions {
   offset?: number;
@@ -19,6 +21,10 @@ export interface ReadDocumentOptions {
   password?: string;
   extractAttachmentsDir?: string;
   signal?: AbortSignal;
+  /** Languages of a scan or photo, such as "eng+rus". */
+  languages?: string | string[];
+  /** False: only text that is already there, without reading pictures. */
+  readPictures?: boolean;
 }
 
 export interface ReadDocumentResult {
@@ -37,6 +43,8 @@ export interface ReadDocumentResult {
   slideCount?: number;
   attachments?: Array<{ filename: string; contentType?: string; size?: number; savedPath?: string }>;
   warnings?: string[];
+  /** Set when the text was read from a picture, so letters and digits may be wrong. */
+  readFromPicture?: { pages: number[]; confidence: number; languages: string; doubtful: string[] };
 }
 
 const MAX_READ_FILE_BYTES = 50 * 1024 * 1024; // 50 MB
@@ -57,7 +65,7 @@ const SUPPORTED_EXT_MAP: Record<string, SupportedReadFormat> = {
 
 export function getSupportedReadFormat(filePath: string): SupportedReadFormat | null {
   const ext = path.extname(filePath).toLowerCase();
-  return SUPPORTED_EXT_MAP[ext] ?? getExtendedReadFormat(filePath);
+  return SUPPORTED_EXT_MAP[ext] ?? getExtendedReadFormat(filePath) ?? (IMAGE_EXTENSIONS.has(ext) ? "image" : null);
 }
 
 /**
@@ -260,7 +268,7 @@ async function readPdfFullText(
   startPage?: number,
   endPage?: number,
   password?: string,
-): Promise<{ text: string; pageCount: number }> {
+): Promise<{ text: string; pageCount: number; pages: Array<{ num: number; text: string }> }> {
   if (buf.length < 5 || buf.subarray(0, 5).toString("ascii") !== "%PDF-") {
     throw new Error(
       `Damaged or invalid PDF file: ${path.basename(filePath)} (missing %PDF- header).`,
@@ -281,22 +289,11 @@ async function readPdfFullText(
     const pageCount = result.total ?? result.pages?.length ?? 0;
     const rawText = (result.text ?? "").trim();
 
-    // Detect scanned / image-only PDFs (pages exist, but no selectable text)
-    const strippedText = rawText.replace(/--\s*\d+\s+of\s+\d+\s*--/gi, "").replace(/\s+/g, "");
-    if (pageCount > 0 && strippedText.length === 0) {
-      throw new Error(
-        `Scanned or image-only PDF: ${path.basename(filePath)} has ${pageCount} page(s) with no selectable text layer. Built-in OCR is not supported.`,
-      );
-    }
-
-    return { text: rawText, pageCount };
+    return { text: rawText, pageCount, pages: result.pages ?? [] };
   } catch (err) {
     const name = err instanceof Error ? err.name : "";
     const msg = err instanceof Error ? err.message : String(err);
 
-    if (msg.startsWith("Scanned or image-only PDF")) {
-      throw err;
-    }
     if (name === "PasswordException" || /password|encrypted/i.test(msg)) {
       throw new Error(
         `Encrypted or password-protected PDF: ${path.basename(filePath)}. Decrypt the PDF before reading.`,
@@ -309,6 +306,30 @@ async function readPdfFullText(
   } finally {
     await parser.destroy().catch(() => {});
   }
+}
+
+const scansRead = new Map<string, Promise<OcrResult>>();
+
+/** A long scan is asked for in parts; its pages are read only once. */
+function readScan(file: string, changed: number, options?: ReadDocumentOptions, pages?: number[]): Promise<OcrResult> {
+  const key = JSON.stringify([file, changed, options?.languages ?? "", pages ?? ""]);
+  const known = scansRead.get(key);
+  if (known) return known;
+  const reading = runLocalOcr({ sourcePath: file, languages: options?.languages, pages, password: options?.password, signal: options?.signal });
+  scansRead.set(key, reading);
+  reading.catch(() => scansRead.delete(key));
+  if (scansRead.size > 10) scansRead.delete(scansRead.keys().next().value!);
+  return reading;
+}
+
+function pictureNotes(ocr: OcrResult): Pick<ReadDocumentResult, "readFromPicture" | "warnings"> {
+  return {
+    readFromPicture: { pages: ocr.pages.map((p) => p.page), confidence: ocr.confidence, languages: ocr.languages, doubtful: ocr.lowConfidenceWords },
+    warnings: [
+      "This text was read from a picture. Check sums, dates and account numbers against each other, and tell the user which ones are doubtful.",
+      ...(ocr.lowConfidence ? [`Read badly (${ocr.confidence}%). If the document is in another language than ${ocr.languages}, read it again with the right languages; otherwise say that it is unclear, do not guess.`] : []),
+    ],
+  };
 }
 
 export async function readDocument(
@@ -343,6 +364,7 @@ export async function readDocument(
   let slideCount: number | undefined;
   let attachments: ReadDocumentResult["attachments"];
   let warnings: string[] | undefined;
+  let readFromPicture: ReadDocumentResult["readFromPicture"];
 
   if (format === "txt" || format === "md") {
     // Reject obvious binary files disguised as .txt
@@ -379,6 +401,25 @@ export async function readDocument(
     const pdf = await readPdfFullText(buf, resolvedPath, options?.startPage, options?.endPage, options?.password);
     fullText = pdf.text;
     pageCount = pdf.pageCount;
+    // Pages without text of their own are scans, also when only some pages of the file are.
+    const scans = pdf.pages.filter((p) => p.text.replace(/\s/g, "").length < 8).map((p) => p.num);
+    if (scans.length && options?.readPictures !== false) {
+      const ocr = await readScan(resolvedPath, stat.mtimeMs, options, scans);
+      const read = new Map(ocr.pages.map((p) => [p.page, p.text]));
+      const whole = pdf.pages.map((p) => ({ num: p.num, text: read.get(p.num) || p.text.trim() }));
+      if (whole.some((p) => p.text)) {
+        fullText = whole.map((p) => `--- Page ${p.num} ---\n${p.text}`).join("\n\n");
+        ({ readFromPicture, warnings } = pictureNotes(ocr));
+      }
+    }
+    if (!fullText.replace(/--\s*\d+\s+of\s+\d+\s*--/gi, "").trim() && pageCount > 0) {
+      throw new Error(`Scanned or image-only PDF: no text could be found on the ${pageCount} page(s) of ${path.basename(resolvedPath)}. They look empty or too unclear to read.`);
+    }
+  } else if (format === "image") {
+    if (options?.readPictures === false) throw new Error("Pictures are not read here.");
+    const ocr = await readScan(resolvedPath, stat.mtimeMs, options);
+    fullText = ocr.text;
+    ({ readFromPicture, warnings } = pictureNotes(ocr));
   } else {
     const extRes = await readExtendedDocument(resolvedPath, {
       sheet: options?.sheet,
@@ -405,6 +446,7 @@ export async function readDocument(
     ...(slideCount !== undefined ? { slideCount } : {}),
     ...(attachments ? { attachments } : {}),
     ...(warnings ? { warnings } : {}),
+    ...(readFromPicture ? { readFromPicture } : {}),
   };
 }
 
@@ -418,13 +460,13 @@ export async function extractSearchableText(resolvedPath: string): Promise<{ for
   try {
     const stat = await fs.stat(resolvedPath);
     if (!stat.isFile() || stat.size > 20 * 1024 * 1024) return null;
-    const res = await readDocument(resolvedPath, { offset: 0, maxChars: HARD_MAX_CHARS });
+    const res = await readDocument(resolvedPath, { offset: 0, maxChars: HARD_MAX_CHARS, readPictures: false });
     // For content search, if document is longer than HARD_MAX_CHARS, read up to 200k chars
     let text = res.content;
     if (res.hasMore && res.nextOffset !== null) {
       let next: number | null = res.nextOffset;
       while (next !== null && text.length < 200000) {
-        const more = await readDocument(resolvedPath, { offset: next, maxChars: HARD_MAX_CHARS });
+        const more = await readDocument(resolvedPath, { offset: next, maxChars: HARD_MAX_CHARS, readPictures: false });
         text += more.content;
         next = more.nextOffset;
       }

@@ -596,6 +596,7 @@ export class FileOpsEngine {
         startPage: typeof payload.startPage === "number" ? payload.startPage : undefined,
         endPage: typeof payload.endPage === "number" ? payload.endPage : undefined,
         password: pw,
+        languages: typeof payload.languages === "string" || Array.isArray(payload.languages) ? (payload.languages as string | string[]) : undefined,
         extractAttachmentsDir: extDir,
         signal,
       });
