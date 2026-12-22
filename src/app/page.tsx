@@ -191,18 +191,18 @@ export default function HomePage() {
               </div>
             </Link>
 
-            <Link href="/compare/saydone-vs-freefall" className="slab s-5">
+            <Link href="/docs" className="slab s-5">
               <div>
-                <h3 className="slab-title">Beyond Single-OS Voice Tools</h3>
+                <h3 className="slab-title">4-Tier Native OS Layer.</h3>
                 <p className="slab-desc">
-                  See a direct technical comparison of SayDone vs Freefall across OS
-                  support, 4-tier background control, messengers, Phone Remote,
-                  voices, and MIT licensing.
+                  Accessibility and UI Automation first, then background browser CDP,
+                  local shell, and Smart Vision only as a fallback — so SayDone acts
+                  fast on macOS and Windows without ever taking your cursor.
                 </p>
               </div>
               <div className="slab-foot">
-                <span>Side-by-side architecture matrix</span>
-                <span>Compare →</span>
+                <span>AX / UIA · Browser CDP · Shell · Vision</span>
+                <span>Architecture →</span>
               </div>
             </Link>
           </div>

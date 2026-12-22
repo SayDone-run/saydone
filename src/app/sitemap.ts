@@ -11,7 +11,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/voices", priority: 0.9 },
     { path: "/docs", priority: 0.85 },
     { path: "/security", priority: 0.85 },
-    { path: "/compare/saydone-vs-freefall", priority: 0.85 },
     { path: "/faq", priority: 0.8 },
     { path: "/changelog", priority: 0.7 },
   ];

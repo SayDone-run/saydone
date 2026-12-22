@@ -13,7 +13,6 @@ This repository contains the official multi-page SEO + AEO/GEO website for **Say
 - `/voices` — Interactive audio gallery of all 11 cosmic voices (`Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Vektor, Atlas, Kronos, Solon`) with real 48 kHz MP3 demos & Tone control (`Polite / Direct / Unfiltered`)
 - `/docs` — 1-minute Quick Start, model setup (OpenAI, Claude, Grok, Gemini, DeepSeek, Ollama), Show Once macros, Screen Watcher
 - `/security` — Zero-telemetry architecture, Chat-Header Lock, OS-level password masking, Hardware Safety Gate (`Esc × 2`)
-- `/compare/saydone-vs-freefall` — Technical comparison matrix
 - `/faq` — Direct Q&A with `FAQPage` JSON-LD
 - `/changelog` — Release roadmap
 - `/use-cases/*` — `mac-voice-control`, `windows-voice-control`, `phone-remote`, `messengers`, `local-ollama-voice-ai`

@@ -950,50 +950,6 @@ a.slab:hover {
 }
 
 /* ── COMPARISON TABLE & FAQ ────────────────────────────────────────────── */
-.compare-table-wrap {
-  width: 100%;
-  overflow-x: auto;
-  border-radius: 20px;
-  border: 1px solid var(--hairline);
-}
-
-.compare-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: 14.5px;
-}
-
-.compare-table th,
-.compare-table td {
-  padding: 18px 22px;
-  border-bottom: 1px solid var(--hairline-soft);
-  vertical-align: top;
-}
-
-.compare-table th {
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 11.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-  background: rgba(255, 255, 255, 0.025);
-}
-
-.compare-table td:first-child {
-  font-weight: 500;
-  color: var(--ink);
-}
-
-.compare-table td:nth-child(2) {
-  color: #FFFFFF;
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.compare-table td:nth-child(3) {
-  color: var(--ink-2);
-}
-
 .faq-list {
   border-top: 1px solid var(--hairline);
 }

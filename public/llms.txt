@@ -21,7 +21,6 @@ SayDone lets users control desktop applications, browsers, terminals, and messen
 - 11 Cosmic Voices (Audio Demos): https://saydone.run/voices
 - Docs & Quick Start: https://saydone.run/docs
 - Security & Safety Gate: https://saydone.run/security
-- SayDone vs Freefall: https://saydone.run/compare/saydone-vs-freefall
 - FAQ: https://saydone.run/faq
 - Changelog: https://saydone.run/changelog
 - macOS Voice Control: https://saydone.run/use-cases/mac-voice-control

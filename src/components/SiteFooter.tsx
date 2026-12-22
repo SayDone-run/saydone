@@ -63,9 +63,8 @@ export function SiteFooter() {
           </div>
 
           <div className="foot-col">
-            <div className="foot-col-title">Compare &amp; Specs</div>
+            <div className="foot-col-title">Architecture &amp; Specs</div>
             <ul>
-              <li><Link href="/compare/saydone-vs-freefall">SayDone vs Freefall</Link></li>
               <li><Link href="/faq">FAQ</Link></li>
               <li><a href="/llms.txt">llms.txt (AI Index)</a></li>
               <li><a href={SITE.releasesUrl} target="_blank" rel="noopener noreferrer">GitHub Releases</a></li>

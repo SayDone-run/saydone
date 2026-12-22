@@ -7,7 +7,7 @@ export function SiteHeader({
   active,
 }: {
   bordered?: boolean;
-  active?: "voices" | "docs" | "security" | "download" | "compare" | "faq";
+  active?: "voices" | "docs" | "security" | "download" | "faq";
 }) {
   return (
     <header className={bordered ? "nav nav-bordered" : "nav"}>
