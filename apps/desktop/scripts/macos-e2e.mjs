@@ -450,7 +450,13 @@ async function main() {
     record("sensitive_surfaces_blocked", allBlocked && stayedOnTestUrl && pwdUntouched ? "PASS" : "FAIL", blockResults);
 
     // Test 10: Real macOS Voice STT (EN via say + pause -> whisper-cli local model -> agent -> Chrome click)
-    const enVoice = findMacVoiceByLocale("en_US") || findMacVoiceByLocale("en_");
+    const enVoice = (() => {
+      try {
+        const list = execFileSync("say", ["-v", "?"], { encoding: "utf8", timeout: 10000 });
+        if (/^Samantha\s+en_US/m.test(list)) return "Samantha";
+      } catch {}
+      return findMacVoiceByLocale("en_US") || findMacVoiceByLocale("en_");
+    })();
     const enWavPath = path.join(OUT_DIR, "voice-en.wav");
     const enWavBuf = synthesizeWavWithSay("Click counter [[slnc 500]] please", enVoice, enWavPath);
     const voiceEnRes = await api("/submit-audio", {
@@ -468,6 +474,7 @@ async function main() {
     record("voice_stt_en_to_chrome", voiceEnOk ? "PASS" : "FAIL", {
       voice: enVoice,
       transcript: voiceEnRes?.transcript,
+      error: voiceEnRes?.error,
       reply: voiceEnRes?.session?.assistantReply,
       verifiedClick: String(pageAfterVoiceEn?.output?.text ?? "").includes("Clicks: 1"),
     });
@@ -489,6 +496,7 @@ async function main() {
       record("voice_stt_ru_to_chrome", voiceRuOk ? "PASS" : "FAIL", {
         voice: ruVoice,
         transcript: voiceRuRes?.transcript,
+        error: voiceRuRes?.error,
         reply: voiceRuRes?.session?.assistantReply,
       });
     } else {

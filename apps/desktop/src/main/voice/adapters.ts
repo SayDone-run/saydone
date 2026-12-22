@@ -115,7 +115,7 @@ export class WhisperSttAdapter implements SttAdapter {
       const modelPath = findLocalWhisperModel(this.opts.localModelPath);
       const args: string[] = [];
       if (modelPath) args.push("-m", modelPath);
-      args.push("-f", whisperInput, "-nt", "--no-prints");
+      args.push("-f", whisperInput, "-nt", "-np");
       if (language && language !== "auto") {
         args.push("-l", language);
       } else {
@@ -129,13 +129,17 @@ export class WhisperSttAdapter implements SttAdapter {
         .filter((l) => l && !l.startsWith("["))
         .join(" ")
         .trim();
-    } catch {
-      const { stdout } = await execFileAsync(
-        "whisper",
-        [tmpInput, "--output_format", "txt", "--fp16", "False"],
-        { timeout: 30000 },
-      );
-      return stdout.trim();
+    } catch (cliErr) {
+      try {
+        const { stdout } = await execFileAsync(
+          "whisper",
+          [tmpInput, "--output_format", "txt", "--fp16", "False"],
+          { timeout: 30000 },
+        );
+        return stdout.trim();
+      } catch {
+        throw cliErr;
+      }
     } finally {
       await fs.unlink(tmpInput).catch(() => {});
       await fs.unlink(tmpWav).catch(() => {});
