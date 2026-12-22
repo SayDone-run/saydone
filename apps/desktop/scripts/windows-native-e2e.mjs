@@ -223,11 +223,15 @@ for (let run = 1; run <= 3; run++) {
     assert.ok(win, "Could not focus SayDone Win Note Pad");
     await sleep(300);
 
+    if (run === 1) {
+      const preTree = await adapter.getElementTree();
+      console.log("  WinForms UIA elements:", JSON.stringify(preTree.elements.slice(0, 10).map((el) => ({ name: el.name, role: el.role, actions: el.actions }))));
+    }
     const expectedText = `WinForms UIA Run ${run} — Тест`;
     const rType = await engine.dispatch({
       id: `wf_type_${run}`,
       tool: "native_type",
-      payload: { name: "Note Input", role: "text", text: expectedText, clearFirst: true, expectedWindow: "SayDone Win Note Pad" },
+      payload: { role: "text", text: expectedText, clearFirst: true, expectedWindow: "SayDone Win Note Pad" },
     });
     assert.equal(rType.status, "executed", `WinForms type: ${rType.error}`);
 

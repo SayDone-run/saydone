@@ -126,6 +126,37 @@ public static class SayDoneWin32 {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
   [DllImport("user32.dll")] public static extern int GetWindowTextLengthW(IntPtr hWnd);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassNameW(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageW(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageW(IntPtr hWnd, uint Msg, IntPtr wParam, StringBuilder lParam);
+  [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+
+  public static string GetClassName(IntPtr hWnd) {
+    if (hWnd == IntPtr.Zero) return "";
+    var sb = new StringBuilder(128);
+    int n = GetClassNameW(hWnd, sb, sb.Capacity);
+    return n > 0 ? sb.ToString() : "";
+  }
+
+  public static string GetControlText(IntPtr hWnd, int maxChars) {
+    if (hWnd == IntPtr.Zero) return "";
+    int len = (int)SendMessageW(hWnd, 0x000E, IntPtr.Zero, IntPtr.Zero); // WM_GETTEXTLENGTH
+    if (len <= 0) return GetTitle(hWnd);
+    int cap = Math.Min(len, maxChars) + 1;
+    var sb = new StringBuilder(cap);
+    SendMessageW(hWnd, 0x000D, (IntPtr)cap, sb); // WM_GETTEXT
+    return sb.ToString();
+  }
+
+  public static bool IsPasswordControl(IntPtr hWnd) {
+    if (hWnd == IntPtr.Zero) return false;
+    string cls = GetClassName(hWnd).ToUpperInvariant();
+    if (!cls.Contains("EDIT")) return false;
+    int style = GetWindowLong(hWnd, -16); // GWL_STYLE
+    if ((style & 0x0020) != 0) return true; // ES_PASSWORD
+    IntPtr pwChar = SendMessageW(hWnd, 0x00D2, IntPtr.Zero, IntPtr.Zero); // EM_GETPASSWORDCHAR
+    return pwChar != IntPtr.Zero;
+  }
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
@@ -490,7 +521,8 @@ Write-Output ($obj | ConvertTo-Json -Compress)
       const stdout = await this.runPs(script, { signal, timeoutMs: 8000 });
       const parsed = parseJsonLine<NativeWindowInfo | null>(stdout);
       return parsed;
-    } catch {
+    } catch (err) {
+      if (signal?.aborted) throw err;
       return null;
     }
   }
@@ -529,7 +561,8 @@ Write-Output (ConvertTo-Json -InputObject @($items) -Compress)
       const stdout = await this.runPs(script, { signal, timeoutMs: 8000 });
       const parsed = parseJsonLine<NativeWindowInfo[]>(stdout);
       return Array.isArray(parsed) ? parsed : [];
-    } catch {
+    } catch (err) {
+      if (signal?.aborted) throw err;
       return [];
     }
   }
@@ -618,9 +651,31 @@ while ($queue.Count -gt 0 -and $elements.Count -lt $maxNodes) {
     $rawRole = $cur.ControlType.ProgrammaticName
     $role = Norm-Role $rawRole
     $isPw = [bool]$cur.IsPassword
-    if ($isPw) { $role = 'password' }
     $name = if ($cur.Name) { $cur.Name.Trim() } else { '' }
     $autoId = if ($cur.AutomationId) { $cur.AutomationId.Trim() } else { '' }
+    $nh = 0
+    try { $nh = [int64]$cur.NativeWindowHandle } catch {}
+    $win32Val = $null
+    if ($nh -ne 0) {
+      $nhPtr = [IntPtr]::new($nh)
+      $wcls = [SayDoneWin32]::GetClassName($nhPtr).ToUpperInvariant()
+      if (-not $isPw -and [SayDoneWin32]::IsPasswordControl($nhPtr)) { $isPw = $true }
+      if ($role -eq 'pane' -or $role -eq 'custom') {
+        if ($wcls -match 'EDIT|RICHEDIT') { $role = 'text' }
+        elseif ($wcls -match 'BUTTON') { $role = 'button' }
+        elseif ($wcls -match 'STATIC') { $role = 'label' }
+        elseif ($wcls -match 'COMBOBOX') { $role = 'combobox' }
+        elseif ($wcls -match 'LISTBOX') { $role = 'list_item' }
+      }
+      if (-not $isPw -and -not $name -and ($role -eq 'button' -or $role -eq 'label')) {
+        $wt = [SayDoneWin32]::GetControlText($nhPtr, 120).Trim()
+        if ($wt) { $name = $wt }
+      }
+      if (-not $isPw -and $role -eq 'text') {
+        $win32Val = [SayDoneWin32]::GetControlText($nhPtr, 200)
+      }
+    }
+    if ($isPw) { $role = 'password' }
     $isSens = $isPw -or (($name + ' ' + $autoId) -match '(?i)\\b(password|passcode|pin|cvv|cvc|otp|2fa)\\b')
 
     $r = $cur.BoundingRectangle
@@ -659,6 +714,7 @@ while ($queue.Count -gt 0 -and $elements.Count -lt $maxNodes) {
       }
     } catch {}
 
+    if (-not $isSens -and $null -eq $val -and $null -ne $win32Val) { $val = $win32Val }
     $rid = ""
     try { $rid = ($node.GetRuntimeId() -join ',') } catch {}
 
