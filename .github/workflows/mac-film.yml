@@ -1,0 +1,62 @@
+name: Mac Film Trial
+
+# Tries whether a throwaway GitHub Mac can record its own screen and a virtual microphone.
+# The pictures and the log go to the "test-results/mac" branch. Nothing is released from here.
+on:
+  push:
+    branches: ["release-test/mac-test-film"]
+
+permissions:
+  contents: write
+
+jobs:
+  film:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - name: Allow screen, microphone and control on this throwaway machine
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          {
+            sw_vers; uname -m; csrutil status; system_profiler SPDisplaysDataType
+            for db in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do
+              echo "== $db"
+              sudo sqlite3 "$db" "select service, client, auth_value from access"
+              for service in kTCCServiceScreenCapture kTCCServiceMicrophone kTCCServiceAccessibility kTCCServicePostEvent; do
+                for client in /bin/bash /opt/homebrew/bin/ffmpeg /usr/sbin/screencapture; do
+                  sudo sqlite3 "$db" "insert or replace into access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier, flags) values ('$service', '$client', 1, 2, 4, 1, 'UNUSED', 0)" && echo "ok $service $client"
+                done
+              done
+            done
+          } > "$RUNNER_TEMP/out/log.txt" 2>&1
+      - name: Install the recorder and a virtual microphone
+        continue-on-error: true
+        run: |
+          (brew install ffmpeg switchaudio-osx; brew install --cask blackhole-2ch) 2>&1 | tail -15 >> "$RUNNER_TEMP/out/log.txt"
+          sudo killall coreaudiod || true
+          sleep 3
+          { SwitchAudioSource -a; SwitchAudioSource -t input -s "BlackHole 2ch"; SwitchAudioSource -t output -s "BlackHole 2ch"; } >> "$RUNNER_TEMP/out/log.txt" 2>&1
+      - name: Record
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          cd "$RUNNER_TEMP/out"
+          open -a "Google Chrome" --args --no-first-run --no-default-browser-check about:blank || true
+          sleep 6
+          screencapture -x still.png || echo "still failed" >> log.txt
+          ffmpeg -hide_banner -f avfoundation -list_devices true -i "" >> log.txt 2>&1 || true
+          (sleep 2; say "Create a Word proposal for Berg Interiors") &
+          ffmpeg -hide_banner -y -f avfoundation -capture_cursor 1 -framerate 30 -t 8 -i "Capture screen 0:BlackHole 2ch" -c:v h264_videotoolbox -b:v 12M film.mp4 >> log.txt 2>&1 &
+          P=$!; sleep 25; kill $P 2>/dev/null || true
+          ffmpeg -hide_banner -i film.mp4 -af volumedetect -f null - 2>&1 | grep -E "Stream|volume|frame=" >> log.txt || true
+          ls -la >> log.txt
+      - name: Store the result
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/out"
+          git init -q -b "test-results/mac"
+          git config user.name "saydone-check"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A && git commit -qm "Mac film trial"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "test-results/mac"
