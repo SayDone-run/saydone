@@ -3,25 +3,30 @@ name: Build & Test SayDone Desktop (macOS)
 on:
   workflow_dispatch:
     inputs:
-      runner_label:
-        description: "Standard free GitHub-hosted macOS runner label"
+      runner_mode:
+        description: "Standard free GitHub-hosted macOS runner(s) to run"
         required: true
-        default: "macos-15-intel"
+        default: "both"
         type: choice
         options:
-          - macos-15-intel
+          - both
           - macos-latest
           - macos-15
+          - macos-15-intel
           - macos-26
-          - macos-26-intel
 
 permissions:
   contents: read
 
 jobs:
   build-and-test-macos:
-    runs-on: ${{ inputs.runner_label || 'macos-15-intel' }}
-    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(inputs.runner_mode == 'both' && '["macos-latest", "macos-15-intel"]' || format('["{0}"]', inputs.runner_mode || 'macos-15-intel')) }}
+
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
 
     defaults:
       run:
@@ -37,6 +42,7 @@ jobs:
           uname -a
           system_profiler SPDisplaysDataType || true
           "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version || true
+          say -v '?' | grep -iE 'ru_RU|en_US' | head -n 10 || true
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -44,6 +50,13 @@ jobs:
           node-version: "22"
           cache: "npm"
           cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Install local free Whisper STT (whisper-cpp + ggml-tiny multilingual)
+        run: |
+          brew install whisper-cpp
+          curl -fsSL -o /tmp/ggml-tiny.bin "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin"
+          ls -lh /tmp/ggml-tiny.bin
+          which whisper-cli
 
       - name: Install dependencies
         run: npm ci
@@ -56,7 +69,7 @@ jobs:
       - name: Build macOS DMGs (arm64 + x64) with ad-hoc signing
         run: npm run package:mac
 
-      - name: Verify DMGs, Checksums, Codesign & Gatekeeper (spctl)
+      - name: Verify DMGs, Checksums, Codesign, Gatekeeper & Real macOS E2E
         run: |
           ls -lh release/*.dmg
           shasum -a 256 release/*.dmg | tee release/SHA256SUMS.txt
@@ -85,10 +98,11 @@ jobs:
           echo "=== spctl Gatekeeper assessment (expected rejected for ad-hoc) ==="
           (spctl --assess --type execute --verbose=4 "$MOUNT_DIR/SayDone.app" 2>&1 || true) | tee release/spctl-info.txt
 
-          echo "=== Run real macOS Chrome E2E against mounted SayDone.app ==="
+          echo "=== Run real macOS Chrome + Voice E2E against mounted SayDone.app ==="
           mkdir -p release/e2e-artifacts
           SAYDONE_APP_BIN="$MOUNT_DIR/SayDone.app/Contents/MacOS/SayDone" \
           SAYDONE_E2E_OUT="$PWD/release/e2e-artifacts" \
+          SAYDONE_WHISPER_MODEL="/tmp/ggml-tiny.bin" \
           node scripts/macos-e2e.mjs
           E2E_STATUS=$?
 
@@ -99,7 +113,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: saydone-macos-${{ inputs.runner_label || 'macos-15-intel' }}
+          name: saydone-macos-${{ matrix.runner }}
           path: |
             apps/desktop/release/*.dmg
             apps/desktop/release/SHA256SUMS.txt

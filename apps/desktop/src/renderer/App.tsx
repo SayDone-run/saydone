@@ -41,10 +41,10 @@ const DEFAULT_SETTINGS: AppSettings = {
 };
 
 const DEFAULT_PERMISSIONS: PermissionSnapshot = {
-  microphone: "granted",
-  accessibility: "granted",
-  screenRecording: "granted",
-  hotkeyRegistered: true,
+  microphone: "prompt",
+  accessibility: "prompt",
+  screenRecording: "prompt",
+  hotkeyRegistered: false,
   hotkey: "⌥ Space",
 };
 

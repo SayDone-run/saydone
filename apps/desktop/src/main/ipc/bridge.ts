@@ -46,6 +46,27 @@ interface StoredSecrets {
   [provider: string]: string; // base64 encrypted buffer
 }
 
+export function mapDarwinPermissions(input: {
+  microphoneStatus: string;
+  screenStatus: string;
+  accessibilityTrusted: boolean;
+  hotkeyRegistered: boolean;
+  hotkey: string;
+}): PermissionSnapshot {
+  const mapMedia = (status: string): "granted" | "prompt" | "denied" => {
+    if (status === "granted") return "granted";
+    if (status === "denied" || status === "restricted") return "denied";
+    return "prompt";
+  };
+  return {
+    microphone: mapMedia(input.microphoneStatus),
+    accessibility: input.accessibilityTrusted ? "granted" : "prompt",
+    screenRecording: mapMedia(input.screenStatus),
+    hotkeyRegistered: input.hotkeyRegistered,
+    hotkey: input.hotkey,
+  };
+}
+
 export class DesktopIpcBridge {
   private settings: AppSettings = { ...DEFAULT_SETTINGS };
   private secrets: StoredSecrets = {};
@@ -442,30 +463,19 @@ export class DesktopIpcBridge {
   }
 
   public getPermissionSnapshot(): PermissionSnapshot {
-    const mapMedia = (status: string): "granted" | "prompt" | "denied" => {
-      if (status === "granted") return "granted";
-      if (status === "denied" || status === "restricted") return "denied";
-      return "prompt";
-    };
-    const mic =
-      process.platform === "darwin"
-        ? mapMedia(systemPreferences.getMediaAccessStatus("microphone"))
-        : "granted";
-    const scr =
-      process.platform === "darwin"
-        ? mapMedia(systemPreferences.getMediaAccessStatus("screen"))
-        : "granted";
-    const accessibility =
-      process.platform === "darwin"
-        ? systemPreferences.isTrustedAccessibilityClient(false)
-          ? "granted"
-          : "prompt"
-        : "granted";
-
+    if (process.platform === "darwin") {
+      return mapDarwinPermissions({
+        microphoneStatus: systemPreferences.getMediaAccessStatus("microphone"),
+        screenStatus: systemPreferences.getMediaAccessStatus("screen"),
+        accessibilityTrusted: systemPreferences.isTrustedAccessibilityClient(false),
+        hotkeyRegistered: this.isHotkeyRegistered(),
+        hotkey: this.settings.hotkey,
+      });
+    }
     return {
-      microphone: mic,
-      accessibility,
-      screenRecording: scr,
+      microphone: "granted",
+      accessibility: "granted",
+      screenRecording: "granted",
       hotkeyRegistered: this.isHotkeyRegistered(),
       hotkey: this.settings.hotkey,
     };
@@ -516,6 +526,41 @@ export class DesktopIpcBridge {
       getPermissions: () => this.getPermissionSnapshot(),
       getSession: () => this.pipeline.getSnapshot(),
       submitCommand: (text: string) => this.handleCommand(text),
+      submitAudio: async (audioBase64: string, mimeType: string, language?: string) => {
+        this.pipeline.setState("thinking");
+        const stt = new WhisperSttAdapter({
+          apiKey: this.decryptApiKey("openai"),
+        });
+        const bytes = new Uint8Array(Buffer.from(audioBase64, "base64"));
+        const transcript = await stt.transcribe(
+          bytes,
+          language ?? this.settings.language,
+          mimeType,
+        );
+        if (!transcript) {
+          return { transcript: "", session: this.pipeline.markDone("Heard silence — try speaking again.") };
+        }
+        const session = await this.handleCommand(transcript);
+        return { transcript, session };
+      },
+      testTts: async (text: string, abortAfterMs?: number) => {
+        const prevDisable = process.env.SAYDONE_DISABLE_TTS;
+        delete process.env.SAYDONE_DISABLE_TTS;
+        const controller = new AbortController();
+        const t0 = Date.now();
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        if (typeof abortAfterMs === "number" && abortAfterMs > 0) {
+          timer = setTimeout(() => controller.abort(), abortAfterMs);
+        }
+        try {
+          const tts = new SystemTtsAdapter({ openAiApiKey: this.decryptApiKey("openai") });
+          await tts.speak(text, this.settings.voiceSlug, controller.signal);
+          return { ok: true, aborted: controller.signal.aborted, elapsedMs: Date.now() - t0 };
+        } finally {
+          if (timer) clearTimeout(timer);
+          if (prevDisable !== undefined) process.env.SAYDONE_DISABLE_TTS = prevDisable;
+        }
+      },
       triggerBargeIn: () => this.pipeline.triggerBargeIn(),
       resolveConfirm: async (id: string, approved: boolean) => {
         if (!this.pendingTool || this.pendingTool.id !== id) {

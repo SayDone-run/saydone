@@ -155,6 +155,10 @@ function maybeStartE2eHarness(ipcBridge: DesktopIpcBridge): void {
           out = api.triggerBargeIn();
         } else if (req.url === "/resolve-confirm" && req.method === "POST") {
           out = await api.resolveConfirm(String(body.id ?? ""), Boolean(body.approved));
+        } else if (req.url === "/submit-audio" && req.method === "POST") {
+          out = await api.submitAudio(String(body.audioBase64 ?? ""), String(body.mimeType ?? "audio/wav"), body.language);
+        } else if (req.url === "/test-tts" && req.method === "POST") {
+          out = await api.testTts(String(body.text ?? ""), body.abortAfterMs);
         } else if (req.url === "/dispatch-tool" && req.method === "POST") {
           out = await api.dispatchTool(body.tool, body.opts);
         } else if (req.url === "/quit" && req.method === "POST") {

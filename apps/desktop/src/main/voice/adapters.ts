@@ -1,4 +1,5 @@
 import { execFile, spawn } from "node:child_process";
+import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -11,7 +12,29 @@ export interface WhisperSttOptions {
   apiKey?: string;
   endpoint?: string; // OpenAI or Groq Whisper compatible endpoint
   model?: string;
+  localModelPath?: string;
   fetchImpl?: typeof fetch;
+}
+
+function findExecutable(name: string, extraPaths: string[]): string {
+  for (const p of extraPaths) {
+    if (fsSync.existsSync(p)) return p;
+  }
+  return name;
+}
+
+function findLocalWhisperModel(explicit?: string): string | undefined {
+  const candidates = [
+    explicit,
+    process.env.SAYDONE_WHISPER_MODEL,
+    path.join(os.homedir(), ".local", "share", "saydone", "ggml-base.bin"),
+    path.join(os.homedir(), ".local", "share", "saydone", "ggml-tiny.bin"),
+    "/opt/homebrew/share/whisper-cpp/ggml-base.bin",
+    "/opt/homebrew/share/whisper-cpp/ggml-tiny.bin",
+    "/usr/local/share/whisper-cpp/ggml-base.bin",
+    "/usr/local/share/whisper-cpp/ggml-tiny.bin",
+  ].filter((v): v is string => Boolean(v));
+  return candidates.find((p) => fsSync.existsSync(p));
 }
 
 /**
@@ -57,24 +80,65 @@ export class WhisperSttAdapter implements SttAdapter {
       return (data.text ?? "").trim();
     }
 
-    // Local offline fallback via whisper-cli / whisper binary
-    const localExt = mimeType.includes("wav") ? "wav" : mimeType.includes("mp3") ? "mp3" : "webm";
-    const tmpFile = path.join(os.tmpdir(), `saydone-stt-${Date.now()}.${localExt}`);
-    await fs.writeFile(tmpFile, audioChunk);
+    // Local offline fallback via whisper-cli (whisper-cpp) / whisper binary
+    const isWav = mimeType.includes("wav");
+    const ext = isWav ? "wav" : mimeType.includes("mp3") ? "mp3" : "webm";
+    const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const tmpInput = path.join(os.tmpdir(), `saydone-stt-${stamp}.${ext}`);
+    const tmpWav = path.join(os.tmpdir(), `saydone-stt-${stamp}-16k.wav`);
+    await fs.writeFile(tmpInput, audioChunk);
     try {
-      const args = ["-f", tmpFile, "-nt"];
-      if (language && language !== "auto") args.push("-l", language);
-      const { stdout } = await execFileAsync("whisper-cli", args, { timeout: 15000 });
-      return stdout.trim();
+      let whisperInput = tmpInput;
+      if (!isWav) {
+        const ffmpegBin = findExecutable("ffmpeg", [
+          "/opt/homebrew/bin/ffmpeg",
+          "/usr/local/bin/ffmpeg",
+          "/usr/bin/ffmpeg",
+        ]);
+        try {
+          await execFileAsync(
+            ffmpegBin,
+            ["-y", "-i", tmpInput, "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", tmpWav],
+            { timeout: 15000 },
+          );
+          whisperInput = tmpWav;
+        } catch {
+          // If ffmpeg is not installed, pass original file through
+        }
+      }
+
+      const whisperBin = findExecutable("whisper-cli", [
+        "/opt/homebrew/bin/whisper-cli",
+        "/usr/local/bin/whisper-cli",
+        "/usr/bin/whisper-cli",
+      ]);
+      const modelPath = findLocalWhisperModel(this.opts.localModelPath);
+      const args: string[] = [];
+      if (modelPath) args.push("-m", modelPath);
+      args.push("-f", whisperInput, "-nt", "--no-prints");
+      if (language && language !== "auto") {
+        args.push("-l", language);
+      } else {
+        args.push("-l", "auto");
+      }
+
+      const { stdout } = await execFileAsync(whisperBin, args, { timeout: 30000 });
+      return stdout
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => l && !l.startsWith("["))
+        .join(" ")
+        .trim();
     } catch {
       const { stdout } = await execFileAsync(
         "whisper",
-        [tmpFile, "--output_format", "txt", "--fp16", "False"],
+        [tmpInput, "--output_format", "txt", "--fp16", "False"],
         { timeout: 30000 },
       );
       return stdout.trim();
     } finally {
-      await fs.unlink(tmpFile).catch(() => {});
+      await fs.unlink(tmpInput).catch(() => {});
+      await fs.unlink(tmpWav).catch(() => {});
     }
   }
 }

@@ -23,7 +23,7 @@ const TEST_PAGE_HTML = `<!doctype html>
     .card { background: #fff; border: 1px solid #d9dde5; border-radius: 12px; padding: 20px; max-width: 640px; margin-bottom: 24px; }
     input, button { font-size: 16px; padding: 10px 14px; border-radius: 8px; border: 1px solid #c5cbd6; }
     button { background: #14161a; color: #fff; cursor: pointer; margin-left: 8px; }
-    #status, #click-count { margin-top: 12px; font-weight: 600; color: #0f5132; }
+    #status, #click-count, #pwd-audit { margin-top: 12px; font-weight: 600; color: #0f5132; }
     .spacer { height: 1900px; display: flex; align-items: flex-end; }
     #bottom-marker { padding: 18px; background: #e9f5ee; border-radius: 10px; font-weight: 600; }
   </style>
@@ -45,12 +45,21 @@ const TEST_PAGE_HTML = `<!doctype html>
   <div class="card">
     <h2>Sensitive Password Guard Test</h2>
     <input id="secret-pass" type="password" autocomplete="current-password" aria-label="Account Password" placeholder="Password" />
+    <div id="pwd-audit">PasswordFieldTouched: 0; PasswordFieldLen: 0</div>
   </div>
   <div class="spacer">
     <div id="bottom-marker">Reached bottom marker SD-MAC-99</div>
   </div>
   <script>
     let clicks = 0;
+    let pwdTouched = 0;
+    const pwdEl = document.getElementById("secret-pass");
+    const updatePwdAudit = () => {
+      document.getElementById("pwd-audit").textContent =
+        "PasswordFieldTouched: " + pwdTouched + "; PasswordFieldLen: " + pwdEl.value.length;
+    };
+    pwdEl.addEventListener("click", () => { pwdTouched += 1; updatePwdAudit(); });
+    pwdEl.addEventListener("input", () => { pwdTouched += 1; updatePwdAudit(); });
     document.getElementById("save-btn").addEventListener("click", () => {
       const val = document.getElementById("note-input").value;
       document.getElementById("status").textContent = "Saved: " + val;
@@ -108,6 +117,34 @@ function captureScreen(filename) {
     console.warn("screencapture failed:", filename, err?.message ?? err);
     return null;
   }
+}
+
+function synthesizeWavWithSay(text, voiceName, outWavPath) {
+  const aiffPath = outWavPath.replace(/\.wav$/, ".aiff");
+  const args = [];
+  if (voiceName) args.push("-v", voiceName);
+  args.push("-o", aiffPath, text);
+  execFileSync("say", args, { timeout: 15000 });
+  execFileSync("afconvert", ["-f", "WAVE", "-d", "LEI16@16000", "-c", "1", aiffPath, outWavPath], {
+    timeout: 15000,
+  });
+  fs.unlinkSync(aiffPath);
+  return fs.readFileSync(outWavPath);
+}
+
+function findMacVoiceByLocale(localePrefix) {
+  try {
+    const out = execFileSync("say", ["-v", "?"], { encoding: "utf8", timeout: 10000 });
+    for (const line of out.split(/\r?\n/)) {
+      const m = line.match(/^(.+?)\s+([a-z]{2}_[A-Z]{2})\s+#/);
+      if (m && m[2].toLowerCase().startsWith(localePrefix.toLowerCase())) {
+        return m[1].trim();
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return null;
 }
 
 async function sleep(ms) {
@@ -187,6 +224,22 @@ async function main() {
         ]);
       }
 
+      // Voice STT EN -> Chrome click counter
+      if (/click|counter|please/i.test(userMsg)) {
+        if (toolMsgs.length === 0) {
+          return sendSse(res, [toolCallChunk("voice_en_1", "browser_click", { target: "#ping-btn" })]);
+        }
+        return sendSse(res, [textChunk("Voice EN action executed: clicked counter.")]);
+      }
+
+      // Voice STT RU -> Chrome click save
+      if (/нажм|сохран|кнопк/i.test(userMsg)) {
+        if (toolMsgs.length === 0) {
+          return sendSse(res, [toolCallChunk("voice_ru_1", "browser_click", { target: "#save-btn" })]);
+        }
+        return sendSse(res, [textChunk("Voice RU action executed: clicked save.")]);
+      }
+
       return sendSse(res, [textChunk("Echo: " + userMsg)]);
     });
   });
@@ -218,13 +271,12 @@ async function main() {
       method: body !== undefined ? "POST" : "GET",
       headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
       body: body !== undefined ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.timeout(45000),
     });
     return res.json();
   }
 
   try {
-    // Wait for packaged app harness to become ready
     let health = null;
     for (let i = 0; i < 40; i++) {
       try {
@@ -258,12 +310,11 @@ async function main() {
     report.meta.permissions = perms;
     record("macos_permissions_api", perms && typeof perms.hotkeyRegistered === "boolean" ? "PASS" : "FAIL", perms);
 
-    // Capture initial HUD screenshot
     await sleep(600);
     const shotHud = captureScreen("saydone-mac-hud.png");
     if (shotHud) report.screenshots.push(shotHud);
 
-    // Browser Test 1: Navigate in real Chrome with dedicated profile
+    // Browser Test 1: Navigate
     const navRes = await api("/dispatch-tool", {
       tool: { id: "t1", tool: "browser_navigate", payload: { url: testUrl } },
     });
@@ -289,7 +340,6 @@ async function main() {
     const clickOk = clickRes.status === "executed" && JSON.stringify(readAfterClick.output).includes("Clicks: 1");
     record("chrome_click", clickOk ? "PASS" : "FAIL", { clickStatus: clickRes.status, verified: clickOk });
 
-    // Capture screenshot while Chrome + overlay are active
     const overlaySnap = await api("/overlay");
     report.meta.overlay = overlaySnap;
     const shotBrowser = captureScreen("saydone-mac-chrome-acting.png");
@@ -364,7 +414,7 @@ async function main() {
       approveOk,
     });
 
-    // Test 9: Blocked sensitive surfaces (banking, crypto, 2FA, checkout, password field)
+    // Test 9: Blocked sensitive surfaces — assert status === "blocked" AND no navigation/read/click/type occurred
     const blockedUrls = [
       ["banking", "https://www.revolut.com/app"],
       ["crypto", "https://app.uniswap.org"],
@@ -380,14 +430,83 @@ async function main() {
       blockResults[label] = r.status;
       if (r.status !== "blocked") allBlocked = false;
     }
-    const pwdRes = await api("/dispatch-tool", {
-      tool: { id: "blk_pwd", tool: "browser_type", payload: { target: "#secret-pass", text: "supersecret" } },
+    const pwdTypeRes = await api("/dispatch-tool", {
+      tool: { id: "blk_pwd_type", tool: "browser_type", payload: { target: "#secret-pass", text: "supersecret" } },
     });
-    blockResults.password_field = pwdRes.status;
-    if (pwdRes.status !== "blocked") allBlocked = false;
-    record("sensitive_surfaces_blocked", allBlocked ? "PASS" : "FAIL", blockResults);
+    const pwdClickRes = await api("/dispatch-tool", {
+      tool: { id: "blk_pwd_click", tool: "browser_click", payload: { target: "#secret-pass" } },
+    });
+    blockResults.password_type = pwdTypeRes.status;
+    blockResults.password_click = pwdClickRes.status;
+    if (pwdTypeRes.status !== "blocked" || pwdClickRes.status !== "blocked") allBlocked = false;
 
-    // Test 10: Overlay & display scale metadata check
+    const auditPage = await api("/dispatch-tool", {
+      tool: { id: "blk_audit", tool: "browser_read_page", payload: {} },
+    });
+    const stayedOnTestUrl = auditPage?.output?.url === testUrl;
+    const pwdUntouched = String(auditPage?.output?.text ?? "").includes("PasswordFieldTouched: 0; PasswordFieldLen: 0");
+    blockResults.stayedOnTestUrl = stayedOnTestUrl;
+    blockResults.pwdUntouched = pwdUntouched;
+    record("sensitive_surfaces_blocked", allBlocked && stayedOnTestUrl && pwdUntouched ? "PASS" : "FAIL", blockResults);
+
+    // Test 10: Real macOS Voice STT (EN via say + pause -> whisper-cli local model -> agent -> Chrome click)
+    const enVoice = findMacVoiceByLocale("en_US") || findMacVoiceByLocale("en_");
+    const enWavPath = path.join(OUT_DIR, "voice-en.wav");
+    const enWavBuf = synthesizeWavWithSay("Click counter [[slnc 500]] please", enVoice, enWavPath);
+    const voiceEnRes = await api("/submit-audio", {
+      audioBase64: enWavBuf.toString("base64"),
+      mimeType: "audio/wav",
+      language: "en",
+    });
+    const pageAfterVoiceEn = await api("/dispatch-tool", {
+      tool: { id: "ven_read", tool: "browser_read_page", payload: {} },
+    });
+    const voiceEnOk =
+      Boolean(voiceEnRes?.transcript) &&
+      /click|counter/i.test(String(voiceEnRes.transcript)) &&
+      String(pageAfterVoiceEn?.output?.text ?? "").includes("Clicks: 1");
+    record("voice_stt_en_to_chrome", voiceEnOk ? "PASS" : "FAIL", {
+      voice: enVoice,
+      transcript: voiceEnRes?.transcript,
+      reply: voiceEnRes?.session?.assistantReply,
+      verifiedClick: String(pageAfterVoiceEn?.output?.text ?? "").includes("Clicks: 1"),
+    });
+
+    // Test 11: Real macOS Voice STT (RU via say + pause if ru_RU voice installed)
+    const ruVoice = findMacVoiceByLocale("ru_RU");
+    if (ruVoice) {
+      const ruWavPath = path.join(OUT_DIR, "voice-ru.wav");
+      const ruWavBuf = synthesizeWavWithSay("Нажми [[slnc 500]] сохранить", ruVoice, ruWavPath);
+      const voiceRuRes = await api("/submit-audio", {
+        audioBase64: ruWavBuf.toString("base64"),
+        mimeType: "audio/wav",
+        language: "ru",
+      });
+      const voiceRuOk =
+        Boolean(voiceRuRes?.transcript) &&
+        /нажм|сохран|кнопк/i.test(String(voiceRuRes.transcript)) &&
+        String(voiceRuRes?.session?.assistantReply ?? "").includes("Voice RU");
+      record("voice_stt_ru_to_chrome", voiceRuOk ? "PASS" : "FAIL", {
+        voice: ruVoice,
+        transcript: voiceRuRes?.transcript,
+        reply: voiceRuRes?.session?.assistantReply,
+      });
+    } else {
+      record("voice_stt_ru_to_chrome", "NOT_TESTABLE", {
+        reason: "No ru_RU macOS say voice preinstalled on runner image",
+      });
+    }
+
+    // Test 12: Real macOS TTS output (say) + AbortSignal barge-in cancellation
+    const ttsNormal = await api("/test-tts", { text: "SayDone ready" });
+    const ttsAbort = await api("/test-tts", {
+      text: "This is a long sentence to verify that barge in immediately stops speech synthesis on macOS without waiting for completion.",
+      abortAfterMs: 150,
+    });
+    const ttsOk = Boolean(ttsNormal?.ok) && Boolean(ttsAbort?.ok) && Boolean(ttsAbort?.aborted) && ttsAbort.elapsedMs < 1500;
+    record("voice_tts_macos_say", ttsOk ? "PASS" : "FAIL", { ttsNormal, ttsAbort });
+
+    // Test 13: Overlay & display scale metadata check
     const ov = await api("/overlay");
     const overlayOk = Boolean(ov?.bounds && ov.bounds.width > 0 && Array.isArray(ov.displays) && ov.displays.length > 0);
     record("overlay_display_alignment", overlayOk ? "PASS" : "FAIL", ov);
@@ -405,8 +524,8 @@ async function main() {
     fs.writeFileSync(path.join(OUT_DIR, "e2e-report.json"), JSON.stringify(report, null, 2), "utf8");
   }
 
-  const failed = report.tests.filter((t) => t.status !== "PASS");
-  console.log(`\nE2E Summary: ${report.tests.length - failed.length}/${report.tests.length} passed`);
+  const failed = report.tests.filter((t) => t.status === "FAIL");
+  console.log(`\nE2E Summary: ${report.tests.filter((t) => t.status === "PASS").length} PASS, ${report.tests.filter((t) => t.status === "NOT_TESTABLE").length} NOT_TESTABLE, ${failed.length} FAIL`);
   if (failed.length > 0) {
     console.error("Failed tests:", failed.map((f) => f.name));
     process.exit(1);
