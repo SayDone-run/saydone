@@ -14,13 +14,14 @@ export function SiteHeader({
       <div className="wrap nav-row">
         <Link href="/" className="logo" aria-label="SayDone Home">
           <img
-            src="/assets/logo-dot-orbit.png"
+            src="/assets/logo-dot-orbit-mark.png"
+            className="brand-mark"
             alt="SayDone Dot Orbit mark"
-            width={28}
-            height={28}
+            width={34}
+            height={34}
             style={{
-              width: "28px",
-              height: "28px",
+              width: "34px",
+              height: "34px",
               borderRadius: "7px",
               objectFit: "cover",
               display: "block",

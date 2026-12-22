@@ -2061,3 +2061,5 @@ a.slab:hover {
 .meta-quiet,.slab-foot,.prism-tag,.voice-meta,.hiw-tag,.glass-art-tiers li span{font-family:inherit;font-size:13px;font-weight:400;letter-spacing:-0.01em;text-transform:none}
 .slab-foot{gap:12px}
 .slab-foot>span:last-child,.hfaq-more{white-space:nowrap;flex-shrink:0}
+
+@media (max-width:640px){img.brand-mark{width:32px!important;height:32px!important}}

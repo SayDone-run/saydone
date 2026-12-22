@@ -46,13 +46,13 @@ export function SiteFooter() {
 
         <div className="foot-grid">
           <div className="foot-col">
-            <div style={{ display: "inline-flex", alignItems: "center", gap: "10px", marginBottom: "14px" }}>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: "12px", marginBottom: "14px" }}>
               <img
-                src="/assets/logo-dot-orbit.png"
+                src="/assets/logo-dot-orbit-mark.png"
                 alt="SayDone Dot Orbit mark"
-                width={24}
-                height={24}
-                style={{ width: "24px", height: "24px", borderRadius: "6px", objectFit: "cover" }}
+                width={36}
+                height={36}
+                style={{ width: "36px", height: "36px", borderRadius: "6px", objectFit: "cover" }}
               />
               <span style={{ fontSize: "13px", fontWeight: 500, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--ink)" }}>
                 SayDone
