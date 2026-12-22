@@ -1,3 +1,4 @@
+import path from "node:path";
 import type {
   PhotoIndexRecord,
   PhotoSearchHit,
@@ -5,79 +6,63 @@ import type {
   PhotoSearchResponse,
 } from "../../shared/photoTypes";
 import { base64ToFloat32, cosineSimilarity, type PhotoModelProvider } from "./localModels";
+import {
+  COLOURS,
+  LOOKALIKES,
+  REFERENCE_CONCEPTS_EN,
+  REFERENCE_CONCEPTS_RU,
+  tokenize,
+  translateRussianQuery,
+  wordStem,
+} from "./photoVocabulary";
 
-const MONTH_PATTERNS: Array<{ month: number; patterns: RegExp[] }> = [
-  { month: 1, patterns: [/\bjanuary\b/i, /\bjan\b/i, /январ[ьяею]/i] },
-  { month: 2, patterns: [/\bfebruary\b/i, /\bfeb\b/i, /феврал[ьяею]/i] },
-  { month: 3, patterns: [/\bmarch\b/i, /\bmar\b/i, /март[аеу]?/i] },
-  { month: 4, patterns: [/\bapril\b/i, /\bapr\b/i, /апрел[ьяею]/i] },
-  { month: 5, patterns: [/\bmay\b/i, /ма[йяею]\b/i] },
-  { month: 6, patterns: [/\bjune\b/i, /\bjun\b/i, /июн[ьяею]/i] },
-  { month: 7, patterns: [/\bjuly\b/i, /\bjul\b/i, /июл[ьяею]/i] },
-  { month: 8, patterns: [/\baugust\b/i, /\baug\b/i, /август[аеу]?/i] },
-  { month: 9, patterns: [/\bseptember\b/i, /\bsep\b/i, /\bsept\b/i, /сентябр[ьяею]/i] },
-  { month: 10, patterns: [/\boctober\b/i, /\boct\b/i, /октябр[ьяею]/i] },
-  { month: 11, patterns: [/\bnovember\b/i, /\bnov\b/i, /ноябр[ьяею]/i] },
-  { month: 12, patterns: [/\bdecember\b/i, /\bdec\b/i, /декабр[ьяею]/i] },
+const MONTH_WORDS: RegExp[] = [
+  /^(?:january|jan|январ[ьяею])$/,
+  /^(?:february|feb|феврал[ьяею])$/,
+  /^(?:march|mar|март[аеу]?)$/,
+  /^(?:april|apr|апрел[ьяею])$/,
+  /^(?:may|ма[йяею])$/,
+  /^(?:june|jun|июн[ьяею])$/,
+  /^(?:july|jul|июл[ьяею])$/,
+  /^(?:august|aug|август[аеу]?)$/,
+  /^(?:september|sept?|сентябр[ьяею])$/,
+  /^(?:october|oct|октябр[ьяею])$/,
+  /^(?:november|nov|ноябр[ьяею])$/,
+  /^(?:december|dec|декабр[ьяею])$/,
 ];
+const YEAR_RE = /^(?:20[0-3]\d|199\d)$/;
+const SELFIE_WORD_RE = /^(?:selfies?|селфи)$/;
+const NOT_WORD_RE = /^(?:not|non|no|without|не|без)$/;
 
-const SELFIE_POSITIVE_RE = /(?:\bselfies?\b|селфи)/i;
-const SELFIE_NEGATIVE_RE = /(?:\bnot\s+selfies?\b|\bnon[-\s]?selfies?\b|не\s+селфи|без\s+селфи)/i;
+/** Words that say "find me photos" rather than what is in them. */
+const FILLER_RE = new RegExp(
+  "^(?:photos?|pictures?|pics?|images?|snapshots?|find|show|search|me|my|mine|all|any|i|we|you|please|the|a|an|that|which|" +
+    "photographed|took|taken|made|where|is|are|there|" +
+    "фото|фотк\\p{L}*|фотограф\\p{L}*|снимк\\p{L}*|снимок|картинк\\p{L}*|изображени\\p{L}*|найди|найти|покажи|показать|" +
+    "мне|мои|мой|моих|моя|все|всё|всех|я|где|есть|это|этот|которы\\p{L}*|пожалуйста|сфоткал\\p{L}*|сфотографировал\\p{L}*|снял\\p{L}*|" +
+    "год|года|году|г)$",
+  "u",
+);
+/** "with the text X", "надпись X": look only at text in the photo. */
+const TEXT_INTENT_RE = /^(?:text|words?|says?|saying|reads?|written|inscription|текст\p{L}*|надпис\p{L}*|написан\p{L}*|слов(?:о|а|ом|ами))$/u;
+const LINK_RE = /^(?:of|with|from|in|on|at|and|for|by|to|next|under|above|на|в|во|с|со|из|за|у|и|от|по|для|под|над|возле|около|рядом|о|об)$/;
 
-const RU_TO_EN_VISUAL_GLOSS: Array<[RegExp, string]> = [
-  [/красн[а-яё]*/gi, "red"],
-  [/син[а-яё]*/gi, "blue"],
-  [/зелен[а-яё]*/gi, "green"],
-  [/бел[а-яё]*/gi, "white"],
-  [/черн[а-яё]*/gi, "black"],
-  [/желт[а-яё]*/gi, "yellow"],
-  [/машин[а-яё]*|автомобил[а-яё]*|тачк[а-яё]*/gi, "car"],
-  [/чек[а-яё]*|квитанц[а-яё]*/gi, "paper store receipt"],
-  [/документ[а-яё]*|договор[а-яё]*|контракт[а-яё]*/gi, "printed paper document contract"],
-  [/сч[её]т[а-яё]*|инвойс[а-яё]*/gi, "invoice form"],
-  [/скриншот[а-яё]*/gi, "screenshot"],
-  [/селфи/gi, "selfie"],
-  [/портрет[а-яё]*/gi, "portrait"],
-  [/природ[а-яё]*|гор[а-яё]*|лес[а-яё]*|озер[а-яё]*/gi, "nature mountain lake"],
-  [/пляж[а-яё]*|мор[а-яё]*/gi, "beach ocean"],
-  [/ед[а-яё]*|ужин[а-яё]*|обед[а-яё]*|кофе/gi, "food meal"],
-  [/кот[а-яё]*|кошк[а-яё]*/gi, "cat pet"],
-  [/собак[а-яё]*|п[её]с[а-яё]*/gi, "dog pet"],
-  [/офис[а-яё]*|ноутбук[а-яё]*/gi, "office laptop workspace"],
+/** With a text search these only name the thing that carries the text. */
+const TEXT_CARRIER_RE = /^(?:signs?|labels?|plates?|stickers?|вывеск\p{L}*|табличк\p{L}*|этикетк\p{L}*|наклейк\p{L}*)$/u;
+
+type DocumentKind = "receipt" | "invoice" | "contract" | "document" | "screenshot";
+const DOCUMENT_KIND_WORDS: Array<[DocumentKind, RegExp]> = [
+  ["receipt", /^(?:receipts?|bills?|чек(?:и|ов|ах|ам|а|у|ом|е)?|квитанц\p{L}*)$/u],
+  ["invoice", /^(?:invoices?|инвойс\p{L}*|сч[её]т(?:а|ов|у|ом|ах|ам|е)?|накладн\p{L}*)$/u],
+  ["contract", /^(?:contracts?|agreements?|договор\p{L}*|контракт\p{L}*|соглашени\p{L}*)$/u],
+  ["screenshot", /^(?:screenshots?|скриншот\p{L}*)$/u],
+  ["document", /^(?:documents?|docs?|papers?|paperwork|scans?|forms?|документ\p{L}*|бумаг\p{L}*|бланк\p{L}*|скан\p{L}*)$/u],
 ];
-
-function buildEnglishVisualGloss(query: string): string | null {
-  if (!/[\u0400-\u04FF]/.test(query)) return null;
-  const matched: string[] = [];
-  for (const [re, en] of RU_TO_EN_VISUAL_GLOSS) {
-    re.lastIndex = 0;
-    if (re.test(query)) matched.push(en);
-  }
-  if (matched.length === 0) return null;
-  return matched.join(" ");
-}
-
-const RECEIPT_ONLY_RE = /(?:receipts?|bills?|чек(?:и|ов|ах|ам)?|квитанц\w*)/i;
-const CONTRACT_DOC_RE = /(?:documents?|contracts?|agreements?|документ\w*|договор\w*|контракт\w*)/i;
-const DOC_OR_RECEIPT_RE =
-  /(?:receipts?|invoices?|bills?|documents?|contracts?|forms?|scans?|screenshots?|чек(?:и|ов|ах|ам)?|квитанц\w*|сч[её]т\w*|документ\w*|договор\w*|бланк\w*|скриншот\w*)/i;
-
-const OCR_RECEIPT_RE =
-  /(?:receipt|кассов|чек|итого\s+к\s+оплате|total\s+paid|subtotal|cashier|change\s+due|покупка|оплата\s+картой|н[дд]с|vat\s+\d)/i;
-const OCR_DOC_RE =
-  /(?:agreement|contract|договор|document|заказчик|исполнитель|landlord|tenant|invoice|party\s+a|party\s+b|article\s+\d|clause\s+\d|подпись|signature)/i;
-
-function escapeRegex(str: string): string {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function textMatchesKeyword(haystack: string, kw: string): boolean {
-  if (kw.length <= 4) {
-    const re = new RegExp(`(?:^|[^\\p{L}\\p{N}])${escapeRegex(kw)}(?:$|[^\\p{L}\\p{N}])`, "iu");
-    return re.test(haystack);
-  }
-  return haystack.includes(kw);
-}
+const DOCUMENT_KIND_TEXT: Record<"receipt" | "invoice" | "contract", RegExp> = {
+  receipt: /(?:receipt|cashier|change\s+due|total\s+paid|subtotal|кассов|кассир|(?<!\p{L})чек(?!\p{L})|итого\s+к\s+оплате|оплата\s+картой|спасибо\s+за\s+покупку|квитанци)/iu,
+  invoice: /(?:invoice|bill\s+to|due\s+date|сч[её]т[\s-]*(?:на\s+оплату|фактура|№)|накладная|плательщик|поставщик)/iu,
+  contract: /(?:agreement|contract|landlord|tenant|hereby|party\s+[ab]|clause\s+\d|договор|соглашение|заказчик|исполнитель|арендатор|стороны)/iu,
+};
 
 export interface ParsedPhotoQuery {
   cleanedSemanticQuery: string;
@@ -85,66 +70,67 @@ export interface ParsedPhotoQuery {
   year: number | null;
   selfieFilter: "any" | "selfie" | "not_selfie";
   wantsDocumentOrReceipt: boolean;
+  documentKinds: DocumentKind[];
+  textOnly: boolean;
+  /** Meaningful words without filler, dates and document-kind words. */
   keywords: string[];
 }
 
 export function parsePhotoQuery(input: PhotoSearchQuery): ParsedPhotoQuery {
   const raw = (input.query ?? "").trim();
+  const tokens = tokenize(raw);
   let month: number | null = input.month ?? null;
   let year: number | null = input.year ?? null;
-  let selfieFilter: "any" | "selfie" | "not_selfie" = input.selfieFilter ?? "any";
+  let selfieFilter = input.selfieFilter ?? "any";
+  let textOnly = false;
+  const documentKinds: DocumentKind[] = [];
+  const semantic: string[] = [];
+  const keywords: string[] = [];
 
-  if (month === null) {
-    for (const entry of MONTH_PATTERNS) {
-      if (entry.patterns.some((re) => re.test(raw))) {
-        month = entry.month;
-        break;
-      }
+  tokens.forEach((token, i) => {
+    const monthIndex = MONTH_WORDS.findIndex((re) => re.test(token));
+    if (monthIndex >= 0) {
+      month ??= monthIndex + 1;
+      return;
     }
-  }
-
-  if (year === null) {
-    const ym = raw.match(/\b(20[0-3]\d|199\d)\b/);
-    if (ym) year = Number(ym[1]);
-  }
-
-  if (selfieFilter === "any") {
-    if (SELFIE_NEGATIVE_RE.test(raw)) {
-      selfieFilter = "not_selfie";
-    } else if (SELFIE_POSITIVE_RE.test(raw)) {
-      selfieFilter = "selfie";
+    // A bare year is a date; next to "text" or a number sign it is something to read in the photo.
+    if (YEAR_RE.test(token) && !textOnly) {
+      year ??= Number(token);
+      return;
     }
+    if (SELFIE_WORD_RE.test(token)) {
+      if (selfieFilter === "any") selfieFilter = NOT_WORD_RE.test(tokens[i - 1] ?? "") ? "not_selfie" : "selfie";
+      return;
+    }
+    if (NOT_WORD_RE.test(token) && SELFIE_WORD_RE.test(tokens[i + 1] ?? "")) return;
+    if (TEXT_INTENT_RE.test(token)) {
+      textOnly = true;
+      return;
+    }
+    if (FILLER_RE.test(token)) return;
+    semantic.push(token);
+    const kind = DOCUMENT_KIND_WORDS.find(([, re]) => re.test(token))?.[0];
+    if (kind) documentKinds.push(kind);
+    else if (!LINK_RE.test(token)) keywords.push(token);
+  });
+
+  if (textOnly) {
+    const words = keywords.filter((kw) => !TEXT_CARRIER_RE.test(kw));
+    if (words.length > 0) keywords.splice(0, keywords.length, ...words);
   }
 
-  const wantsDocumentOrReceipt = DOC_OR_RECEIPT_RE.test(raw);
-
-  // Strip filler date/photo prepositions for cleaner semantic prompt
-  const cleaned = raw
-    .replace(/\b(?:photos?|pictures?|images?|with|from|in|of|the|a|an|my|i|photographed|took|that|which)\b/gi, " ")
-    .replace(/(?:^|\s)(?:фото(?:графии|графий|к)?|снимк(?:и|ов)?|картинк(?:и|ок)?|с|со|из|за|в|во|на|мои|я|сфоткал|сфотографировал|которые|который)(?=\s|$)/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  const keywords = raw
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((w) => w.length >= 2)
-    .filter(
-      (w) =>
-        ![
-          "photo", "photos", "picture", "pictures", "image", "images", "with", "from", "the", "and",
-          "photographed", "took", "that", "which",
-          "фото", "фотографии", "снимки", "за", "из", "на", "где", "это", "мои", "все", "покажи", "найди",
-          "которые", "сфоткал", "сфотографировал",
-        ].includes(w),
-    );
+  // Link words left hanging at either end ("from", "за") carry no meaning.
+  while (semantic.length > 0 && LINK_RE.test(semantic[0])) semantic.shift();
+  while (semantic.length > 0 && LINK_RE.test(semantic[semantic.length - 1])) semantic.pop();
 
   return {
-    cleanedSemanticQuery: cleaned || raw,
+    cleanedSemanticQuery: semantic.join(" "),
     month,
     year,
     selfieFilter,
-    wantsDocumentOrReceipt,
+    wantsDocumentOrReceipt: documentKinds.length > 0,
+    documentKinds,
+    textOnly,
     keywords,
   };
 }
@@ -159,6 +145,140 @@ function recordMatchesDate(record: PhotoIndexRecord, month: number | null, year:
   return true;
 }
 
+function withinOneEdit(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  const restA = a.slice(i);
+  const restB = b.slice(i);
+  return restA.slice(1) === restB.slice(1) || restA.slice(1) === restB || restA === restB.slice(1);
+}
+
+/** Whole words only; endings are ignored, and one misread letter is forgiven in long words (never in numbers). */
+function textHasWord(textTokens: string[], word: string): boolean {
+  if (/\d/.test(word)) return textTokens.includes(word);
+  const stem = wordStem(word);
+  return textTokens.some((t) => {
+    if (t === word) return true;
+    if (stem.length < 3) return false;
+    const tStem = wordStem(t);
+    return tStem === stem || (stem.length >= 6 && withinOneEdit(tStem, stem));
+  });
+}
+
+/** Per-photo match strength: how far the query stands out from ordinary things, in standard deviations. */
+const MIN_STANDOUT = 2.4;
+const MIN_MARGIN = 0.03;
+/** Weak visual matches are dropped when another photo matches much better. */
+const RELATIVE_STANDOUT = 0.6;
+/** Shades overlap (navy and black, orange and red), so another colour must win clearly to rule a photo out. */
+const COLOUR_TOLERANCE = 0.015;
+
+interface VisualQuery {
+  target: Float32Array;
+  reference: Float32Array[];
+  lookalikes: Float32Array[];
+  otherColours: Float32Array[];
+}
+
+const referenceCache = new WeakMap<PhotoModelProvider, Map<string, Promise<Float32Array[]>>>();
+
+function embedReference(models: PhotoModelProvider, lang: "en" | "ru"): Promise<Float32Array[]> {
+  let byLang = referenceCache.get(models);
+  if (!byLang) {
+    byLang = new Map();
+    referenceCache.set(models, byLang);
+  }
+  let pending = byLang.get(lang);
+  if (!pending) {
+    const concepts = lang === "en" ? REFERENCE_CONCEPTS_EN : REFERENCE_CONCEPTS_RU;
+    pending = models.embedTexts(concepts.map((c) => `a photo of ${c}`));
+    pending.catch(() => byLang.delete(lang));
+    byLang.set(lang, pending);
+  }
+  return pending;
+}
+
+/** The model was trained on captions, and "a red car" matches noticeably better than "red car". */
+function withArticle(text: string): string {
+  const firstPart = text.split(/ (?:of|on|in|with|and|under|above|for|next) /)[0];
+  if (/^(?:an?|the)\s/.test(text) || (/s$/.test(firstPart) && !/ss$/.test(firstPart))) return text;
+  return `${/^[aeiou]/.test(text) ? "an" : "a"} ${text}`;
+}
+
+async function buildVisualQuery(text: string, models: PhotoModelProvider): Promise<VisualQuery | null> {
+  if (!text) return null;
+  const lower = text.toLowerCase();
+  const isCyrillic = /[\u0400-\u04FF]/.test(lower);
+  const translated = isCyrillic ? translateRussianQuery(tokenize(lower)) : null;
+  const wording = translated ?? lower;
+  const english = !/[\u0400-\u04FF]/.test(wording);
+
+  const lookalikes: string[] = [];
+  const otherColours: string[] = [];
+  if (english) {
+    const normalized = wording.replace(/\bgray\b/g, "grey");
+    const colours = COLOURS.filter((c) => new RegExp(`\\b${c}\\b`).test(normalized));
+    if (colours.length === 1) {
+      for (const other of COLOURS) {
+        if (other !== colours[0]) otherColours.push(normalized.replace(new RegExp(`\\b${colours[0]}\\b`), other));
+      }
+    }
+    for (const group of LOOKALIKES) {
+      if (group.wanted.test(normalized)) {
+        lookalikes.push(...group.others.filter((o) => !tokenize(o).every((w) => normalized.includes(w))));
+      }
+    }
+  }
+
+  const [reference, [target, ...vecs]] = await Promise.all([
+    embedReference(models, english ? "en" : "ru"),
+    models.embedTexts(
+      [wording, ...lookalikes, ...otherColours].map((t) => `a photo of ${english ? withArticle(t) : t}`),
+    ),
+  ]);
+  return {
+    target,
+    reference,
+    lookalikes: vecs.slice(0, lookalikes.length),
+    otherColours: vecs.slice(lookalikes.length),
+  };
+}
+
+function standout(image: Float32Array, query: VisualQuery): { z: number; margin: number; beatsRivals: boolean } {
+  const target = cosineSimilarity(image, query.target);
+  const ref = query.reference.map((r) => cosineSimilarity(image, r));
+  const mean = ref.reduce((a, b) => a + b, 0) / Math.max(1, ref.length);
+  const variance = ref.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, ref.length);
+  const sd = Math.max(0.005, Math.sqrt(variance));
+  const beatsRivals =
+    query.lookalikes.every((r) => cosineSimilarity(image, r) <= target) &&
+    query.otherColours.every((r) => cosineSimilarity(image, r) <= target + COLOUR_TOLERANCE);
+  return { z: (target - mean) / sd, margin: target - mean, beatsRivals };
+}
+
+/** What kind of paper or screen this is, judged by its text first and by its look second. */
+function documentKindsOf(rec: PhotoIndexRecord): Set<DocumentKind> {
+  const kinds = new Set<DocumentKind>();
+  const looksLikeDocument = ["receipt", "document", "invoice", "screenshot"].includes(rec.tags[0] ?? "");
+  if (!looksLikeDocument) return kinds;
+  // The heading decides when several kinds are mentioned (a receipt may say "contract").
+  let best: { kind: DocumentKind; at: number } | null = null;
+  for (const kind of ["receipt", "invoice", "contract"] as const) {
+    const at = rec.visibleText.search(DOCUMENT_KIND_TEXT[kind]);
+    if (at >= 0 && (!best || at < best.at)) best = { kind, at };
+  }
+  if (best) {
+    kinds.add(best.kind);
+    if (best.kind !== "receipt") kinds.add("document");
+  } else if (rec.tags[0] === "screenshot") {
+    kinds.add("screenshot");
+  } else if (rec.visibleText.trim().length >= 15) {
+    kinds.add("document");
+  }
+  return kinds;
+}
+
 export async function searchPhotoIndex(
   records: PhotoIndexRecord[],
   queryInput: PhotoSearchQuery,
@@ -166,191 +286,7 @@ export async function searchPhotoIndex(
 ): Promise<PhotoSearchResponse> {
   const parsed = parsePhotoQuery(queryInput);
   const limit = Math.max(1, Math.min(100, queryInput.limit ?? 20));
-  const minScore = queryInput.minScore ?? 0.035;
-
-  // Filter by folder, date, selfie first
-  const candidates = records.filter((rec) => {
-    if (queryInput.folder && !rec.filePath.startsWith(queryInput.folder)) {
-      return false;
-    }
-    if (!recordMatchesDate(rec, parsed.month, parsed.year)) {
-      return false;
-    }
-    if (parsed.selfieFilter === "selfie" && rec.selfie.status !== "selfie") {
-      return false;
-    }
-    if (parsed.selfieFilter === "not_selfie" && rec.selfie.status !== "not_selfie") {
-      return false;
-    }
-    return true;
-  });
-
-  if (candidates.length === 0) {
-    return {
-      query: queryInput.query,
-      parsedFilters: {
-        month: parsed.month,
-        year: parsed.year,
-        selfieFilter: parsed.selfieFilter,
-        wantsDocumentOrReceipt: parsed.wantsDocumentOrReceipt,
-      },
-      totalIndexed: records.length,
-      hits: [],
-    };
-  }
-
-  // Compute semantic text embedding once for the query (plus SigLIP-style "a photo of ..." prompt & EN gloss for Cyrillic)
-  const enGloss = buildEnglishVisualGloss(queryInput.query);
-  const semanticPrompts: string[] = [];
-  if (enGloss) {
-    semanticPrompts.push(`a photo of ${enGloss}`);
-    semanticPrompts.push(enGloss);
-  } else {
-    const rawTrimmed = queryInput.query.trim();
-    const cleaned = parsed.cleanedSemanticQuery;
-    semanticPrompts.push(rawTrimmed);
-    if (cleaned && cleaned !== rawTrimmed) {
-      semanticPrompts.push(cleaned);
-    }
-    if (cleaned && !/^a\s+photo\s+of\b/i.test(cleaned)) {
-      semanticPrompts.push(`a photo of ${cleaned}`);
-    }
-  }
-  const textVecs = await models.embedTexts(semanticPrompts);
-  const wantsReceiptOnly = RECEIPT_ONLY_RE.test(queryInput.query) && !CONTRACT_DOC_RE.test(queryInput.query);
-  const wantsContractDocOnly = CONTRACT_DOC_RE.test(queryInput.query) && !RECEIPT_ONLY_RE.test(queryInput.query);
-
-  // Add English gloss tokens for metadata/tag matching on Cyrillic queries
-  const effectiveKeywords = [...parsed.keywords];
-  if (enGloss) {
-    for (const tok of enGloss.toLowerCase().split(/\s+/)) {
-      if (tok.length >= 2 && !effectiveKeywords.includes(tok)) {
-        effectiveKeywords.push(tok);
-      }
-    }
-  }
-
-  const scoredHits: PhotoSearchHit[] = [];
-
-  for (const rec of candidates) {
-    const matchReasons: string[] = [];
-    const ocrLower = rec.visibleText.toLowerCase();
-    const primaryTag = rec.tags[0]?.toLowerCase() ?? "";
-    const hasDocTag = rec.tags.some((t) =>
-      ["receipt", "document", "invoice", "screenshot"].includes(t),
-    );
-    const hasMeaningfulOcr = rec.visibleText.trim().length >= 15;
-    const ocrLooksReceipt = OCR_RECEIPT_RE.test(ocrLower);
-    const ocrLooksDoc = OCR_DOC_RE.test(ocrLower);
-
-    // Exclude clear receipts when user specifically asks for photographed documents/contracts,
-    // and exclude clear non-receipt documents when user specifically asks for receipts.
-    if (wantsContractDocOnly) {
-      const isClearReceipt =
-        (ocrLooksReceipt && !ocrLooksDoc) ||
-        (primaryTag === "receipt" && !ocrLooksDoc);
-      if (isClearReceipt) continue;
-      // Non-document photos (e.g. portraits, cars, nature) without doc tag or readable text shouldn't leak in
-      if (!hasDocTag && !hasMeaningfulOcr) continue;
-    } else if (wantsReceiptOnly) {
-      const isClearNonReceiptDoc = ocrLooksDoc && !ocrLooksReceipt;
-      if (isClearNonReceiptDoc) continue;
-      if (!hasDocTag && !hasMeaningfulOcr) continue;
-    }
-
-    // 1. Semantic image-text similarity (SigLIP 2)
-    let semanticScore = 0;
-    if (rec.imageEmbeddingB64 && textVecs.length > 0) {
-      const imgVec = base64ToFloat32(rec.imageEmbeddingB64);
-      for (const tv of textVecs) {
-        const sim = cosineSimilarity(imgVec, tv);
-        if (sim > semanticScore) semanticScore = sim;
-      }
-      if (semanticScore >= 0.05) {
-        matchReasons.push(`visual similarity (${semanticScore.toFixed(3)})`);
-      }
-    }
-
-    // 2. OCR visible text & metadata lexical boost (word-boundary aware for short keywords)
-    const metaLower = `${rec.fileName} ${rec.shortDescription} ${rec.tags.join(" ")}`.toLowerCase();
-    let lexicalBoost = 0;
-    let ocrHits = 0;
-    let metaHits = 0;
-
-    for (const kw of effectiveKeywords) {
-      if (textMatchesKeyword(ocrLower, kw)) ocrHits++;
-      if (textMatchesKeyword(metaLower, kw)) metaHits++;
-    }
-
-    // Exact phrase boost against primary description / top tag (helps "red car" beat "blue car")
-    const phraseTarget = (enGloss || parsed.cleanedSemanticQuery).toLowerCase().trim();
-    if (phraseTarget.length >= 3 && rec.tags[0]?.toLowerCase() === phraseTarget) {
-      lexicalBoost += 0.06;
-      matchReasons.push("primary visual tag match");
-    }
-
-    if (ocrHits > 0) {
-      lexicalBoost += Math.min(0.14, ocrHits * 0.06);
-      matchReasons.push("visible text (OCR) match");
-    }
-    if (metaHits > 0) {
-      lexicalBoost += Math.min(0.08, metaHits * 0.035);
-      matchReasons.push("tags/description match");
-    }
-
-    // 3. Document / receipt structural boost when user specifically asks for receipts or photographed documents
-    if (parsed.wantsDocumentOrReceipt) {
-      if (wantsReceiptOnly && ocrLooksReceipt) {
-        lexicalBoost += 0.09;
-        matchReasons.push("receipt OCR keywords");
-      } else if (wantsContractDocOnly && ocrLooksDoc) {
-        lexicalBoost += 0.09;
-        matchReasons.push("document/contract OCR keywords");
-      } else if (hasDocTag) {
-        lexicalBoost += 0.04;
-        matchReasons.push("document/receipt visual tag");
-      }
-      if (hasMeaningfulOcr) {
-        lexicalBoost += 0.025;
-        if (!matchReasons.includes("visible text (OCR) match")) {
-          matchReasons.push("contains readable text");
-        }
-      }
-    }
-
-    if (parsed.month !== null || parsed.year !== null) {
-      matchReasons.push("date filter match");
-    }
-    if (parsed.selfieFilter !== "any") {
-      matchReasons.push(`selfie filter: ${rec.selfie.status}`);
-    }
-
-    const totalScore = semanticScore + lexicalBoost;
-
-    // Pure filter queries (e.g. "all selfies" or "photos from March" with no other content) pass even with low semantic score
-    const isFilterOnlyQuery =
-      parsed.keywords.length === 0 ||
-      (parsed.selfieFilter !== "any" && parsed.keywords.length <= 2);
-
-    if (totalScore >= minScore || isFilterOnlyQuery) {
-      scoredHits.push({
-        filePath: rec.filePath,
-        fileName: rec.fileName,
-        thumbnailPath: rec.thumbnailPath,
-        dateTaken: rec.exif.dateTaken,
-        shortDescription: rec.shortDescription,
-        tags: rec.tags,
-        visibleTextSnippet: rec.visibleText.slice(0, 220),
-        selfie: rec.selfie,
-        score: Number(totalScore.toFixed(4)),
-        matchReasons,
-      });
-    }
-  }
-
-  scoredHits.sort((a, b) => b.score - a.score);
-
-  return {
+  const response = (hits: PhotoSearchHit[]): PhotoSearchResponse => ({
     query: queryInput.query,
     parsedFilters: {
       month: parsed.month,
@@ -359,6 +295,106 @@ export async function searchPhotoIndex(
       wantsDocumentOrReceipt: parsed.wantsDocumentOrReceipt,
     },
     totalIndexed: records.length,
-    hits: scoredHits.slice(0, limit),
-  };
+    hits,
+  });
+
+  const candidates = records.filter(
+    (rec) =>
+      (!queryInput.folder || isInsideFolder(rec.filePath, queryInput.folder)) &&
+      recordMatchesDate(rec, parsed.month, parsed.year) &&
+      (parsed.selfieFilter === "any" || rec.selfie.status === parsed.selfieFilter),
+  );
+  if (candidates.length === 0) return response([]);
+
+  const filterOnly = parsed.cleanedSemanticQuery === "" && !parsed.textOnly;
+  const wantsDocuments = parsed.documentKinds.length > 0;
+  const wording = queryInput.queryEnglish
+    ? parsePhotoQuery({ query: queryInput.queryEnglish }).cleanedSemanticQuery
+    : parsed.cleanedSemanticQuery;
+  const visual = filterOnly || parsed.textOnly || wantsDocuments ? null : await buildVisualQuery(wording, models);
+
+  interface Match {
+    rec: PhotoIndexRecord;
+    score: number;
+    reasons: string[];
+    z: number;
+    /** Found by its text, file name or document kind, so the visual cut-off does not apply. */
+    firm: boolean;
+    allWords: boolean;
+  }
+  const matches: Match[] = [];
+
+  for (const rec of candidates) {
+    const reasons: string[] = [];
+    let score = 0;
+    let firm = filterOnly;
+    let z = 0;
+
+    const textTokens = tokenize(rec.visibleText);
+    const wordHits = parsed.keywords.filter((kw) => textHasWord(textTokens, kw)).length;
+    const allWords = parsed.keywords.length > 0 && wordHits === parsed.keywords.length;
+    if (allWords) {
+      firm = true;
+      score += parsed.textOnly || wantsDocuments ? 0.6 : 0.2;
+      reasons.push("text in the photo");
+    } else if (wordHits > 0) {
+      score += 0.1 * (wordHits / parsed.keywords.length);
+    }
+
+    if (wantsDocuments) {
+      const kinds = documentKindsOf(rec);
+      if (!parsed.documentKinds.some((k) => kinds.has(k))) continue;
+      firm = true;
+      score += 0.4;
+      reasons.push("document type");
+    } else {
+      const nameTokens = tokenize(rec.fileName.replace(/\.[^.]+$/, ""));
+      if (parsed.keywords.length > 0 && parsed.keywords.every((kw) => textHasWord(nameTokens, kw))) {
+        firm = true;
+        score += 0.3;
+        reasons.push("file name");
+      }
+    }
+
+    if (visual && rec.imageEmbeddingB64) {
+      const s = standout(base64ToFloat32(rec.imageEmbeddingB64), visual);
+      if (s.z >= MIN_STANDOUT && s.margin >= MIN_MARGIN && s.beatsRivals) {
+        z = s.z;
+        score += Math.min(0.6, s.z / 12);
+        reasons.push("what the photo shows");
+      }
+    }
+
+    if (!firm && z === 0) continue;
+    if (parsed.month !== null || parsed.year !== null) reasons.push("date");
+    if (parsed.selfieFilter !== "any") reasons.push(parsed.selfieFilter === "selfie" ? "selfie" : "not a selfie");
+    if (queryInput.minScore !== undefined && score < queryInput.minScore) continue;
+    matches.push({ rec, score, reasons, z, firm, allWords });
+  }
+
+  const bestZ = Math.max(0, ...matches.map((m) => m.z));
+  // "lease agreement": when some documents contain the extra words, the others are not what was asked for.
+  const onlyAllWords = wantsDocuments && matches.some((m) => m.allWords);
+  const hits = matches
+    .filter((m) => (onlyAllWords ? m.allWords : m.firm || m.z >= bestZ * RELATIVE_STANDOUT))
+    .sort((a, b) => b.score - a.score || (b.rec.exif.dateTaken ?? "").localeCompare(a.rec.exif.dateTaken ?? ""))
+    .slice(0, limit)
+    .map(({ rec, score, reasons }) => ({
+      filePath: rec.filePath,
+      fileName: rec.fileName,
+      thumbnailPath: rec.thumbnailPath,
+      dateTaken: rec.exif.dateTaken,
+      shortDescription: rec.shortDescription,
+      tags: rec.tags,
+      visibleTextSnippet: rec.visibleText.slice(0, 220),
+      selfie: rec.selfie,
+      score: Number(score.toFixed(4)),
+      matchReasons: reasons,
+    }));
+  return response(hits);
+}
+
+function isInsideFolder(filePath: string, folder: string): boolean {
+  const base = path.resolve(folder);
+  return filePath === base || filePath.startsWith(base.endsWith(path.sep) ? base : base + path.sep);
 }

@@ -161,8 +161,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
         ) : activeTab === "business" ? (
           <BusinessPanel providerId={settings.provider.provider} />
         ) : activeTab === "photos" ? (
-        <PhotosPanel />
-      ) : activeTab === "memory" ? (
+          <PhotosPanel />
+        ) : activeTab === "memory" ? (
           <MemoryPanel />
         ) : activeTab === "recordings" ? (
           <RecordingsPanel />

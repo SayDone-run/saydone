@@ -1,20 +1,16 @@
 import React, { useEffect, useState } from "react";
 import {
+  ChevronRight,
   FolderPlus,
   Image as ImageIcon,
-  Lock,
   Pause,
   Play,
-  ShieldAlert,
   ShieldCheck,
   Square,
-  Trash2,
-  UserCheck,
+  X,
 } from "lucide-react";
-import type {
-  PhotoEngineSnapshot,
-  PhotoIndexProgress,
-} from "../../shared/photoTypes";
+import type { PhotoEngineSnapshot, PhotoIndexProgress } from "../../shared/photoTypes";
+import { FeedbackBanner, PillButton, SurfaceCard } from "./ui";
 
 const EMPTY_PROGRESS: PhotoIndexProgress = {
   state: "idle",
@@ -32,503 +28,234 @@ const EMPTY_PROGRESS: PhotoIndexProgress = {
 const EMPTY_SNAPSHOT: PhotoEngineSnapshot = {
   folders: [],
   totalIndexed: 0,
+  outdatedCount: 0,
   progress: EMPTY_PROGRESS,
-  faceMemory: {
-    enabled: false,
-    encryptionAvailable: false,
-    businessUseBlocked: true,
-    consent: null,
-    namedPeopleCount: 0,
-    indexedFacePhotosCount: 0,
-    namedPeople: [],
-    vaultEncryptedOnDisk: true,
-    notice: "",
-  },
-  cloudDescriptions: {
-    enabled: false,
-    approvedPhotoCount: 0,
-    consentedAt: null,
-    provider: null,
-  },
+  cloudDescriptions: { enabled: false, approvedPhotoCount: 0, consentedAt: null, provider: null },
   models: [],
 };
 
-
-const PILL_BTN_STYLE: React.CSSProperties = {
-  width: "auto",
-  height: "auto",
-  padding: "6px 12px",
-  borderRadius: 7,
-  border: "1px solid rgba(255,255,255,0.16)",
-  background: "rgba(255,255,255,0.07)",
-  color: "#eef0f4",
-  fontSize: 11.5,
-  fontWeight: 500,
-  cursor: "pointer",
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 6,
-  whiteSpace: "nowrap",
+/** Shown only when the page is opened in a browser for design review, without the desktop app. */
+const PREVIEW_SNAPSHOT: PhotoEngineSnapshot = {
+  ...EMPTY_SNAPSHOT,
+  folders: ["/home/user/Pictures", "/home/user/Work/Site photos"],
+  totalIndexed: 318,
+  progress: { ...EMPTY_PROGRESS, state: "running", totalDiscovered: 512, processed: 318 },
+  models: [
+    { id: "siglip2", name: "Google SigLIP 2", purpose: "Finds photos by what they show", weightLicense: "Apache-2.0", commercialUseAllowed: true, approxDownloadMb: 378, sourceUrl: "", localOnly: true },
+    { id: "tesseract", name: "Tesseract", purpose: "Reads text in photos", weightLicense: "Apache-2.0", commercialUseAllowed: true, approxDownloadMb: 10, sourceUrl: "", localOnly: true },
+  ],
 };
 
-const DANGER_BTN_STYLE: React.CSSProperties = {
-  ...PILL_BTN_STYLE,
-  border: "1px solid rgba(248,113,113,0.35)",
-  background: "rgba(248,113,113,0.10)",
-  color: "#fca5a5",
-};
+const photos = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "photo" : "photos"}`;
 
-const DARK_INPUT_STYLE: React.CSSProperties = {
-  flex: 1,
-  fontSize: 11.5,
-  padding: "6px 10px",
-  borderRadius: 7,
-  border: "1px solid rgba(255,255,255,0.15)",
-  background: "rgba(255,255,255,0.05)",
-  color: "#eef0f4",
-  outline: "none",
-};
+function progressText(p: PhotoIndexProgress): string {
+  const done = `${p.processed.toLocaleString("en-US")} of ${photos(p.totalDiscovered)}`;
+  if (p.state === "running") return `Reading ${done}`;
+  if (p.state === "paused") return `Paused at ${done}`;
+  if (p.state === "stopping") return "Stopping";
+  return "";
+}
 
 export const PhotosPanel: React.FC = () => {
-  const [snapshot, setSnapshot] = useState<PhotoEngineSnapshot>(EMPTY_SNAPSHOT);
+  const [snapshot, setSnapshot] = useState<PhotoEngineSnapshot>(
+    window.saydone ? EMPTY_SNAPSHOT : PREVIEW_SNAPSHOT,
+  );
   const [folderInput, setFolderInput] = useState("");
-  const [personalConfirmed, setPersonalConfirmed] = useState(false);
-  const [lawfulConfirmed, setLawfulConfirmed] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
-  const [deletionReceipt, setDeletionReceipt] = useState<string | null>(null);
+  const bridge = window.saydone?.photos;
 
   const refresh = async () => {
-    const res = await window.saydone?.photos?.getSnapshot?.();
-    if (res) {
-      setSnapshot(res);
-      return;
-    }
-    if (!window.saydone) {
-      setSnapshot({
-        ...EMPTY_SNAPSHOT,
-        folders: ["/home/user/Pictures"],
-        totalIndexed: 22,
-        progress: { ...EMPTY_PROGRESS, avgMsPerPhoto: 432, skippedUnchanged: 22, skippedGuarded: 2 },
-        faceMemory: {
-          ...EMPTY_SNAPSHOT.faceMemory,
-          enabled: false,
-          encryptionAvailable: true,
-        },
-        models: [
-          { id: "siglip2", name: "Google SigLIP 2 Base Patch16-224 (ONNX q8)", purpose: "Local multilingual (RU/EN) image-text search & selfie cues", weightLicense: "Apache-2.0", commercialUseAllowed: true, approxDownloadMb: 378, sourceUrl: "", localOnly: true },
-          { id: "yunet", name: "OpenCV Zoo YuNet (face_detection_yunet_2023mar.onnx)", purpose: "Local face box & 5-landmark geometry (no biometric vectors)", weightLicense: "MIT", commercialUseAllowed: true, approxDownloadMb: 0.23, sourceUrl: "", localOnly: true },
-          { id: "sface", name: "OpenCV Zoo SFace (face_recognition_sface_2021dec.onnx)", purpose: "Local 128-dim face embeddings (only when Face Memory is ON)", weightLicense: "Apache-2.0", commercialUseAllowed: true, approxDownloadMb: 38.7, sourceUrl: "", localOnly: true },
-          { id: "tesseract", name: "Tesseract.js + tessdata_fast (eng + rus)", purpose: "Local OCR for receipts, documents & signs (RU/EN)", weightLicense: "Apache-2.0", commercialUseAllowed: true, approxDownloadMb: 4.5, sourceUrl: "", localOnly: true },
-        ],
-      });
-    }
+    const res = await bridge?.getSnapshot?.();
+    if (res) setSnapshot(res);
   };
 
   useEffect(() => {
     void refresh();
-    const unsub = window.saydone?.photos?.onProgress?.((progress) => {
+    const unsub = bridge?.onProgress?.((progress) => {
       setSnapshot((prev) => ({ ...prev, progress }));
-      if (progress.state === "idle") {
-        void refresh();
-      }
+      if (progress.state === "idle") void refresh();
     });
-    return () => {
-      unsub?.();
-    };
+    return () => unsub?.();
   }, []);
+
+  const addFolder = async (folder: string) => {
+    const res = await bridge?.addFolder?.(folder);
+    if (!res) return;
+    setSnapshot(res.snapshot);
+    if (res.ok) setFolderInput("");
+    else setFeedback(res.error ?? "This folder could not be added.");
+  };
 
   const handlePickFolder = async () => {
     setFeedback(null);
-    const picked = await window.saydone?.photos?.pickFolder?.();
-    if (!picked || picked.canceled || !picked.path) return;
-    const res = await window.saydone?.photos?.addFolder?.(picked.path);
-    if (res) {
-      setSnapshot(res.snapshot);
-      if (!res.ok) setFeedback(res.error ?? "Could not add folder.");
-    }
+    const picked = await bridge?.pickFolder?.();
+    if (picked && !picked.canceled && picked.path) await addFolder(picked.path);
   };
 
-  const handleAddFolderPath = async () => {
+  const handleTypedFolder = async () => {
     setFeedback(null);
-    const trimmed = folderInput.trim();
-    if (!trimmed) return;
-    const res = await window.saydone?.photos?.addFolder?.(trimmed);
-    if (res) {
-      setSnapshot(res.snapshot);
-      if (!res.ok) {
-        setFeedback(res.error ?? "Could not add folder.");
-      } else {
-        setFolderInput("");
-      }
-    }
+    if (folderInput.trim()) await addFolder(folderInput.trim());
   };
 
   const handleRemoveFolder = async (folder: string) => {
     setFeedback(null);
-    const res = await window.saydone?.photos?.removeFolder?.(folder);
+    const res = await bridge?.removeFolder?.(folder);
     if (res) setSnapshot(res.snapshot);
   };
 
-  const handleStartIndexing = async () => {
+  const handleStart = async () => {
     setFeedback(null);
-    const res = await window.saydone?.photos?.startIndexing?.();
-    if (res && !res.ok) setFeedback(res.error ?? "Could not start indexing.");
+    const res = await bridge?.startIndexing?.();
+    if (res && !res.ok) setFeedback(res.error ?? "Reading photos could not start.");
   };
 
-  const handleEnableFaceMemory = async () => {
-    setFeedback(null);
-    setDeletionReceipt(null);
-    const res = await window.saydone?.photos?.enableFaceMemory?.({
-      usageScope: "personal_only",
-      personalUseConfirmed: personalConfirmed,
-      lawfulInJurisdictionConfirmed: lawfulConfirmed,
-    });
-    if (res) {
-      setSnapshot((prev) => ({ ...prev, faceMemory: res.status }));
-      if (!res.ok) {
-        setFeedback(res.error ?? "Could not enable face memory.");
-      } else {
-        setFeedback("Local encrypted face memory enabled for personal photos only.");
-      }
-    }
-  };
-
-  const handleDisableFaceMemory = async () => {
-    setFeedback(null);
-    const res = await window.saydone?.photos?.disableFaceMemory?.();
-    if (res) {
-      setSnapshot((prev) => ({ ...prev, faceMemory: res.status }));
-      setFeedback("Face memory turned OFF. Existing encrypted vectors remain until deleted.");
-    }
-  };
-
-  const handleDeletePerson = async (idOrName: string) => {
-    setFeedback(null);
-    const receipt = await window.saydone?.photos?.deletePerson?.(idOrName);
-    if (receipt) {
-      if (receipt.ok && receipt.verifiedErased) {
-        setDeletionReceipt(
-          `Erased "${receipt.deletedPersonName}" (${receipt.removedVectorsCount} vector(s)) — verified erased from disk.`,
-        );
-      } else {
-        setFeedback(receipt.error ?? "Could not delete person.");
-      }
-      await refresh();
-    }
-  };
-
-  const handleDeleteAllFaces = async () => {
-    setFeedback(null);
-    const receipt = await window.saydone?.photos?.deleteAllFaceData?.();
-    if (receipt) {
-      if (receipt.ok && receipt.verifiedErased) {
-        setPersonalConfirmed(false);
-        setLawfulConfirmed(false);
-        setDeletionReceipt(
-          `Erased all face memory (${receipt.removedPeopleCount} people, ${receipt.removedVectorsCount} vectors) — verified erased from disk.`,
-        );
-      } else {
-        setFeedback(receipt.error ?? "Could not erase face data.");
-      }
-      await refresh();
-    }
-  };
-
-  const { progress, faceMemory } = snapshot;
-  const isRunning = progress.state === "running";
-  const isPaused = progress.state === "paused";
-  const pct =
+  const { progress, folders, totalIndexed, outdatedCount } = snapshot;
+  const busy = progress.state === "running" || progress.state === "paused" || progress.state === "stopping";
+  const percent =
     progress.totalDiscovered > 0
       ? Math.min(100, Math.round((progress.processed / progress.totalDiscovered) * 100))
       : 0;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      {/* Section 1: Local Photo Folders & Indexing */}
-      <div className="settings-card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <div className="section-label" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-            <ImageIcon size={13} /> Local Photo Index
-          </span>
-          <span className="prov-badge">
-            {snapshot.totalIndexed} indexed · Local only
-          </span>
-        </div>
-
-        <div style={{ fontSize: 11, opacity: 0.78, lineHeight: 1.45 }}>
-          Photos are indexed locally (thumbnails, EXIF date/camera, semantic search, visible text OCR,
-          selfie check). General photo search and selfie detection work without face memory and without
-          creating face vectors. Guarded folders (.ssh, keys, wallets, passwords) are skipped automatically.
-        </div>
-
-        <div style={{ display: "flex", gap: 6 }}>
-          <button
-            type="button"
-            onClick={handlePickFolder}
-            style={PILL_BTN_STYLE}
-          >
-            <FolderPlus size={13} /> Choose folder
-          </button>
-          <input
-            type="text"
-            placeholder="Or paste folder path (e.g. /home/user/Pictures)"
-            value={folderInput}
-            onChange={(e) => setFolderInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") void handleAddFolderPath();
-            }}
-            style={DARK_INPUT_STYLE}
-          />
-          <button
-            type="button"
-            onClick={handleAddFolderPath}
-            style={PILL_BTN_STYLE}
-          >
-            Add
-          </button>
-        </div>
-
-        {snapshot.folders.length === 0 ? (
-          <div style={{ fontSize: 11, opacity: 0.6 }}>No photo folders added yet.</div>
+    <div className="sd-grid-2">
+      <SurfaceCard
+        title={<><ImageIcon size={16} strokeWidth={1.6} /> Photo search</>}
+        meta={totalIndexed > 0 ? `${photos(totalIndexed)} ready` : undefined}
+        subtitle="Choose folders, then ask in English or Russian: “solar panels on a roof”, “чеки за март”, “the sign that says Emergency exit”."
+      >
+        {folders.length === 0 ? (
+          <div className="sd-empty">No folders yet. Choose one to make its photos searchable.</div>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            {snapshot.folders.map((folder) => (
-              <div
-                key={folder}
-                className="perm-item"
-                style={{ padding: "5px 8px", borderRadius: 6, background: "rgba(255,255,255,0.03)" }}
-              >
-                <span style={{ fontSize: 11.5, wordBreak: "break-all" }}>{folder}</span>
+          <div className="sd-list">
+            {folders.map((folder) => (
+              <div key={folder} className="sd-row">
+                <div className="sd-row-main">
+                  <span className="sd-row-title">{folder}</span>
+                </div>
                 <button
                   type="button"
-                  className="icon-btn"
+                  className="icon-btn icon-btn-sm"
                   onClick={() => void handleRemoveFolder(folder)}
-                  title="Remove folder from index"
+                  title="Remove from search. Your photos stay where they are."
+                  aria-label={`Remove ${folder} from search`}
                 >
-                  <Trash2 size={12} />
+                  <X size={14} strokeWidth={1.6} />
                 </button>
               </div>
             ))}
           </div>
         )}
 
-        {/* Indexing controls */}
-        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-          <button
-            type="button"
-            disabled={snapshot.folders.length === 0 || isRunning || isPaused}
-            onClick={handleStartIndexing}
-            style={{ ...PILL_BTN_STYLE, opacity: snapshot.folders.length === 0 || isRunning || isPaused ? 0.45 : 1 }}
-          >
-            <Play size={12} /> Index now
-          </button>
-          {isRunning && (
-            <button
-              type="button"
-              onClick={() => void window.saydone?.photos?.pauseIndexing?.()}
-              style={PILL_BTN_STYLE}
-            >
-              <Pause size={12} /> Pause
-            </button>
-          )}
-          {isPaused && (
-            <button
-              type="button"
-              onClick={() => void window.saydone?.photos?.resumeIndexing?.()}
-              style={PILL_BTN_STYLE}
-            >
-              <Play size={12} /> Resume
-            </button>
-          )}
-          {(isRunning || isPaused) && (
-            <button
-              type="button"
-              onClick={() => void window.saydone?.photos?.stopIndexing?.()}
-              style={DANGER_BTN_STYLE}
-            >
-              <Square size={12} /> Stop
-            </button>
-          )}
-          <span style={{ fontSize: 11, opacity: 0.7 }}>
-            {progress.state !== "idle"
-              ? `${progress.state}: ${progress.processed}/${progress.totalDiscovered} (${pct}%)`
-              : progress.avgMsPerPhoto
-                ? `Last run: ~${progress.avgMsPerPhoto} ms/photo · ${progress.skippedUnchanged} unchanged · ${progress.skippedGuarded} guarded skipped`
-                : "Incremental · skips unchanged & guarded folders"}
-          </span>
-        </div>
-      </div>
-
-      {/* Section 2: Face Memory (OFF by default, Personal-Only Consent, OS Key-Store Encrypted) */}
-      <div className="settings-card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <div className="section-label" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-            <UserCheck size={13} /> Local Face Memory
-          </span>
-          <span className="prov-badge">
-            {faceMemory.enabled ? "ON · Personal only · Encrypted" : "OFF by default"}
-          </span>
+        <div className="sd-field">
+          <label htmlFor="sd-photo-folder">Add a folder</label>
+          <div className="sd-inline">
+            <input
+              id="sd-photo-folder"
+              className="sd-input"
+              type="text"
+              placeholder="Paste a folder path"
+              value={folderInput}
+              onChange={(e) => setFolderInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void handleTypedFolder();
+              }}
+            />
+            {folderInput.trim() ? (
+              <PillButton onClick={() => void handleTypedFolder()}>Add</PillButton>
+            ) : (
+              <PillButton onClick={() => void handlePickFolder()}>
+                <FolderPlus size={14} strokeWidth={1.6} /> Choose
+              </PillButton>
+            )}
+          </div>
         </div>
 
-        <div style={{ fontSize: 11, opacity: 0.82, lineHeight: 1.5 }}>
-          Face vectors stay on THIS computer, encrypted with your OS key store (Electron safeStorage),
-          and are never sent to any AI model, cloud service, MCP extension, or log. No online lookup of
-          strangers, no automatic naming of unnamed people, and no guessing of ethnicity, health, or
-          similar traits.
+        {feedback && <FeedbackBanner message={feedback} />}
+      </SurfaceCard>
+
+      <SurfaceCard
+        title="Reading photos"
+        subtitle="SayDone looks at each photo once. Later runs only read new and changed ones."
+      >
+        {busy && (
+          <div className="sd-progress">
+            <div
+              className="sd-progress-track"
+              role="progressbar"
+              aria-label="Reading photos"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={percent}
+            >
+              {/* The width is data, not styling. */}
+              <div className="sd-progress-fill" style={{ width: `${percent}%` }} />
+            </div>
+            <span className="sd-status-text">{progressText(progress)}</span>
+          </div>
+        )}
+
+        {!busy && outdatedCount > 0 && (
+          <FeedbackBanner
+            message={`Search has improved. Read ${photos(outdatedCount)} again to get better results.`}
+          />
+        )}
+        {!busy && progress.failed > 0 && (
+          <FeedbackBanner
+            message={`${photos(progress.failed)} could not be read.${progress.lastError ? ` ${progress.lastError}` : ""}`}
+          />
+        )}
+
+        <div className="sd-inline">
+          {!busy && (
+            <PillButton variant="primary" disabled={folders.length === 0} onClick={() => void handleStart()}>
+              <Play size={13} strokeWidth={1.6} /> {totalIndexed > 0 ? "Read new photos" : "Read photos"}
+            </PillButton>
+          )}
+          {progress.state === "running" && (
+            <PillButton variant="primary" onClick={() => void bridge?.pauseIndexing?.()}>
+              <Pause size={13} strokeWidth={1.6} /> Pause
+            </PillButton>
+          )}
+          {progress.state === "paused" && (
+            <PillButton variant="primary" onClick={() => void bridge?.resumeIndexing?.()}>
+              <Play size={13} strokeWidth={1.6} /> Continue
+            </PillButton>
+          )}
+          {(progress.state === "running" || progress.state === "paused") && (
+            <PillButton onClick={() => void bridge?.stopIndexing?.()}>
+              <Square size={13} strokeWidth={1.6} /> Stop
+            </PillButton>
+          )}
         </div>
 
-        <div
-          style={{
-            display: "flex",
-            alignItems: "flex-start",
-            gap: 8,
-            padding: "7px 9px",
-            borderRadius: 6,
-            background: "rgba(255, 196, 0, 0.08)",
-            border: "1px solid rgba(255, 196, 0, 0.22)",
-            fontSize: 11,
-            lineHeight: 1.45,
-          }}
-        >
-          <ShieldAlert size={14} style={{ flexShrink: 0, marginTop: 1 }} />
+        <div className="sd-note">
+          <ShieldCheck size={14} strokeWidth={1.6} />
           <span>
-            <strong>Personal use only — Business use is blocked.</strong> Biometric data is strictly
-            regulated (GDPR Art. 9, UK GDPR, Illinois BIPA, Texas CUBI, Washington RCW 19.375). Keep
-            face memory OFF if you use this device for business/workplace photos or if local law in
-            your region is unclear.
+            Photos stay on this computer. SayDone does not recognise people; it only notices whether there is a
+            face and how large it is, to tell selfies apart. Folders with keys, wallets and passwords are skipped.
           </span>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, opacity: 0.8 }}>
-          {faceMemory.encryptionAvailable ? (
-            <>
-              <ShieldCheck size={13} />
-              <span>OS key-store encryption (safeStorage): available</span>
-            </>
-          ) : (
-            <>
-              <Lock size={13} />
-              <span>
-                OS key-store encryption unavailable — SayDone refuses to store face vectors in plain text.
-              </span>
-            </>
-          )}
-        </div>
-
-        {!faceMemory.enabled ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <label style={{ display: "flex", alignItems: "flex-start", gap: 7, fontSize: 11.5, cursor: "pointer" }}>
-              <input
-                type="checkbox"
-                checked={personalConfirmed}
-                onChange={(e) => setPersonalConfirmed(e.target.checked)}
-                style={{ marginTop: 2 }}
-              />
-              <span>
-                I confirm I will use Face Memory strictly on my own <strong>personal</strong> photos (not
-                business, commercial, or workplace photos).
-              </span>
-            </label>
-            <label style={{ display: "flex", alignItems: "flex-start", gap: 7, fontSize: 11.5, cursor: "pointer" }}>
-              <input
-                type="checkbox"
-                checked={lawfulConfirmed}
-                onChange={(e) => setLawfulConfirmed(e.target.checked)}
-                style={{ marginTop: 2 }}
-              />
-              <span>
-                I confirm local personal face search is lawful in my region and understand I can erase
-                any person or all face data in one click.
-              </span>
-            </label>
-            <div>
-              <button
-                type="button"
-                disabled={!personalConfirmed || !lawfulConfirmed || !faceMemory.encryptionAvailable}
-                onClick={handleEnableFaceMemory}
-                style={{ ...PILL_BTN_STYLE, opacity: !personalConfirmed || !lawfulConfirmed || !faceMemory.encryptionAvailable ? 0.45 : 1 }}
-              >
-                Enable Personal Face Memory
-              </button>
+        {snapshot.models.length > 0 && (
+          <details className="sd-details">
+            <summary>
+              <ChevronRight size={14} strokeWidth={1.6} /> Technical details
+            </summary>
+            <div className="sd-list">
+              <span className="sd-row-desc">Downloaded once, the first time you read photos.</span>
+              {snapshot.models.map((m) => (
+                <div key={m.id} className="sd-row-main">
+                  <span className="sd-row-title">{m.name}</span>
+                  <span className="sd-row-desc">
+                    {m.purpose}. {m.approxDownloadMb < 1 ? "Under 1" : Math.round(m.approxDownloadMb)} MB,{" "}
+                    {m.weightLicense} licence.
+                  </span>
+                </div>
+              ))}
             </div>
-          </div>
-        ) : (
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <button
-              type="button"
-              onClick={handleDisableFaceMemory}
-              style={PILL_BTN_STYLE}
-            >
-              Turn Face Memory OFF
-            </button>
-            <span style={{ fontSize: 11, opacity: 0.72 }}>
-              {faceMemory.namedPeopleCount} named person(s) · {faceMemory.indexedFacePhotosCount} photo(s)
-              with encrypted face vectors
-            </span>
-          </div>
+          </details>
         )}
-
-        {/* Named people list + one-click verified deletion */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 2 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11.5 }}>
-            <span style={{ fontWeight: 500 }}>Named people ({faceMemory.namedPeople.length})</span>
-            <button
-              type="button"
-              onClick={handleDeleteAllFaces}
-              style={DANGER_BTN_STYLE}
-            >
-              <Trash2 size={12} /> Delete all face data
-            </button>
-          </div>
-
-          {faceMemory.namedPeople.length === 0 ? (
-            <div style={{ fontSize: 11, opacity: 0.6 }}>
-              No people named yet. Once Face Memory is ON, tell SayDone &quot;this is Anna&quot; on one
-              of your photos.
-            </div>
-          ) : (
-            faceMemory.namedPeople.map((person) => (
-              <div
-                key={person.id}
-                className="perm-item"
-                style={{ padding: "5px 8px", borderRadius: 6, background: "rgba(255,255,255,0.03)" }}
-              >
-                <span style={{ fontSize: 11.5 }}>
-                  <strong>{person.name}</strong> · {person.sampleCount} sample(s)
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void handleDeletePerson(person.id)}
-                  title={`Delete ${person.name} from face memory`}
-                  style={DANGER_BTN_STYLE}
-                >
-                  <Trash2 size={11} /> Delete
-                </button>
-              </div>
-            ))
-          )}
-        </div>
-
-        {deletionReceipt && (
-          <div style={{ fontSize: 11, color: "#86efac" }}>{deletionReceipt}</div>
-        )}
-        {feedback && (
-          <div style={{ fontSize: 11, opacity: 0.85 }}>{feedback}</div>
-        )}
-      </div>
-
-      {/* Section 3: Local Model Licences & Download Sizes */}
-      <div className="settings-card" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <div className="section-label" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-          <span>Local Models &amp; Weight Licences</span>
-          <span className="prov-badge">Commercial-OK · Local CPU</span>
-        </div>
-        {snapshot.models.map((m) => (
-          <div key={m.id} style={{ fontSize: 11, opacity: 0.78, lineHeight: 1.4 }}>
-            <strong>{m.name}</strong> — {m.weightLicense} (~{m.approxDownloadMb} MB) · {m.purpose}
-          </div>
-        ))}
-      </div>
+      </SurfaceCard>
     </div>
   );
 };

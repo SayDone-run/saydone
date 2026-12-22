@@ -1,43 +1,25 @@
-import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { SecretCryptoBackend } from "../src/main/mcp/secretStore";
+import { translateRussianQuery, tokenize } from "../src/main/photos/photoVocabulary";
+import type { PhotoIndexRecord } from "../src/shared/photoTypes";
 import { NativeOsEngine } from "../src/main/os/engine";
 import {
+  cleanupLegacyFaceRecognitionData,
   detectSelfie,
-  FaceVault,
+  float32ToBase64,
   l2Normalize,
   PhotoEngine,
+  parsePhotoQuery,
   PHOTO_MODEL_LICENSES,
+  PHOTO_SEARCH_TOOLS,
+  searchPhotoIndex,
   type DetectedFace,
   type PhotoModelProvider,
   type ZeroShotVisualSummary,
 } from "../src/main/photos";
-
-function createMockOsCrypto(available = true): SecretCryptoBackend {
-  const key = crypto.createHash("sha256").update("saydone-test-os-keystore").digest();
-  return {
-    isEncryptionAvailable: () => available,
-    encryptString: (plainText: string) => {
-      const iv = crypto.randomBytes(12);
-      const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
-      const enc = Buffer.concat([cipher.update(plainText, "utf8"), cipher.final()]);
-      const tag = cipher.getAuthTag();
-      return Buffer.concat([iv, tag, enc]);
-    },
-    decryptString: (encrypted: Buffer) => {
-      const iv = encrypted.subarray(0, 12);
-      const tag = encrypted.subarray(12, 28);
-      const data = encrypted.subarray(28);
-      const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
-      decipher.setAuthTag(tag);
-      return Buffer.concat([decipher.update(data), decipher.final()]).toString("utf8");
-    },
-  };
-}
 
 async function createSolidJpeg(filePath: string, rgb: { r: number; g: number; b: number }, w = 320, h = 240) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
@@ -50,7 +32,7 @@ async function createSolidJpeg(filePath: string, rgb: { r: number; g: number; b:
 
 /** Deterministic mock model provider for fast unit & invariant testing */
 class MockPhotoModels implements PhotoModelProvider {
-  public faceEmbeddingCalls = 0;
+  constructor(public readonly cacheDir?: string) {}
 
   async embedImage(imagePath: string): Promise<Float32Array> {
     const name = path.basename(imagePath).toLowerCase();
@@ -91,7 +73,7 @@ class MockPhotoModels implements PhotoModelProvider {
 
   async detectFaces(imagePath: string): Promise<DetectedFace[]> {
     const name = path.basename(imagePath).toLowerCase();
-    if (name.includes("selfie") || name.includes("anna") || name.includes("boris") || name.includes("uncertain")) {
+    if (name.includes("selfie")) {
       return [
         {
           box: { x: 80, y: 30, width: 160, height: 160 },
@@ -109,25 +91,6 @@ class MockPhotoModels implements PhotoModelProvider {
     return [];
   }
 
-  async extractFaceEmbedding(imagePath: string): Promise<Float32Array> {
-    this.faceEmbeddingCalls++;
-    const name = path.basename(imagePath).toLowerCase();
-    const vec = new Float32Array(128);
-    if (name.includes("anna")) {
-      vec[0] = 0.95;
-      vec[1] = 0.31;
-    } else if (name.includes("uncertain")) {
-      // Cosine similarity ~0.46 with Anna (between uncertain 0.38 and confident 0.55)
-      vec[0] = 0.49;
-      vec[2] = 0.87;
-    } else if (name.includes("boris")) {
-      vec[5] = 1.0;
-    } else {
-      vec[10] = 1.0;
-    }
-    return l2Normalize(vec);
-  }
-
   async extractVisibleText(imagePath: string): Promise<string> {
     const name = path.basename(imagePath).toLowerCase();
     if (name.includes("receipt")) return "SUPERMARKET RECEIPT TOTAL 42.50 EUR MARCH 2026";
@@ -136,7 +99,7 @@ class MockPhotoModels implements PhotoModelProvider {
   }
 }
 
-describe("SayDone Photo Search, Selfie Detection & Encrypted Face Memory", () => {
+describe("SayDone photo search and selfie detection", () => {
   let tmpRoot: string;
   let photosDir: string;
   let dataDir: string;
@@ -154,7 +117,7 @@ describe("SayDone Photo Search, Selfie Detection & Encrypted Face Memory", () =>
   });
 
   it("verifies all configured model weights allow commercial use and free redistribution", () => {
-    expect(PHOTO_MODEL_LICENSES.length).toBeGreaterThanOrEqual(4);
+    expect(PHOTO_MODEL_LICENSES.length).toBe(3);
     for (const m of PHOTO_MODEL_LICENSES) {
       expect(m.commercialUseAllowed).toBe(true);
       expect(["MIT", "Apache-2.0"]).toContain(m.weightLicense);
@@ -162,7 +125,7 @@ describe("SayDone Photo Search, Selfie Detection & Encrypted Face Memory", () =>
     }
   });
 
-  it("indexes folders incrementally, skips unchanged & guarded folders, and creates ZERO face vectors when face memory is OFF", async () => {
+  it("indexes folders incrementally, and skips unchanged photos and guarded folders", async () => {
     await createSolidJpeg(path.join(photosDir, "red_car.jpg"), { r: 210, g: 30, b: 30 });
     await createSolidJpeg(path.join(photosDir, "receipt_march.jpg"), { r: 245, g: 245, b: 245 });
     await createSolidJpeg(path.join(photosDir, "selfie_anna.jpg"), { r: 220, g: 180, b: 150 });
@@ -175,23 +138,12 @@ describe("SayDone Photo Search, Selfie Detection & Encrypted Face Memory", () =>
     fs.utimesSync(path.join(photosDir, "receipt_march.jpg"), marchDate, marchDate);
 
     const models = new MockPhotoModels();
-    const engine = new PhotoEngine({
-      dataDir,
-      cryptoBackend: createMockOsCrypto(true),
-      models,
-    });
-
-    // Face memory must be OFF by default
-    expect(engine.faceVault.isEnabled()).toBe(false);
+    const engine = new PhotoEngine({ dataDir, models });
 
     const first = await engine.indexFolders(photosDir);
     expect(first.indexedNewOrUpdated).toBe(3);
     expect(first.skippedUnchanged).toBe(0);
     expect(first.skippedGuarded).toBeGreaterThanOrEqual(2);
-    // Zero biometric face vectors created while face memory is OFF!
-    expect(models.faceEmbeddingCalls).toBe(0);
-    expect(fs.existsSync(path.join(dataDir, "face-vault.enc.json"))).toBe(false);
-
     // Thumbnails generated locally
     const recs = engine.getRecords();
     expect(recs.every((r) => r.thumbnailPath && fs.existsSync(r.thumbnailPath))).toBe(true);
@@ -201,7 +153,7 @@ describe("SayDone Photo Search, Selfie Detection & Encrypted Face Memory", () =>
     expect(second.indexedNewOrUpdated).toBe(0);
     expect(second.skippedUnchanged).toBe(3);
 
-    // Bilingual RU & EN search works without face memory
+    // Russian and English search
     const redCarRu = await engine.search({ query: "фото с красной машиной" });
     expect(redCarRu.hits[0]?.fileName).toBe("red_car.jpg");
 
@@ -209,11 +161,10 @@ describe("SayDone Photo Search, Selfie Detection & Encrypted Face Memory", () =>
     expect(receiptMarchEn.parsedFilters.month).toBe(3);
     expect(receiptMarchEn.hits.map((h) => h.fileName)).toContain("receipt_march.jpg");
 
-    // Selfie check works without face memory and creates zero face vectors
+    // Selfie check
     const selfieCheck = await engine.checkSelfie(path.join(photosDir, "selfie_anna.jpg"));
     expect(selfieCheck.ok).toBe(true);
     expect(selfieCheck.verdict?.status).toBe("selfie");
-    expect(models.faceEmbeddingCalls).toBe(0);
   });
 
   it("detectSelfie returns selfie, not_selfie, and honest not_sure on conflicting/ambiguous cues", () => {
@@ -264,112 +215,229 @@ describe("SayDone Photo Search, Selfie Detection & Encrypted Face Memory", () =>
     expect(ambiguous.status).toBe("not_sure");
   });
 
-  it("enforces face memory OFF by default, blocks business use, refuses without OS key-store encryption, encrypts on disk, separates uncertain matches, and verifies deletion", async () => {
-    const vaultPath = path.join(dataDir, "face-vault.enc.json");
+  it("erases everything an older version stored about faces and leaves photos alone", async () => {
+    const cacheDir = path.join(tmpRoot, "models");
+    fs.mkdirSync(cacheDir, { recursive: true });
+    const photo = path.join(photosDir, "selfie.jpg");
+    await createSolidJpeg(photo, { r: 200, g: 160, b: 140 });
+    const photoBefore = fs.readFileSync(photo);
 
-    // 1. Refuse enabling when OS encryption is unavailable (never plain text!)
-    const vaultNoCrypto = new FaceVault(vaultPath, createMockOsCrypto(false));
-    const noEncRes = vaultNoCrypto.enableFaceMemory({
-      usageScope: "personal_only",
-      personalUseConfirmed: true,
-      lawfulInJurisdictionConfirmed: true,
-    });
-    expect(noEncRes.ok).toBe(false);
-    expect(noEncRes.error).toMatch(/safeStorage|plain text/i);
-    expect(fs.existsSync(vaultPath)).toBe(false);
+    const vault = path.join(dataDir, "face-vault.enc.json");
+    const vaultTmp = `${vault}.tmp.4242`;
+    const model = path.join(cacheDir, "face_recognition_sface_2021dec.onnx");
+    for (const f of [vault, vaultTmp, model, `${model}.tmp.7`]) fs.writeFileSync(f, "old face data");
+    // Things that must survive, including user files with similar names.
+    const keep = [
+      path.join(dataDir, "photo-index.json"),
+      path.join(dataDir, "face-vault.enc.json.jpg"),
+      path.join(cacheDir, "face_detection_yunet_2023mar.onnx"),
+      path.join(photosDir, "face-vault.enc.json"),
+    ];
+    for (const f of keep) fs.writeFileSync(f, "{}");
 
-    // 2. With OS encryption available: block business use and incomplete consent
-    const models = new MockPhotoModels();
-    const engine = new PhotoEngine({
-      dataDir,
-      cryptoBackend: createMockOsCrypto(true),
-      models,
-    });
+    new PhotoEngine({ dataDir, models: new MockPhotoModels(cacheDir) });
 
-    const bizRes = engine.enableFaceMemory({
-      usageScope: "business",
-      personalUseConfirmed: true,
-      lawfulInJurisdictionConfirmed: true,
-    });
-    expect(bizRes.ok).toBe(false);
-    expect(bizRes.error).toMatch(/business.*blocked/i);
-
-    const missingLawful = engine.enableFaceMemory({
-      usageScope: "personal_only",
-      personalUseConfirmed: true,
-      lawfulInJurisdictionConfirmed: false,
-    });
-    expect(missingLawful.ok).toBe(false);
-
-    // 3. Explicit personal-only consent enables Face Memory
-    const okRes = engine.enableFaceMemory({
-      usageScope: "personal_only",
-      personalUseConfirmed: true,
-      lawfulInJurisdictionConfirmed: true,
-    });
-    expect(okRes.ok).toBe(true);
-    expect(okRes.status.enabled).toBe(true);
-
-    // Index photos with Anna, uncertain lookalike, and Boris
-    const anna1 = path.join(photosDir, "anna_1.jpg");
-    const anna2 = path.join(photosDir, "anna_2.jpg");
-    const uncertain1 = path.join(photosDir, "uncertain_lookalike.jpg");
-    const boris1 = path.join(photosDir, "boris_1.jpg");
-    await Promise.all([
-      createSolidJpeg(anna1, { r: 200, g: 160, b: 140 }),
-      createSolidJpeg(anna2, { r: 210, g: 165, b: 145 }),
-      createSolidJpeg(uncertain1, { r: 195, g: 155, b: 135 }),
-      createSolidJpeg(boris1, { r: 150, g: 150, b: 170 }),
-    ]);
-
-    await engine.indexFolders(photosDir);
-
-    // Name Anna from one of her photos
-    const named = await engine.namePersonFromPhoto(anna1, "Anna");
-    expect(named.ok).toBe(true);
-    expect(named.person?.name).toBe("Anna");
-
-    // Verify vault file on disk is strictly encrypted (no plaintext name or vector numbers)
-    const rawDisk = fs.readFileSync(vaultPath, "utf8");
-    expect(rawDisk).toContain("enc:");
-    expect(rawDisk).not.toContain("Anna");
-    expect(rawDisk).not.toContain("anna_1.jpg");
-
-    // Search for Anna: confident matches separate from uncertain matches, Boris excluded
-    const found = await engine.findPhotosByPerson("Anna");
-    expect(found.ok).toBe(true);
-    expect(found.confidentMatches.map((m) => m.fileName).sort()).toEqual(["anna_1.jpg", "anna_2.jpg"]);
-    expect(found.uncertainMatches.map((m) => m.fileName)).toEqual(["uncertain_lookalike.jpg"]);
-    expect([...found.confidentMatches, ...found.uncertainMatches].map((m) => m.fileName)).not.toContain("boris_1.jpg");
-
-    // Delete one person -> verified erased
-    const delPerson = engine.deletePerson("Anna");
-    expect(delPerson.ok).toBe(true);
-    expect(delPerson.verifiedErased).toBe(true);
-    expect(engine.faceVault.getStatus().namedPeopleCount).toBe(0);
-
-    // Re-add Boris then delete ALL face data -> verified erased, file unlinked, consent reset
-    await engine.namePersonFromPhoto(boris1, "Boris");
-    const delAll = engine.deleteAllFaceData();
-    expect(delAll.ok).toBe(true);
-    expect(delAll.verifiedErased).toBe(true);
-    expect(fs.existsSync(vaultPath)).toBe(false);
-    expect(engine.faceVault.isEnabled()).toBe(false);
+    for (const f of [vault, vaultTmp, model, `${model}.tmp.7`]) expect(fs.existsSync(f)).toBe(false);
+    for (const f of keep) expect(fs.readFileSync(f, "utf8")).toBe("{}");
+    expect(fs.readFileSync(photo).equals(photoBefore)).toBe(true);
+    // Running again, or on a fresh computer, does nothing.
+    expect(cleanupLegacyFaceRecognitionData(dataDir, cacheDir)).toEqual({ removed: [], failed: [] });
+    expect(cleanupLegacyFaceRecognitionData(path.join(tmpRoot, "absent"))).toEqual({ removed: [], failed: [] });
   });
 
-  it("gates face deletion behind NativeOsEngine Confirm Guard", async () => {
-    const engine = new PhotoEngine({
-      dataDir,
-      cryptoBackend: createMockOsCrypto(true),
-      models: new MockPhotoModels(),
-    });
-    const osEngine = new NativeOsEngine({ photoEngine: engine });
+  it("overwrites the old vault before deleting it, but never writes through links", () => {
+    const vault = path.join(dataDir, "face-vault.enc.json");
+    fs.writeFileSync(vault, "secret".repeat(20_000));
+    const size = fs.statSync(vault).size;
+    const fd = fs.openSync(vault, "r"); // Still readable through this handle after unlink on Linux and macOS.
+    try {
+      if (process.platform !== "win32") {
+        cleanupLegacyFaceRecognitionData(dataDir);
+        const after = Buffer.alloc(size);
+        expect(fs.readSync(fd, after, 0, size, 0)).toBe(size);
+        expect(after.every((b) => b === 0)).toBe(true);
+        expect(fs.existsSync(vault)).toBe(false);
+      }
+    } finally {
+      fs.closeSync(fd);
+    }
+    if (process.platform === "win32") return;
 
-    const res = await osEngine.dispatch({
-      id: "call_1",
-      tool: "photo_delete_all_faces",
-      payload: {},
+    const photo = path.join(photosDir, "holiday.jpg");
+    fs.writeFileSync(photo, "photo bytes");
+    fs.symlinkSync(photo, vault);
+    fs.linkSync(photo, `${vault}.tmp.1`);
+    cleanupLegacyFaceRecognitionData(dataDir);
+    expect(fs.readdirSync(dataDir)).toEqual([]);
+    expect(fs.readFileSync(photo, "utf8")).toBe("photo bytes");
+  });
+
+  it("offers no tool that recognises, names or finds people", async () => {
+    expect(PHOTO_SEARCH_TOOLS.map((t) => t.name)).toEqual([
+      "photo_index_status",
+      "photo_index_folder",
+      "photo_search",
+      "photo_check_selfie",
+    ]);
+    const osEngine = new NativeOsEngine({ photoEngine: new PhotoEngine({ dataDir, models: new MockPhotoModels() }) });
+    for (const tool of ["photo_name_person", "photo_find_person", "photo_delete_person", "photo_delete_all_faces"]) {
+      const res = await osEngine.dispatch({ id: "c", tool, payload: { personName: "Anna" } }, { approvedByUser: true });
+      expect(res.status).not.toBe("success");
+    }
+  });
+
+  it("indexes photos again when they were indexed by an older version", async () => {
+    await createSolidJpeg(path.join(photosDir, "red_car.jpg"), { r: 210, g: 30, b: 30 });
+    await new PhotoEngine({ dataDir, models: new MockPhotoModels() }).indexFolders(photosDir);
+    const indexPath = path.join(dataDir, "photo-index.json");
+    const stored = JSON.parse(fs.readFileSync(indexPath, "utf8"));
+    for (const rec of Object.values<PhotoIndexRecord>(stored.records)) delete rec.indexVersion;
+    fs.writeFileSync(indexPath, JSON.stringify(stored));
+
+    const engine = new PhotoEngine({ dataDir, models: new MockPhotoModels() });
+    expect((await engine.indexFolders(photosDir)).indexedNewOrUpdated).toBe(1);
+    expect((await engine.indexFolders(photosDir)).indexedNewOrUpdated).toBe(0);
+  });
+});
+
+/** Text vectors are chosen by the test, so each rule can be checked on its own. */
+class ScriptedModels extends MockPhotoModels {
+  public prompts: string[] = [];
+  constructor(private readonly vectorFor: (text: string) => number[]) {
+    super();
+  }
+  override async embedTexts(texts: string[]): Promise<Float32Array[]> {
+    this.prompts.push(...texts);
+    return texts.map((t) => l2Normalize(this.vectorFor(t)));
+  }
+}
+
+function record(fileName: string, patch: Partial<PhotoIndexRecord> & { vector?: number[] } = {}): PhotoIndexRecord {
+  const { vector = [0, 0, 0, 1], ...rest } = patch;
+  return {
+    id: fileName,
+    filePath: path.join(path.sep, "photos", fileName),
+    fileName,
+    folderPath: path.join(path.sep, "photos"),
+    mtimeMs: 0,
+    sizeBytes: 1,
+    thumbnailPath: null,
+    exif: {
+      dateTaken: "2026-05-10T10:00:00.000Z", cameraMake: null, cameraModel: null, lensModel: null, focalLengthMm: null,
+      focalLength35mm: null, isFrontCamera: null, orientation: null, width: 100, height: 100,
+    },
+    shortDescription: "",
+    tags: ["building"],
+    visibleText: "",
+    selfie: {
+      status: "not_selfie", confidence: 1, reasons: [],
+      signals: {
+        frontCameraExif: null, cameraHint: null, faceCount: 0, largestFaceAreaRatio: 0, faceCenteredScore: 0,
+        frontalPoseScore: 0, visualSelfieMargin: null,
+      },
+    },
+    imageEmbeddingB64: float32ToBase64(l2Normalize(vector)),
+    indexedAt: "",
+    indexingMs: 0,
+    descriptionSource: "local",
+    ...rest,
+  };
+}
+
+describe("photo search rules", () => {
+  const names = async (records: PhotoIndexRecord[], query: string, models: PhotoModelProvider) =>
+    (await searchPhotoIndex(records, { query }, models)).hits.map((h) => h.fileName).sort();
+  const noVisual = () => new ScriptedModels(() => [0, 0, 1, 0]);
+
+  it("translates known Russian words by whole word and refuses to half-translate", () => {
+    const ru = (q: string) => translateRussianQuery(tokenize(q));
+    expect(ru("солнечные панели на крыше")).toBe("solar panels on roof");
+    expect(ru("красную машину")).toBe("red car");
+    expect(ru("вилочный погрузчик на складе")).toBe("forklift on warehouse");
+    expect(ru("город")).toBe("city");
+    expect(ru("горы")).toBe("mountain");
+    expect(ru("красный бумеранг")).toBeNull();
+  });
+
+  it("understands dates, selfies and filler in both languages", () => {
+    expect(parsePhotoQuery({ query: "чеки за май 2026 года" })).toMatchObject({
+      month: 5, year: 2026, documentKinds: ["receipt"], keywords: [],
     });
-    expect(res.status).toBe("needs_confirm");
+    expect(parsePhotoQuery({ query: "photos of receipts from March" })).toMatchObject({
+      month: 3, documentKinds: ["receipt"], keywords: [],
+    });
+    expect(parsePhotoQuery({ query: "мартини" }).month).toBeNull();
+    expect(parsePhotoQuery({ query: "не селфи" })).toMatchObject({ selfieFilter: "not_selfie", cleanedSemanticQuery: "" });
+    expect(parsePhotoQuery({ query: "селфи на пляже" })).toMatchObject({ selfieFilter: "selfie", keywords: ["пляже"] });
+    expect(parsePhotoQuery({ query: "вывеска с надписью пекарня" })).toMatchObject({ textOnly: true, keywords: ["пекарня"] });
+  });
+
+  it("returns solar panels but not a glass roof that looks more like a glass roof", async () => {
+    const models = new ScriptedModels((t) =>
+      /solar/.test(t) ? [1, 0, 0, 0] : /glass|skylight|greenhouse/.test(t) ? [0.6, 0.8, 0, 0] : [0, 0, 1, 0],
+    );
+    const photos = [record("a.jpg", { vector: [1, 0.1, 0, 0] }), record("b.jpg", { vector: [0.7, 0.7, 0, 0] }), record("c.jpg")];
+    expect(await names(photos, "solar panels", models)).toEqual(["a.jpg"]);
+    expect(await names(photos, "солнечные панели", models)).toEqual(["a.jpg"]);
+  });
+
+  it("does not return a blue car for a red one", async () => {
+    const models = new ScriptedModels((t) =>
+      /red car/.test(t) ? [1, 0, 0, 0] : /blue car/.test(t) ? [0.5, 0.85, 0, 0] : [0, 0, 1, 0],
+    );
+    const photos = [record("r.jpg", { vector: [1, 0.1, 0, 0] }), record("b.jpg", { vector: [0.6, 0.8, 0, 0] })];
+    expect(await names(photos, "red car", models)).toEqual(["r.jpg"]);
+    expect(await names(photos, "красная машина", models)).toEqual(["r.jpg"]);
+  });
+
+  it("returns nothing when no photo stands out", async () => {
+    expect(await names([record("a.jpg"), record("b.jpg")], "forklift", new ScriptedModels(() => [0, 0, 0.1, 1]))).toEqual([]);
+  });
+
+  it("tells receipts, invoices and contracts apart by their text", async () => {
+    const paper = (name: string, visibleText: string) => record(name, { tags: ["document"], visibleText });
+    const photos = [
+      paper("r.jpg", "КАССОВЫЙ ЧЕК № 4\nИТОГО К ОПЛАТЕ 100"),
+      paper("i.jpg", "INVOICE No 7\nBill to: Example\nAmount due 100"),
+      paper("c.jpg", "ДОГОВОР АРЕНДЫ\nЗаказчик обязуется"),
+      paper("l.jpg", "Dear colleagues, the office is closed on Friday"),
+      paper("blank.jpg", ""),
+      record("car.jpg", { visibleText: "RECEIPT PRINTERS LTD" }),
+    ];
+    expect(await names(photos, "чеки", noVisual())).toEqual(["r.jpg"]);
+    expect(await names(photos, "invoices", noVisual())).toEqual(["i.jpg"]);
+    expect(await names(photos, "договоры", noVisual())).toEqual(["c.jpg"]);
+    expect(await names(photos, "documents I photographed", noVisual())).toEqual(["c.jpg", "i.jpg", "l.jpg"]);
+    expect(await names(photos, "договор аренды", noVisual())).toEqual(["c.jpg"]);
+  });
+
+  it("finds words written in a photo, forgiving endings and one misread letter but not digits", async () => {
+    const photos = [record("s.jpg", { visibleText: "СКЛАД 3 excavatar" }), record("n.jpg", { visibleText: "SN 48213" })];
+    expect(await names(photos, "надпись склада", noVisual())).toEqual(["s.jpg"]);
+    expect(await names(photos, "text excavator", noVisual())).toEqual(["s.jpg"]);
+    expect(await names(photos, "text 48213", noVisual())).toEqual(["n.jpg"]);
+    expect(await names(photos, "text 48214", noVisual())).toEqual([]);
+  });
+
+  it("uses the caller's English wording for what a photo shows", async () => {
+    const models = new ScriptedModels((t) => (/boomerang/.test(t) ? [1, 0, 0, 0] : [0, 0, 1, 0]));
+    const res = await searchPhotoIndex(
+      [record("a.jpg", { vector: [1, 0, 0, 0] })],
+      { query: "красный бумеранг", queryEnglish: "red boomerang" },
+      models,
+    );
+    expect(res.hits).toHaveLength(1);
+    expect(models.prompts).toContain("a photo of a red boomerang");
+  });
+
+  it("keeps a folder filter inside that folder", async () => {
+    const inside = record("a.jpg", { visibleText: "склад" });
+    const sibling = { ...inside, filePath: path.join(path.sep, "photos-old", "a.jpg") };
+    const res = await searchPhotoIndex(
+      [inside, sibling],
+      { query: "text склад", folder: path.join(path.sep, "photos") },
+      noVisual(),
+    );
+    expect(res.hits.map((h) => h.filePath)).toEqual([inside.filePath]);
   });
 });

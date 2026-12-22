@@ -51,6 +51,10 @@ export async function executePhotoTool(
       }
       const res = await engine.search({
         query,
+        queryEnglish:
+          typeof payload.queryEnglish === "string" && payload.queryEnglish.trim()
+            ? payload.queryEnglish.trim()
+            : undefined,
         folder: typeof payload.folder === "string" ? payload.folder : undefined,
         selfieFilter:
           payload.selfieFilter === "selfie" ||

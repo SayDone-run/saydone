@@ -1,51 +1,61 @@
-export interface PhotoExifMetadata {
-  dateTaken: string | null;
-  cameraMake: string | null;
-  cameraModel: string | null;
-  lensModel: string | null;
-  width: number | null;
-  height: number | null;
-  orientation: number | null;
-  isFrontCamera: boolean | null;
-  focalLengthMm: number | null;
-  focalLengthIn35mm: number | null;
-}
-
 export type SelfieStatus = "selfie" | "not_selfie" | "not_sure";
+
+export interface SelfieSignals {
+  frontCameraExif: boolean | null;
+  cameraHint: string | null;
+  faceCount: number;
+  largestFaceAreaRatio: number;
+  faceCenteredScore: number;
+  frontalPoseScore: number;
+  visualSelfieMargin: number | null;
+}
 
 export interface SelfieVerdict {
   status: SelfieStatus;
-  confidence: number;
+  confidence: number; // 0..1
   reasons: string[];
-  faceCount: number;
-  largestFaceAreaRatio: number;
-  frontCameraExif: boolean | null;
+  signals: SelfieSignals;
+}
+
+export interface PhotoExifMetadata {
+  dateTaken: string | null; // ISO-8601
+  cameraMake: string | null;
+  cameraModel: string | null;
+  lensModel: string | null;
+  focalLengthMm: number | null;
+  focalLength35mm: number | null;
+  isFrontCamera: boolean | null;
+  orientation: number | null;
+  width: number;
+  height: number;
 }
 
 export interface PhotoIndexRecord {
   id: string;
   filePath: string;
   fileName: string;
-  folder: string;
-  sizeBytes: number;
+  folderPath: string;
   mtimeMs: number;
+  sizeBytes: number;
   thumbnailPath: string | null;
   exif: PhotoExifMetadata;
   shortDescription: string;
   tags: string[];
   visibleText: string;
   selfie: SelfieVerdict;
-  /** Base64-encoded Float32Array (L2-normalized SigLIP 2 image embedding, 768 dims). */
-  imageEmbeddingB64: string;
+  /** Whole-image content embedding for search (base64 Float32Array). */
+  imageEmbeddingB64: string | null;
+  /** Photos indexed by an older version are indexed again. */
+  indexVersion?: number;
   indexedAt: string;
   indexingMs: number;
-  descriptionSource: "local" | "cloud_approved";
+  descriptionSource: "local" | "cloud";
 }
 
-export type PhotoIndexState = "idle" | "indexing" | "paused" | "stopping" | "error";
+export type PhotoIndexingState = "idle" | "running" | "paused" | "stopping" | "error";
 
 export interface PhotoIndexProgress {
-  state: PhotoIndexState;
+  state: PhotoIndexingState;
   totalDiscovered: number;
   processed: number;
   indexedNewOrUpdated: number;
@@ -59,9 +69,11 @@ export interface PhotoIndexProgress {
 
 export interface PhotoSearchQuery {
   query: string;
+  /** The same search in English, when the caller can translate it. Used only for what the photo shows. */
+  queryEnglish?: string;
   folder?: string;
   selfieFilter?: "any" | "selfie" | "not_selfie";
-  month?: number; // 1-12
+  month?: number; // 1..12
   year?: number;
   limit?: number;
   minScore?: number;
@@ -113,6 +125,8 @@ export interface PhotoModelLicenseInfo {
 export interface PhotoEngineSnapshot {
   folders: string[];
   totalIndexed: number;
+  /** Photos read by an older version, which should be read again. */
+  outdatedCount: number;
   progress: PhotoIndexProgress;
   cloudDescriptions: CloudDescriptionConsent;
   models: PhotoModelLicenseInfo[];

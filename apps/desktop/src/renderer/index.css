@@ -1101,6 +1101,62 @@ code {
   max-width: 66ch;
 }
 
+.sd-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sd-inline .sd-btn {
+  flex-shrink: 0;
+}
+
+.sd-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sd-progress-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-pill-dark-hover);
+  overflow: hidden;
+}
+
+.sd-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink-primary);
+  transition: width var(--ease);
+}
+
+.sd-details summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  list-style: none;
+}
+
+.sd-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.sd-details summary:hover {
+  color: var(--ink-primary);
+}
+
+.sd-details[open] summary {
+  margin-bottom: 12px;
+}
+
+.sd-details[open] summary svg {
+  transform: rotate(90deg);
+}
+
 /* ── Extensions Specifics (Monochrome, Plain-Text Statuses) ── */
 .ext-server-head {
   display: flex;

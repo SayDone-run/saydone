@@ -20,10 +20,12 @@ export { detectSelfie, type SelfieDetectionInput } from "./selfieDetector";
 export { parsePhotoQuery, searchPhotoIndex, type ParsedPhotoQuery } from "./photoSearch";
 export {
   PhotoEngine,
-  cleanupLegacyFaceRecognitionData,
   type PhotoEngineOptions,
-  type LegacyFaceCleanupReceipt,
 } from "./photoIndex";
+export {
+  cleanupLegacyFaceRecognitionData,
+  type LegacyFaceCleanupReceipt,
+} from "./legacyFaceCleanup";
 export { PHOTO_SEARCH_TOOLS } from "./toolDefinitions";
 export { PHOTO_TOOLS, inspectPhotoToolRisk, executePhotoTool } from "./photoTools";
 export { registerPhotoIpc } from "./ipc";

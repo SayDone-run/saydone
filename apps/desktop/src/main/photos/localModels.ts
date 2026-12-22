@@ -27,11 +27,14 @@ export interface ZeroShotVisualSummary {
 }
 
 export interface PhotoModelProvider {
+  /** Folder where SayDone keeps its downloaded models, if any. */
+  readonly cacheDir?: string;
   embedImage(imagePath: string): Promise<Float32Array>;
   embedTexts(texts: string[]): Promise<Float32Array[]>;
   summarizeVisualEmbedding(imageVec: Float32Array): Promise<ZeroShotVisualSummary>;
   detectFaces(imagePath: string): Promise<DetectedFace[]>;
-  extractVisibleText(imagePath: string): Promise<string>;
+  /** "page" for documents, "scattered" for signs, labels and plates somewhere in a scene. */
+  extractVisibleText(imagePath: string, layout: "page" | "scattered"): Promise<string>;
   dispose?(): Promise<void>;
 }
 
@@ -39,7 +42,7 @@ export const PHOTO_MODEL_LICENSES: PhotoModelLicenseInfo[] = [
   {
     id: "siglip2-base-patch16-224-q8",
     name: "Google SigLIP 2 Base Patch16-224 (ONNX q8)",
-    purpose: "Local multilingual (RU/EN) image-text search, zero-shot tags, visual selfie evidence",
+    purpose: "Finds photos by what they show, in English and Russian",
     weightLicense: "Apache-2.0",
     commercialUseAllowed: true,
     approxDownloadMb: 378,
@@ -49,7 +52,7 @@ export const PHOTO_MODEL_LICENSES: PhotoModelLicenseInfo[] = [
   {
     id: "yunet-2023mar",
     name: "OpenCV Zoo YuNet (face_detection_yunet_2023mar.onnx)",
-    purpose: "Anonymous face box and position geometry for selfie vs non-selfie detection only (no recognition or embeddings)",
+    purpose: "Notices whether there is a face and how large it is, only to tell selfies apart",
     weightLicense: "MIT",
     commercialUseAllowed: true,
     approxDownloadMb: 0.23,
@@ -59,10 +62,10 @@ export const PHOTO_MODEL_LICENSES: PhotoModelLicenseInfo[] = [
   {
     id: "tesseract-eng-rus",
     name: "Tesseract.js + tessdata_fast (eng + rus)",
-    purpose: "Local OCR for visible text on receipts, documents, invoices, labels, and signs (RU/EN)",
+    purpose: "Reads text on documents, receipts, labels and signs",
     weightLicense: "Apache-2.0",
     commercialUseAllowed: true,
-    approxDownloadMb: 4.5,
+    approxDownloadMb: 10,
     sourceUrl: "https://github.com/tesseract-ocr/tessdata_fast",
     localOnly: true,
   },
@@ -178,6 +181,25 @@ function iou(
   return union > 0 ? inter / union : 0;
 }
 
+interface OcrBlock {
+  paragraphs: Array<{ lines: Array<{ words: Array<{ text: string; confidence: number }> }> }>;
+}
+
+/** Leaves, bricks and shadows are often "read" as random letters, so uncertain words are dropped. */
+export function confidentLines(blocks: OcrBlock[], minConfidence: number): string[] {
+  return blocks
+    .flatMap((b) => b.paragraphs)
+    .flatMap((p) => p.lines)
+    .map((line) =>
+      line.words
+        .filter((w) => w.confidence >= minConfidence && /[\p{L}\p{N}]/u.test(w.text))
+        .map((w) => w.text)
+        .join(" "),
+    )
+    // A lone letter or digit is almost always a shadow or an edge.
+    .filter((line) => /[\p{L}\p{N}]{2}/u.test(line));
+}
+
 export class LocalPhotoModels implements PhotoModelProvider {
   public readonly cacheDir: string;
   private siglipInitPromise: Promise<void> | null = null;
@@ -242,8 +264,10 @@ export class LocalPhotoModels implements PhotoModelProvider {
     await this.ensureSiglip();
     const { data, info } = await sharp(imagePath, { failOn: "none" })
       .rotate()
-      .resize({ width: 224, height: 224, fit: "cover" })
-      .removeAlpha()
+      // The model expects the whole picture squeezed to a square; cropping would lose things near the edges.
+      .resize({ width: 224, height: 224, fit: "fill" })
+      .flatten({ background: "#ffffff" })
+      .toColourspace("srgb")
       .raw()
       .toBuffer({ resolveWithObject: true });
 
@@ -425,7 +449,7 @@ export class LocalPhotoModels implements PhotoModelProvider {
     return kept;
   }
 
-  public async extractVisibleText(imagePath: string): Promise<string> {
+  public async extractVisibleText(imagePath: string, layout: "page" | "scattered"): Promise<string> {
     try {
       if (!this.ocrWorker) {
         const { createWorker } = await importEsm<typeof import("tesseract.js")>("tesseract.js");
@@ -438,16 +462,27 @@ export class LocalPhotoModels implements PhotoModelProvider {
       }
       const pngBuf = await sharp(imagePath, { failOn: "none" })
         .rotate()
-        .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
+        .resize({ width: 1600, height: 1600, fit: "inside" })
+        .greyscale()
         .png()
         .toBuffer();
 
-      const res = await this.ocrWorker.recognize(pngBuf);
-      const raw = String(res?.data?.text ?? "")
-        .replace(/[ \t]+/g, " ")
-        .replace(/\n{3,}/g, "\n\n")
-        .trim();
-      return raw.slice(0, 4000);
+      // Papers are rarely photographed straight, so slight tilt is corrected first.
+      const read = async (pageSegMode: "3" | "11", minConfidence: number): Promise<string[]> => {
+        await this.ocrWorker.setParameters({ tessedit_pageseg_mode: pageSegMode });
+        const res = await this.ocrWorker.recognize(pngBuf, { rotateAuto: true }, { text: false, blocks: true });
+        return confidentLines(res?.data?.blocks ?? [], minConfidence);
+      };
+      // 3 = automatic page layout, 11 = sparse text in any order. The second pass finds what the first one skipped.
+      const lines = await read("3", layout === "page" ? 60 : 70);
+      if (layout === "scattered" || lines.join(" ").split(" ").length < 8) {
+        const seen = new Set(lines.join(" ").toLowerCase().split(" "));
+        for (const line of await read("11", 70)) {
+          const fresh = line.split(" ").filter((w) => !seen.has(w.toLowerCase()));
+          if (fresh.length > 0) lines.push(fresh.join(" "));
+        }
+      }
+      return lines.join("\n").slice(0, 4000);
     } catch {
       return "";
     }

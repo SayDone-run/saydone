@@ -4,11 +4,6 @@ import path from "node:path";
 import { performance } from "node:perf_hooks";
 import type {
   CloudDescriptionConsent,
-  FaceConsentInput,
-  FaceDeletionReceipt,
-  FaceMemoryStatus,
-  FaceSearchResponse,
-  NamedPersonSummary,
   PhotoEngineSnapshot,
   PhotoIndexProgress,
   PhotoIndexRecord,
@@ -17,9 +12,8 @@ import type {
   SelfieVerdict,
 } from "../../shared/photoTypes";
 import { validateSafeFilePath } from "../files/pathGuard";
-import type { SecretCryptoBackend } from "../mcp/secretStore";
 import { extractPhotoExif, generateLocalThumbnail, isSupportedPhotoFile } from "./exifAndThumb";
-import { FaceVault } from "./faceVault";
+import { cleanupLegacyFaceRecognitionData } from "./legacyFaceCleanup";
 import {
   float32ToBase64,
   LocalPhotoModels,
@@ -28,6 +22,9 @@ import {
 } from "./localModels";
 import { searchPhotoIndex } from "./photoSearch";
 import { detectSelfie } from "./selfieDetector";
+
+/** Raise when stored vectors or text are produced differently, so photos are indexed again. */
+const INDEX_VERSION = 2;
 
 interface PersistedPhotoIndex {
   version: 1;
@@ -38,10 +35,7 @@ interface PersistedPhotoIndex {
 
 export interface PhotoEngineOptions {
   dataDir: string;
-  cryptoBackend: SecretCryptoBackend;
   models?: PhotoModelProvider;
-  /** Always run OCR on all photos (default: run OCR on likely documents/receipts/screenshots or images with text) */
-  alwaysRunOcr?: boolean;
   onProgress?: (progress: PhotoIndexProgress) => void;
 }
 
@@ -63,10 +57,7 @@ export class PhotoEngine {
   private readonly indexPath: string;
   private readonly thumbsDir: string;
   private readonly models: PhotoModelProvider;
-  private readonly alwaysRunOcr: boolean;
   private readonly onProgressCb?: (progress: PhotoIndexProgress) => void;
-
-  public readonly faceVault: FaceVault;
 
   private folders: string[] = [];
   private records: Record<string, PhotoIndexRecord> = {};
@@ -88,13 +79,13 @@ export class PhotoEngine {
     this.indexPath = path.join(this.dataDir, "photo-index.json");
     this.thumbsDir = path.join(this.dataDir, "thumbs");
     this.models = options.models ?? new LocalPhotoModels();
-    this.alwaysRunOcr = options.alwaysRunOcr ?? false;
     this.onProgressCb = options.onProgress;
 
-    this.faceVault = new FaceVault(
-      path.join(this.dataDir, "face-vault.enc.json"),
-      options.cryptoBackend,
-    );
+    const cleanup = cleanupLegacyFaceRecognitionData(this.dataDir, this.models.cacheDir);
+    if (cleanup.failed.length > 0) {
+      // Retried on every start until it succeeds.
+      console.warn(`[photos] Could not erase ${cleanup.failed.length} file(s) left by an older version; will retry on next start.`);
+    }
     this.loadIndex();
   }
 
@@ -102,8 +93,8 @@ export class PhotoEngine {
     return {
       folders: [...this.folders],
       totalIndexed: Object.keys(this.records).length,
+      outdatedCount: Object.values(this.records).filter((r) => r.indexVersion !== INDEX_VERSION).length,
       progress: { ...this.progress },
-      faceMemory: this.faceVault.getStatus(),
       cloudDescriptions: { ...this.cloudDescriptions },
       models: PHOTO_MODEL_LICENSES,
     };
@@ -142,7 +133,6 @@ export class PhotoEngine {
     for (const [filePath, rec] of Object.entries(this.records)) {
       if (rec.folderPath === resolved || filePath.startsWith(resolved + path.sep)) {
         delete this.records[filePath];
-        this.faceVault.removePhotoFaces(filePath);
       }
     }
     this.saveIndex();
@@ -306,7 +296,6 @@ export class PhotoEngine {
         );
         if (inTarget && !discoveredSet.has(existingPath)) {
           delete this.records[existingPath];
-          this.faceVault.removePhotoFaces(existingPath);
         }
       }
 
@@ -338,14 +327,11 @@ export class PhotoEngine {
           const existing = this.records[item.filePath];
           const unchanged =
             existing &&
+            existing.indexVersion === INDEX_VERSION &&
             existing.mtimeMs === st.mtimeMs &&
             existing.sizeBytes === st.size;
 
-          // If photo itself is unchanged, check if face memory was newly turned ON and needs face vectors
           if (unchanged) {
-            if (this.faceVault.isEnabled() && !this.faceVault.hasPhotoFaces(item.filePath)) {
-              await this.indexFaceVectorsForPhoto(item.filePath);
-            }
             this.updateProgress({
               processed: this.progress.processed + 1,
               skippedUnchanged: this.progress.skippedUnchanged + 1,
@@ -418,20 +404,10 @@ export class PhotoEngine {
       visualSelfieMargin: visualSummary.visualSelfieMargin,
     });
 
-    let visibleText = "";
-    if (this.alwaysRunOcr || visualSummary.isLikelyTextOrDocument) {
-      visibleText = await this.models.extractVisibleText(filePath);
-    }
-
-    // ONLY create biometric face vectors if Face Memory is explicitly enabled + OS encrypted!
-    if (this.faceVault.isEnabled() && faces.length > 0) {
-      const faceEntries = [];
-      for (const face of faces) {
-        const vec = await this.models.extractFaceEmbedding(filePath, face);
-        faceEntries.push({ box: face.box, embedding: vec });
-      }
-      this.faceVault.setPhotoFaces(filePath, faceEntries);
-    }
+    const visibleText = await this.models.extractVisibleText(
+      filePath,
+      visualSummary.isLikelyTextOrDocument ? "page" : "scattered",
+    );
 
     const id = crypto.createHash("sha256").update(filePath).digest("hex").slice(0, 16);
 
@@ -449,25 +425,11 @@ export class PhotoEngine {
       visibleText,
       selfie,
       imageEmbeddingB64: float32ToBase64(imageVec),
+      indexVersion: INDEX_VERSION,
       indexedAt: new Date().toISOString(),
       indexingMs: 0,
       descriptionSource: "local",
     };
-  }
-
-  private async indexFaceVectorsForPhoto(filePath: string): Promise<void> {
-    if (!this.faceVault.isEnabled()) return;
-    const faces = await this.models.detectFaces(filePath);
-    if (faces.length === 0) {
-      this.faceVault.setPhotoFaces(filePath, []);
-      return;
-    }
-    const faceEntries = [];
-    for (const face of faces) {
-      const vec = await this.models.extractFaceEmbedding(filePath, face);
-      faceEntries.push({ box: face.box, embedding: vec });
-    }
-    this.faceVault.setPhotoFaces(filePath, faceEntries);
   }
 
   public async search(query: PhotoSearchQuery): Promise<PhotoSearchResponse> {
@@ -476,7 +438,7 @@ export class PhotoEngine {
 
   /**
    * Checks whether a specific photo is a selfie ("selfie" | "not_selfie" | "not_sure").
-   * Works completely WITHOUT face memory and creates ZERO face vectors.
+   * Uses only anonymous face presence, size and position; nobody is identified.
    */
   public async checkSelfie(rawPhotoPath: string): Promise<{ ok: boolean; error?: string; verdict?: SelfieVerdict }> {
     const check = validateSafeFilePath(rawPhotoPath, { allowHomeRoot: false });
@@ -504,93 +466,6 @@ export class PhotoEngine {
       visualSelfieMargin: visualSummary.visualSelfieMargin,
     });
     return { ok: true, verdict };
-  }
-
-  public enableFaceMemory(
-    input: FaceConsentInput,
-  ): { ok: boolean; error?: string; status: FaceMemoryStatus } {
-    return this.faceVault.enableFaceMemory(input);
-  }
-
-  public disableFaceMemory(): { ok: boolean; status: FaceMemoryStatus } {
-    return this.faceVault.disableFaceMemory();
-  }
-
-  /**
-   * Names a person from one of the user's own photos ("this is Anna").
-   * Refuses if face memory is OFF or OS key-store encryption is unavailable.
-   */
-  public async namePersonFromPhoto(
-    rawPhotoPath: string,
-    personName: string,
-    faceIndex = 0,
-  ): Promise<{ ok: boolean; error?: string; person?: NamedPersonSummary }> {
-    if (!this.faceVault.isEnabled()) {
-      return {
-        ok: false,
-        error:
-          "Face memory is OFF (or OS key-store encryption is unavailable). Enable Face Memory with personal-use consent in Settings → Photos first.",
-      };
-    }
-    const check = validateSafeFilePath(rawPhotoPath, { allowHomeRoot: false });
-    if (!check.ok) {
-      return { ok: false, error: check.reason ?? "Photo path is blocked by path guard." };
-    }
-    if (!fs.existsSync(check.resolved)) {
-      return { ok: false, error: `Photo not found: ${check.resolved}` };
-    }
-
-    const faces = await this.models.detectFaces(check.resolved);
-    if (faces.length === 0) {
-      return { ok: false, error: "No face detected in that photo." };
-    }
-    // Sort largest face first so faceIndex=0 picks the main subject
-    faces.sort((a, b) => b.box.width * b.box.height - a.box.width * a.box.height);
-    const chosen = faces[Math.max(0, Math.min(faces.length - 1, faceIndex))];
-    const embedding = await this.models.extractFaceEmbedding(check.resolved, chosen);
-
-    return this.faceVault.addPersonSample({
-      personName,
-      photoPath: check.resolved,
-      embedding,
-      box: chosen.box,
-    });
-  }
-
-  public async findPhotosByPerson(personName: string): Promise<FaceSearchResponse> {
-    if (!this.faceVault.isEnabled()) {
-      return this.faceVault.findPhotosByPerson(personName, () => ({
-        thumbnailPath: null,
-        dateTaken: null,
-      }));
-    }
-
-    // Lazily ensure all currently indexed photos have encrypted face vectors in FaceVault
-    for (const rec of Object.values(this.records)) {
-      if (!this.faceVault.hasPhotoFaces(rec.filePath) && fs.existsSync(rec.filePath)) {
-        try {
-          await this.indexFaceVectorsForPhoto(rec.filePath);
-        } catch {
-          // skip unreadable photo
-        }
-      }
-    }
-
-    return this.faceVault.findPhotosByPerson(personName, (filePath) => {
-      const rec = this.records[filePath];
-      return {
-        thumbnailPath: rec?.thumbnailPath ?? null,
-        dateTaken: rec?.exif.dateTaken ?? null,
-      };
-    });
-  }
-
-  public deletePerson(personIdOrName: string): FaceDeletionReceipt {
-    return this.faceVault.deletePerson(personIdOrName);
-  }
-
-  public deleteAllFaceData(): FaceDeletionReceipt {
-    return this.faceVault.deleteAllFaceData();
   }
 
   public async dispose(): Promise<void> {

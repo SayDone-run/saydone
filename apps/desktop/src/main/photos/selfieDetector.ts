@@ -3,7 +3,7 @@ import type { DetectedFace } from "./localModels";
 
 export interface SelfieDetectionInput {
   exif: PhotoExifMetadata;
-  /** Bounding boxes & 5 landmarks from YuNet only — NO biometric face vectors are used or created. */
+  /** Anonymous face boxes and landmark positions only; nobody is identified. */
   faces: DetectedFace[];
   /** Visual selfie vs non-selfie cosine margin from local SigLIP 2 (optional). */
   visualSelfieMargin: number | null;
@@ -13,7 +13,7 @@ export interface SelfieDetectionInput {
  * Classifies whether a photo is a selfie, not a selfie, or genuinely "not_sure".
  * Combines:
  *  1. EXIF front-camera metadata (LensModel / Model / focal length)
- *  2. Face bounding-box size, position, count, and frontal pose geometry (zero biometric vectors)
+ *  2. Face bounding-box size, position, count, and frontal pose geometry
  *  3. Local image-text visual evidence (SigLIP 2)
  */
 export function detectSelfie(input: SelfieDetectionInput): SelfieVerdict {

@@ -37,6 +37,11 @@ export const PHOTO_SEARCH_TOOLS: ToolDefinition[] = [
           description:
             "Natural-language search query in Russian or English (e.g. 'solar panels on a roof', 'солнечные панели на крыше', 'red car', 'красная машина', 'receipts from March', 'чеки за март', 'documents I photographed').",
         },
+        queryEnglish: {
+          type: "string",
+          description:
+            "The same search in plain English, whenever query is in another language (e.g. 'solar panels on a roof'). Improves matching by what the photo shows; text inside photos is still searched with query.",
+        },
         folder: {
           type: "string",
           description: "Optional folder path prefix to restrict results.",
