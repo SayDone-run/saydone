@@ -30,6 +30,7 @@ import {
   replayBrowserRecording,
   type ReplayPauseState,
 } from "../workflows/recorder";
+import { ScheduleManager } from "../workflows/scheduler";
 import {
   EmergencyStopController,
   releaseLinuxModifierKeys,
@@ -110,6 +111,7 @@ export class DesktopIpcBridge {
   private dryRunCtrl = new DryRunController();
   private memoryStore: LocalMemoryStore;
   private recorderStore: BrowserRecorderStore;
+  private scheduleManager: ScheduleManager;
   private lastInstantResult: {
     matched: boolean;
     kind: string;
@@ -142,6 +144,42 @@ export class DesktopIpcBridge {
     this.recorderStore = new BrowserRecorderStore(
       path.join(app.getPath("userData"), "saydone-recordings.json"),
     );
+    this.scheduleManager = new ScheduleManager({
+      filePath: path.join(app.getPath("userData"), "saydone-schedules.json"),
+      executor: async (item) => {
+        if (item.target.kind === "recording") {
+          const res = await this.runRecordingReplay(item.target.recordingId, item.target.params ?? {});
+          if (res.status === "needs_confirm") {
+            return {
+              status: "waiting_confirm",
+              summary: "Paused — waiting for human confirmation before risky step.",
+            };
+          }
+          if (res.status === "completed") {
+            return {
+              status: "completed",
+              summary: `Replayed ${res.completedSteps}/${res.totalSteps} step(s).`,
+            };
+          }
+          return {
+            status: res.status === "blocked" ? "blocked" : "error",
+            summary: res.error ?? `Replay ${res.status}.`,
+          };
+        }
+        const snap = await this.handleCommand(item.target.command);
+        if (snap.pendingConfirm) {
+          return {
+            status: "waiting_confirm",
+            summary: `Paused — waiting for human confirmation (${snap.pendingConfirm.action.title}).`,
+          };
+        }
+        return {
+          status: "completed",
+          summary: snap.assistantReply || "Scheduled command completed.",
+        };
+      },
+    });
+    this.scheduleManager.start(1000);
 
     const chromeProfileDir =
       process.env.SAYDONE_CHROME_PROFILE ||
@@ -381,6 +419,16 @@ export class DesktopIpcBridge {
     );
     ipcMain.handle("saydone:recordings-replay", (_e, id: string, params?: Record<string, string>) =>
       this.runRecordingReplay(id, params),
+    );
+    ipcMain.handle("saydone:schedules-get", () => this.scheduleManager.getSnapshot());
+    ipcMain.handle("saydone:schedules-create", (_e, input) =>
+      this.scheduleManager.createSchedule(input),
+    );
+    ipcMain.handle("saydone:schedules-pause", (_e, id: string, paused: boolean) =>
+      this.scheduleManager.setPaused(id, paused),
+    );
+    ipcMain.handle("saydone:schedules-delete", (_e, id: string) =>
+      this.scheduleManager.deleteSchedule(id),
     );
     ipcMain.handle("saydone:set-orbit-state", (_e, state: OrbitState) =>
       this.pipeline.setState(state),
@@ -872,6 +920,15 @@ export class DesktopIpcBridge {
       getEmergencyStopStatus: () => this.emergencyStopCtrl.getStatus(),
       getDryRunPlan: () => this.dryRunCtrl.getPlan(),
       getLastInstantResult: () => this.lastInstantResult,
+      schedules: {
+        get: () => this.scheduleManager.getSnapshot(),
+        create: (input: Parameters<ScheduleManager["createSchedule"]>[0]) =>
+          this.scheduleManager.createSchedule(input),
+        setPaused: (id: string, paused: boolean) => this.scheduleManager.setPaused(id, paused),
+        delete: (id: string) => this.scheduleManager.deleteSchedule(id),
+        runNow: (id: string) => this.scheduleManager.runNow(id),
+        tick: () => this.scheduleManager.tick(),
+      },
       recordings: {
         get: () => this.recorderStore.getStatus(),
         start: () => this.recorderStore.startRecording(),
@@ -966,6 +1023,7 @@ export class DesktopIpcBridge {
   }
 
   public async dispose(): Promise<void> {
+    this.scheduleManager.stop();
     this.emergencyStopCtrl.dispose();
     this.overlayManager?.destroy();
     await Promise.allSettled([

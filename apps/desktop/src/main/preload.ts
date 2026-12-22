@@ -44,6 +44,10 @@ const api: SayDoneBridge = {
   cancelRecording: () => ipcRenderer.invoke("saydone:recordings-cancel"),
   deleteRecording: (id) => ipcRenderer.invoke("saydone:recordings-delete", id),
   replayRecording: (id, params) => ipcRenderer.invoke("saydone:recordings-replay", id, params),
+  getSchedules: () => ipcRenderer.invoke("saydone:schedules-get"),
+  createSchedule: (input) => ipcRenderer.invoke("saydone:schedules-create", input),
+  setSchedulePaused: (id, paused) => ipcRenderer.invoke("saydone:schedules-pause", id, paused),
+  deleteSchedule: (id) => ipcRenderer.invoke("saydone:schedules-delete", id),
   submitTextCommand: (text: string) =>
     ipcRenderer.invoke("saydone:submit-command", text),
   submitAudio: (audioBase64: string, mimeType: string) =>

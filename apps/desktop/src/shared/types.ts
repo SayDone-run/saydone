@@ -243,6 +243,50 @@ export interface ReplayResult {
   error?: string;
 }
 
+export type ScheduleTarget =
+  | { kind: "command"; command: string }
+  | { kind: "recording"; recordingId: string; params?: Record<string, string> };
+
+export type ScheduleTrigger =
+  | { kind: "interval"; intervalMs: number }
+  | { kind: "once"; runAt: number }
+  | { kind: "daily"; timeOfDay: string };
+
+export type ScheduleRunStatus =
+  | "completed"
+  | "waiting_confirm"
+  | "missed"
+  | "blocked"
+  | "error";
+
+export interface ScheduleItem {
+  id: string;
+  name: string;
+  target: ScheduleTarget;
+  trigger: ScheduleTrigger;
+  paused: boolean;
+  nextRunAt: number | null;
+  lastRunAt: number | null;
+  lastStatus: ScheduleRunStatus | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface ScheduleRunRecord {
+  id: string;
+  scheduleId: string;
+  scheduleName: string;
+  scheduledFor: number;
+  executedAt: number;
+  status: ScheduleRunStatus;
+  summary: string;
+}
+
+export interface ScheduleSnapshot {
+  schedules: ScheduleItem[];
+  history: ScheduleRunRecord[];
+}
+
 export interface MemorySnapshot {
   enabled: boolean;
   entries: MemoryEntry[];
@@ -303,6 +347,15 @@ export interface SayDoneBridge {
   cancelRecording?(): Promise<RecordingStatusSnapshot>;
   deleteRecording?(id: string): Promise<{ ok: boolean; deleted: boolean }>;
   replayRecording?(id: string, params?: Record<string, string>): Promise<ReplayResult>;
+  getSchedules?(): Promise<ScheduleSnapshot>;
+  createSchedule?(input: {
+    name: string;
+    target: ScheduleTarget;
+    trigger: ScheduleTrigger;
+    paused?: boolean;
+  }): Promise<{ ok: boolean; schedule?: ScheduleItem; error?: string }>;
+  setSchedulePaused?(id: string, paused: boolean): Promise<{ ok: boolean; schedule?: ScheduleItem; error?: string }>;
+  deleteSchedule?(id: string): Promise<{ ok: boolean; deleted: boolean }>;
   submitTextCommand(text: string): Promise<VoiceSessionSnapshot>;
   submitAudio(audioBase64: string, mimeType: string): Promise<VoiceSessionSnapshot>;
   updateWaveform(levels: number[]): Promise<void>;

@@ -187,6 +187,18 @@ function maybeStartE2eHarness(ipcBridge: DesktopIpcBridge): void {
           out = api.recordings.delete(String(body.id ?? ""));
         } else if (req.url === "/recordings/replay" && req.method === "POST") {
           out = await api.recordings.replay(String(body.id ?? ""), body.params ?? {});
+        } else if (req.url === "/schedules" && req.method === "GET") {
+          out = api.schedules.get();
+        } else if (req.url === "/schedules/create" && req.method === "POST") {
+          out = api.schedules.create(body);
+        } else if (req.url === "/schedules/pause" && req.method === "POST") {
+          out = api.schedules.setPaused(String(body.id ?? ""), Boolean(body.paused));
+        } else if (req.url === "/schedules/delete" && req.method === "POST") {
+          out = api.schedules.delete(String(body.id ?? ""));
+        } else if (req.url === "/schedules/run-now" && req.method === "POST") {
+          out = await api.schedules.runNow(String(body.id ?? ""));
+        } else if (req.url === "/schedules/tick" && req.method === "POST") {
+          out = await api.schedules.tick();
         } else if (req.url === "/esc-press" && req.method === "POST") {
           out = { triggered: await api.handleEscPress(Boolean(body.isAutoRepeat)) };
         } else if (req.url === "/resolve-confirm" && req.method === "POST") {
