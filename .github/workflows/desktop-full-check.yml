@@ -1,0 +1,74 @@
+name: Desktop Full Check with Screen Recording (Windows)
+
+# Builds the real installer, installs it, gives the app spoken-style tasks with a free offline AI,
+# records the screen and stores the video and report on the "test-results/windows" branch.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["release-test/full-check"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      SAYDONE_CHECK_MODEL: hf.co/ibm-granite/granite-4.0-h-tiny-GGUF:Q4_K_M
+      OLLAMA_KEEP_ALIVE: 2h
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Build the installer
+        working-directory: apps/desktop
+        run: |
+          npm ci --no-audit --no-fund
+          npm run package:win -- --publish never
+      - name: Install SayDone like a user
+        working-directory: apps/desktop
+        run: |
+          $setup = Get-ChildItem release/SayDone-*-Setup-*.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList "/S" -Wait
+          $exe = @("$env:LOCALAPPDATA\Programs\saydone-desktop\SayDone.exe", "$env:LOCALAPPDATA\Programs\SayDone\SayDone.exe", "$env:ProgramFiles\SayDone\SayDone.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $exe) { throw "SayDone.exe was not installed" }
+          "SAYDONE_EXE=$exe" >> $env:GITHUB_ENV
+      - name: Install the recorder, LibreOffice and the offline AI
+        run: |
+          choco install ffmpeg-full libreoffice-fresh -y --no-progress | Select-Object -Last 5
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Select-Object -Last 3 }
+          curl.exe -sL -o ollama.zip https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip
+          Expand-Archive ollama.zip C:\ollama
+          "C:\ollama" >> $env:GITHUB_PATH
+      - name: Prepare the screen
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1600 -Height 900 -Force
+      - name: Run the check
+        working-directory: apps/desktop
+        run: |
+          Start-Process ollama -ArgumentList "serve" -WindowStyle Hidden -RedirectStandardError "$env:RUNNER_TEMP\ollama.log"
+          Start-Sleep 5
+          ollama pull $env:SAYDONE_CHECK_MODEL 2>&1 | Select-Object -Last 1
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          node scripts/full-check.mjs "$env:SAYDONE_EXE" "$env:RUNNER_TEMP\out"
+      - name: Store the video and the report
+        if: always()
+        run: |
+          $out = "$env:RUNNER_TEMP\out"
+          if (-not (Test-Path $out)) { exit 0 }
+          Set-Location $out
+          if (Test-Path raw.mkv) { ffmpeg -y -loglevel error -i raw.mkv -c:v libx264 -preset veryfast -crf 27 -maxrate 900k -bufsize 1800k screen.mp4; Remove-Item raw.mkv }
+          if (Test-Path "$env:RUNNER_TEMP\ollama.log") { Get-Content "$env:RUNNER_TEMP\ollama.log" -Tail 60 > ollama-tail.txt }
+          git init -q -b "test-results/windows"
+          git config user.name "saydone-check"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -qm "Windows check results"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/test-results/windows"

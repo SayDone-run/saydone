@@ -3,6 +3,7 @@ import {
   buildProviderRequest,
   buildSystemPrompt,
   extractPageCodes,
+  isLocalModel,
   restoreVerbatimPageCodes,
   resumeAgentTurn,
   runAgentTurn,
@@ -11,6 +12,31 @@ import {
 import { NativeOsEngine } from "../src/main/os/engine";
 
 describe("Unified LLM Provider (Ollama + BYOK) & Tool Loop", () => {
+  it("waits for a model on this computer and gives it room for every tool", () => {
+    expect(isLocalModel({ provider: "ollama" })).toBe(true);
+    expect(isLocalModel({ provider: "openai", baseUrl: "http://127.0.0.1:8080/v1" })).toBe(true);
+    expect(isLocalModel({ provider: "gemini" })).toBe(false);
+    expect(isLocalModel({ provider: "ollama", baseUrl: "https://localhost.example.com" })).toBe(false);
+    const { body } = buildProviderRequest({ config: { provider: "ollama", model: "m", hasStoredKey: false }, toneMode: "polite", messages: [] });
+    expect((body as { options: { num_ctx: number } }).options.num_ctx).toBeGreaterThanOrEqual(16384);
+  });
+
+  it("sends earlier commands back to Ollama as objects, not strings", () => {
+    const { body } = buildProviderRequest({
+      config: { provider: "ollama", model: "m", hasStoredKey: false },
+      toneMode: "polite",
+      messages: [
+        { role: "assistant", content: "", tool_calls: [{ id: "1", type: "function", function: { name: "fs_list", arguments: '{"path":"/a"}' } }] },
+        { role: "tool", tool_call_id: "1", name: "fs_list", content: "a.txt" },
+      ],
+    });
+    const messages = (body as { messages: Array<Record<string, unknown>> }).messages.slice(1);
+    expect(messages).toEqual([
+      { role: "assistant", content: "", tool_calls: [{ function: { name: "fs_list", arguments: { path: "/a" } } }] },
+      { role: "tool", tool_name: "fs_list", content: "a.txt" },
+    ]);
+  });
+
   it("builds local Ollama request without requiring an API key", () => {
     const req = buildProviderRequest({
       config: {

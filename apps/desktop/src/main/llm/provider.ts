@@ -391,6 +391,28 @@ function parseDataUrl(url: string): { mimeType: string; data: string } | null {
 }
 
 function serializeOllamaMessage(msg: ChatMessage): Record<string, unknown> {
+  // Ollama wants arguments as an object, where OpenAI wants a JSON string, and rejects the whole request otherwise.
+  const calls = (msg as { tool_calls?: Array<{ function: { name: string; arguments: unknown } }> }).tool_calls;
+  if (calls?.length) {
+    return {
+      role: msg.role,
+      content: typeof msg.content === "string" ? msg.content : "",
+      tool_calls: calls.map(({ function: fn }) => {
+        let args = fn.arguments;
+        if (typeof args === "string") {
+          try {
+            args = JSON.parse(args || "{}");
+          } catch {
+            args = {};
+          }
+        }
+        return { function: { name: fn.name, arguments: args } };
+      }),
+    };
+  }
+  if (msg.role === "tool") {
+    return { role: "tool", tool_name: (msg as { name?: string }).name, content: msg.content };
+  }
   if (!Array.isArray(msg.content)) return { ...msg };
   const textParts: string[] = [];
   const images: string[] = [];
@@ -505,6 +527,10 @@ export function buildProviderRequest(options: LlmRequestOptions): PreparedHttpRe
       body: {
         model: config.model || "llama3.2",
         stream: true,
+        // Ollama's default window is smaller than SayDone's tool list and would silently cut it off.
+        options: { num_ctx: 16384 },
+        // Hidden reasoning can take minutes on an ordinary processor before the first action.
+        think: false,
         messages: [
           { role: "system", content: systemPrompt },
           ...messages.map(serializeOllamaMessage),
@@ -628,11 +654,18 @@ function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+/** True when the model runs on this computer, so waiting is normal and costs nothing. */
+export function isLocalModel(config: { provider: string; baseUrl?: string }): boolean {
+  if (config.baseUrl) return /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::|\/|$)/i.test(config.baseUrl.trim());
+  return config.provider === "ollama" || config.provider === "lmstudio";
+}
+
 export async function* streamCompletion(
   options: LlmRequestOptions,
 ): AsyncGenerator<LlmStreamChunk> {
   const fetchFn = options.fetchImpl ?? fetch;
-  const timeoutMs = Math.max(50, options.requestTimeoutMs ?? 18000);
+  // A model on this computer first reads every tool, which takes minutes on an ordinary processor.
+  const timeoutMs = Math.max(50, options.requestTimeoutMs ?? (isLocalModel(options.config) ? 600_000 : 18_000));
   const geminiFallbacks =
     options.config.provider === "gemini"
       ? [
