@@ -6,12 +6,12 @@ import { OrbitCoreCanvas, ORBIT_STATUS_COLORS, type OrbitState } from "./OrbitCo
 type StateKey = OrbitState;
 
 const STATES: { key: StateKey; name: string; color: string; desc: string }[] = [
-  { key: "idle", name: "Idle", color: ORBIT_STATUS_COLORS.idle, desc: "Resting quietly, ready the moment you speak." },
-  { key: "listening", name: "Listening", color: ORBIT_STATUS_COLORS.listening, desc: "Hearing you live — interrupt anytime, it stops instantly." },
-  { key: "thinking", name: "Thinking", color: ORBIT_STATUS_COLORS.thinking, desc: "Planning the next native step on your computer." },
-  { key: "executing", name: "Executing", color: ORBIT_STATUS_COLORS.executing, desc: "Working through OS APIs without taking your cursor." },
-  { key: "confirm", name: "Confirm · Done", color: ORBIT_STATUS_COLORS.confirm, desc: "Pausing for your OK before sending, deleting or paying — then done." },
-  { key: "blocked", name: "Blocked", color: ORBIT_STATUS_COLORS.blocked, desc: "Something needs you — SayDone stops and tells you why." },
+  { key: "idle", name: "Idle", color: ORBIT_STATUS_COLORS.idle, desc: "Ready when you speak." },
+  { key: "listening", name: "Listening", color: ORBIT_STATUS_COLORS.listening, desc: "Hearing you live." },
+  { key: "thinking", name: "Thinking", color: ORBIT_STATUS_COLORS.thinking, desc: "Planning the next step." },
+  { key: "executing", name: "Executing", color: ORBIT_STATUS_COLORS.executing, desc: "Working in your apps." },
+  { key: "confirm", name: "Confirm · Done", color: ORBIT_STATUS_COLORS.confirm, desc: "Asks for your OK first." },
+  { key: "blocked", name: "Blocked", color: ORBIT_STATUS_COLORS.blocked, desc: "Stops and tells you why." },
 ];
 
 export function OrbitCoreSection() {
