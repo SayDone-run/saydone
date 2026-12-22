@@ -18,22 +18,17 @@ function DotRing() {
   );
 }
 
-function DotWaveIcon() {
-  const cols = [1, 2, 3, 2, 1];
+function PlayGlyph() {
   return (
-    <svg width="18" height="18" viewBox="0 0 20 20" fill="#0A0B0E" aria-hidden="true">
-      {cols.map((n, c) =>
-        Array.from({ length: n * 2 - 1 }, (_, k) => (
-          <circle key={c + "-" + k} cx={2 + c * 4} cy={10 + (k - (n - 1)) * 3.2} r={1.2} />
-        ))
-      )}
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="#0A0B0E" stroke="#0A0B0E" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+      <path d="M8 5.5v13l10.5-6.5z" />
     </svg>
   );
 }
 
 function PauseGlyph() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="#0A0B0E" aria-hidden="true">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="#0A0B0E" aria-hidden="true">
       <rect x="6.5" y="5" width="4" height="14" rx="1" />
       <rect x="13.5" y="5" width="4" height="14" rx="1" />
     </svg>
@@ -121,7 +116,7 @@ export function VoicePills({ voices = COSMIC_VOICES, describe = true }: { voices
               aria-pressed={isPlaying}
               aria-label={(isPlaying ? "Pause " : "Play ") + voice.name + (lang === "ru" ? " Russian" : " English") + " sample"}
             >
-              {isPlaying ? <PauseGlyph /> : <DotWaveIcon />}
+              {isPlaying ? <PauseGlyph /> : <PlayGlyph />}
             </button>
           </li>
         );
