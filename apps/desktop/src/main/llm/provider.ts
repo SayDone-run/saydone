@@ -231,7 +231,7 @@ export const DEFAULT_OS_TOOLS: ToolDefinition[] = [
         elementId: { type: "string" },
         name: { type: "string" },
         role: { type: "string" },
-        pressEnter: { type: "boolean" },
+        pressEnter: { type: "boolean", description: "Only when the user asked to press Enter or send" },
         clearFirst: { type: "boolean" },
         expectedWindow: { type: "string" },
       },

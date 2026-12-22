@@ -71,3 +71,15 @@ linux:
       arch:
         - x64
   artifactName: SayDone-${version}-${arch}.${ext}
+deb:
+  # Voice, seeing and controlling other programs, clipboard and PDF pictures use these on Linux.
+  recommends:
+    - espeak-ng
+    - xdotool
+    - xinput
+    - wmctrl
+    - xclip
+    - python3-gi
+    - gir1.2-atspi-2.0
+    - poppler-utils
+    - libnotify-bin

@@ -294,6 +294,7 @@ export class LinuxNativeUiAdapter implements NativeUiAdapter {
   private runProc: LinuxProcessRunner;
   private display: string;
   private cachedHasXdotool?: boolean;
+  private python = "python3";
   private cachedAtSpi?: { available: boolean; reason?: string };
 
   constructor(options?: { runProcess?: LinuxProcessRunner; display?: string }) {
@@ -314,18 +315,22 @@ export class LinuxNativeUiAdapter implements NativeUiAdapter {
 
     const hasDisplay = Boolean(process.env.DISPLAY || this.display);
     if (this.cachedAtSpi === undefined) {
-      try {
-        const res = await this.runProc(
-          "python3",
-          ["-c", "import gi; gi.require_version('Atspi','2.0'); from gi.repository import Atspi; print('ok')"],
-          { signal, timeoutMs: 3000 },
-        );
-        this.cachedAtSpi =
-          res.stdout.toString("utf8").trim() === "ok"
-            ? { available: true }
-            : { available: false, reason: "AT-SPI GI bindings unavailable" };
-      } catch {
-        this.cachedAtSpi = { available: false, reason: "AT-SPI GI bindings unavailable" };
+      this.cachedAtSpi = { available: false, reason: "AT-SPI GI bindings unavailable" };
+      // A Python the user installed comes first in PATH but lacks the system's accessibility bindings.
+      for (const python of ["python3", "/usr/bin/python3"]) {
+        try {
+          const res = await this.runProc(
+            python,
+            ["-c", "import gi; gi.require_version('Atspi','2.0'); from gi.repository import Atspi; print('ok')"],
+            { signal, timeoutMs: 3000 },
+          );
+          if (res.stdout.toString("utf8").trim() !== "ok") continue;
+          this.python = python;
+          this.cachedAtSpi = { available: true };
+          break;
+        } catch {
+          // try the next one
+        }
       }
     }
     const hasAtSpi = this.cachedAtSpi.available;
@@ -494,7 +499,7 @@ export class LinuxNativeUiAdapter implements NativeUiAdapter {
     const maxNodes = Math.min(200, Math.max(10, options?.maxNodes ?? 120));
     try {
       const pyRes = await this.runProc(
-        "python3",
+        this.python,
         [
           "-c",
           ATSPI_TREE_PYTHON,
