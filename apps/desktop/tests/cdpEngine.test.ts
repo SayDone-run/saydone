@@ -111,7 +111,7 @@ describe("Multi-Browser CDP Engine", () => {
       tool: "browser_navigate",
       payload: { url: "https://my.1password.com/vaults" },
     });
-    expect(res.status).toBe("error");
+    expect(res.status).toBe("blocked");
     expect(res.error).toMatch(/Blocked/i);
   });
 });
