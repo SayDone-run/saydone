@@ -9,6 +9,10 @@ files:
   - assets/fonts/**/*
   - package.json
 afterSign: build/afterSign.cjs
+# sharp loads libvips from @img/* at runtime; shared libraries cannot be opened from inside app.asar.
+asarUnpack:
+  - "**/node_modules/sharp/**/*"
+  - "**/node_modules/@img/**/*"
 mac:
   icon: build/icon.png
   category: public.app-category.productivity

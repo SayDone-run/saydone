@@ -16,7 +16,8 @@ const WordExtractor = require("word-extractor") as new () => {
 };
 import { simpleParser } from "mailparser";
 import MsgReader from "@kenjiuno/msgreader";
-import MDBReader from "mdb-reader";
+import type MDBReaderType from "mdb-reader";
+import { importEsm } from "../../esmImport";
 import { convertWithLibreOffice, findLibreOfficeBinary } from "./libreoffice";
 import { decryptOfficeBufferIfNeeded } from "./passwordGuard";
 import { inspectOoxmlFeatures } from "./ooxmlInspector";
@@ -481,6 +482,7 @@ export async function readExtendedDocument(
 
   if (format === "mdb" || format === "accdb") {
     try {
+      const { default: MDBReader } = await importEsm<{ default: typeof MDBReaderType }>("mdb-reader");
       const reader = new MDBReader(rawBuf);
       const tables = reader.getTableNames();
       const blocks: string[] = [];

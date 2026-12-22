@@ -14,7 +14,13 @@ import {
 } from "docx";
 import JSZip from "jszip";
 import ExcelJS from "exceljs";
-import PDFDocument from "pdfkit";
+import type PDFKitDocument from "pdfkit";
+import { importEsm } from "../esmImport";
+
+export async function loadPdfKit(): Promise<typeof PDFKitDocument> {
+  const mod = await importEsm<{ default: typeof PDFKitDocument }>("pdfkit");
+  return mod.default;
+}
 import { parseCsv, serializeCsv } from "./csvUtils";
 import { isOle2EncryptedContainer } from "./documentReaders";
 import { createPptxDocument, editPptxInPlace, type CreatePptxPayload } from "./convert/officeFormats";
@@ -256,6 +262,7 @@ async function createSimplePdfFile(resolvedPath: string, payload: CreateDocument
     );
   }
 
+  const PDFDocument = await loadPdfKit();
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: "A4", margin: 54 });
     const stream = fsSync.createWriteStream(resolvedPath);

@@ -12,8 +12,7 @@ import { htmlToPlainText, readExtendedDocument } from "./officeFormats";
 import { inspectOoxmlFeatures } from "./ooxmlInspector";
 import { decryptOfficeBufferIfNeeded } from "./passwordGuard";
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { marked } = require("marked") as { marked: { parse: (md: string) => string } };
+import { importEsm } from "../../esmImport";
 
 const DOC_EXTS = new Set([".docx", ".docm", ".dotx", ".doc", ".odt", ".rtf", ".txt", ".md", ".markdown", ".html", ".htm", ".pdf"]);
 const SHEET_EXTS = new Set([".xlsx", ".xlsm", ".xlsb", ".xltx", ".xls", ".ods", ".csv", ".tsv", ".json", ".xml"]);
@@ -450,6 +449,7 @@ async function convertDocumentFormat(
   // Direct pure-JS conversions: md <-> html <-> txt
   if ((srcExt === ".md" || srcExt === ".markdown") && (dstExt === ".html" || dstExt === ".htm")) {
     const md = await fs.readFile(options.sourcePath, "utf8");
+    const { marked } = await importEsm<{ marked: { parse: (md: string) => string } }>("marked");
     const html = wrapHtmlDocument(marked.parse(md), path.basename(options.sourcePath, srcExt));
     await fs.mkdir(path.dirname(options.destinationPath), { recursive: true });
     await fs.writeFile(options.destinationPath, html, "utf8");
