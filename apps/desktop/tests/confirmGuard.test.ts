@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_GUARDRAILS,
+  evaluateActionRisk,
+} from "../src/main/os/confirmGuard";
+
+describe("Tier 4 Confirm Policy Guard", () => {
+  it("hard-blocks destructive root/system shell commands", () => {
+    const res = evaluateActionRisk({
+      tool: "shell_exec",
+      command: "sudo rm -rf /",
+    });
+    expect(res.hardBlocked).toBe(true);
+    expect(res.risk).toBe("critical");
+  });
+
+  it("forces Confirm for external message sends", () => {
+    const res = evaluateActionRisk({
+      tool: "telegram_send",
+      target: "Telegram · Alex",
+      payload: { text: "Ready for 8 PM" },
+    });
+    expect(res.hardBlocked).toBe(false);
+    expect(res.requiresConfirm).toBe(true);
+    expect(res.category).toBe("send");
+    expect(res.risk).toBe("high");
+  });
+
+  it("forces Confirm for file deletions", () => {
+    const res = evaluateActionRisk({
+      tool: "fs_delete",
+      target: "~/Downloads/old.zip",
+    });
+    expect(res.requiresConfirm).toBe(true);
+    expect(res.category).toBe("delete");
+  });
+
+  it("forces Confirm for payments and form submissions", () => {
+    const res = evaluateActionRisk({
+      tool: "browser_submit_form",
+      target: "Stripe Checkout",
+    });
+    expect(res.requiresConfirm).toBe(true);
+    expect(res.risk).toBe("critical");
+  });
+
+  it("allows safe read-only native OS actions without Confirm", () => {
+    const res = evaluateActionRisk(
+      {
+        tool: "fs_list",
+        target: "~/Downloads",
+      },
+      DEFAULT_GUARDRAILS,
+    );
+    expect(res.hardBlocked).toBe(false);
+    expect(res.requiresConfirm).toBe(false);
+    expect(res.category).toBe("safe");
+    expect(res.risk).toBe("low");
+  });
+});

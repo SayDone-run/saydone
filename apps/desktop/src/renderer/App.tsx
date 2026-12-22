@@ -1,0 +1,285 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import type {
+  AppSettings,
+  PermissionSnapshot,
+  ProviderId,
+  SayDoneBridge,
+  VoiceSessionSnapshot,
+} from "../shared/types";
+import { COSMIC_VOICES } from "../shared/voices";
+import { ConfirmCard } from "./components/ConfirmCard";
+import { HudPill } from "./components/HudPill";
+import { SettingsDrawer } from "./components/SettingsDrawer";
+
+declare global {
+  interface Window {
+    saydone?: SayDoneBridge;
+  }
+}
+
+const DEFAULT_SETTINGS: AppSettings = {
+  provider: {
+    provider: "ollama",
+    model: "llama3.2",
+    baseUrl: "http://127.0.0.1:11434",
+    hasStoredKey: false,
+  },
+  voiceSlug: "nova",
+  language: "auto",
+  toneMode: "direct",
+  hotkey: "⌥ Space",
+  bargeInThresholdMs: 120,
+  guardrails: {
+    alwaysConfirmSend: true,
+    alwaysConfirmDelete: true,
+    alwaysConfirmPay: true,
+    alwaysConfirmShell: true,
+    maskPasswordFields: true,
+  },
+};
+
+const DEFAULT_PERMISSIONS: PermissionSnapshot = {
+  microphone: "granted",
+  accessibility: "granted",
+  screenRecording: "granted",
+  hotkeyRegistered: true,
+  hotkey: "⌥ Space",
+};
+
+const DEMO_CONFIRM_SESSION: VoiceSessionSnapshot = {
+  state: "confirm",
+  transcript: "Send Q4.pdf to Alex in Telegram and say we're ready for 8 PM.",
+  assistantReply: "Draft locked in Telegram · Awaiting your Confirm",
+  waveform: [0.22, 0.45, 0.72, 0.56, 0.84, 0.63, 0.39, 0.78, 0.92, 0.61, 0.44, 0.71, 0.48, 0.34, 0.25, 0.18],
+  bargeInLatencyMs: 68,
+  activeTier: "tier4_confirm_guard",
+  pendingConfirm: {
+    id: "confirm_demo_1",
+    createdAt: Date.now(),
+    action: {
+      id: "confirm_demo_1",
+      tool: "telegram_send",
+      title: "Send Telegram message + attachment",
+      target: "Telegram · Alex (@alex_k)",
+      summary: "Send message and Q4.pdf to Alex",
+      payload: {
+        recipient: "Alex (@alex_k)",
+        attachment: "~/Documents/Q4.pdf (1.4 MB)",
+        message: "Hey Alex — Q4 numbers attached. We're all set for 8 PM.",
+      },
+      tier: "tier4_confirm_guard",
+      risk: "high",
+      requiresConfirm: true,
+    },
+  },
+};
+
+const DEFAULT_SESSION: VoiceSessionSnapshot = {
+  state: "listening",
+  transcript: "Group my 47 Chrome tabs into 3 pinned workspaces and tidy Downloads.",
+  assistantReply: "Native Browser & FS APIs ready · Speak anytime to interrupt",
+  waveform: [0.18, 0.34, 0.62, 0.88, 0.52, 0.94, 0.76, 0.44, 0.82, 0.68, 0.49, 0.85, 0.59, 0.38, 0.27, 0.16],
+  bargeInLatencyMs: 74,
+  activeTier: "tier2_fs_browser",
+  pendingConfirm: null,
+};
+
+export const App: React.FC = () => {
+  const params = useMemo(() => new URLSearchParams(window.location.search), []);
+  const previewMode = params.get("preview");
+  const isElectron = Boolean(window.saydone);
+
+  const [settings, setSettings] = useState<AppSettings>(() =>
+    previewMode === "settings"
+      ? {
+          ...DEFAULT_SETTINGS,
+          provider: {
+            provider: "xai",
+            model: "grok-3-mini",
+            hasStoredKey: true,
+          },
+          voiceSlug: "nova",
+          toneMode: "direct",
+        }
+      : DEFAULT_SETTINGS,
+  );
+  const [permissions, setPermissions] = useState<PermissionSnapshot>(DEFAULT_PERMISSIONS);
+  const [settingsOpen, setSettingsOpen] = useState(previewMode === "settings");
+  const [session, setSession] = useState<VoiceSessionSnapshot>(() =>
+    previewMode === "hud-confirm" ? DEMO_CONFIRM_SESSION : DEFAULT_SESSION,
+  );
+
+  useEffect(() => {
+    const api = window.saydone;
+    if (!api) return;
+    void api.getSettings().then(setSettings);
+    void api.getPermissions().then(setPermissions);
+    void api.getSession().then(setSession);
+    return api.onSessionUpdate(setSession);
+  }, []);
+
+  const voiceName = useMemo(
+    () => COSMIC_VOICES.find((v) => v.slug === settings.voiceSlug)?.name ?? "Nova",
+    [settings.voiceSlug],
+  );
+
+  const handleToggleMic = useCallback(() => {
+    if (window.saydone) {
+      if (session.state === "listening") {
+        void window.saydone.stopListening().then(setSession);
+      } else {
+        void window.saydone.startListening().then(setSession);
+      }
+      return;
+    }
+    setSession((prev) => ({
+      ...prev,
+      state: prev.state === "listening" ? "idle" : "listening",
+    }));
+  }, [session.state]);
+
+  const handleBargeIn = useCallback(() => {
+    if (window.saydone) {
+      void window.saydone.triggerBargeIn().then(setSession);
+      return;
+    }
+    setSession((prev) => ({
+      ...prev,
+      state: "listening",
+      pendingConfirm: null,
+      bargeInLatencyMs: 62,
+      assistantReply: "Interrupted in 62ms — listening live.",
+    }));
+  }, []);
+
+  const handleUpdateSettings = useCallback((patch: Partial<AppSettings>) => {
+    if (window.saydone) {
+      void window.saydone.updateSettings(patch).then(setSettings);
+      return;
+    }
+    setSettings((prev) => ({
+      ...prev,
+      ...patch,
+      provider: patch.provider ? { ...prev.provider, ...patch.provider } : prev.provider,
+    }));
+  }, []);
+
+  const handleSaveKey = useCallback((provider: ProviderId, key: string) => {
+    if (window.saydone) {
+      void window.saydone.saveApiKey(provider, key);
+    }
+    setSettings((prev) => ({
+      ...prev,
+      provider: { ...prev.provider, hasStoredKey: true },
+    }));
+  }, []);
+
+  const handleApproveConfirm = useCallback((id: string) => {
+    if (window.saydone) {
+      void window.saydone.resolveConfirm(id, true).then(setSession);
+      return;
+    }
+    setSession((prev) => ({
+      ...prev,
+      state: "done",
+      pendingConfirm: null,
+      activeTier: "tier1_native_api",
+      assistantReply: "Done — message & Q4.pdf sent to Alex.",
+    }));
+  }, []);
+
+  const handleCancelConfirm = useCallback((id: string) => {
+    if (window.saydone) {
+      void window.saydone.resolveConfirm(id, false).then(setSession);
+      return;
+    }
+    setSession((prev) => ({
+      ...prev,
+      state: "idle",
+      pendingConfirm: null,
+      assistantReply: "Cancelled — nothing was sent.",
+    }));
+  }, []);
+
+  const hudContent = (
+    <div className={`hud-stage ${settingsOpen ? "settings-open" : ""}`}>
+      <HudPill
+        session={session}
+        voiceName={voiceName}
+        settingsOpen={settingsOpen}
+        onToggleMic={handleToggleMic}
+        onBargeIn={handleBargeIn}
+        onToggleSettings={() => setSettingsOpen((v) => !v)}
+      />
+
+      {!settingsOpen && session.pendingConfirm && (
+        <ConfirmCard
+          request={session.pendingConfirm}
+          onApprove={handleApproveConfirm}
+          onCancel={handleCancelConfirm}
+        />
+      )}
+
+      {settingsOpen && (
+        <SettingsDrawer
+          settings={settings}
+          permissions={permissions}
+          onUpdate={handleUpdateSettings}
+          onSaveKey={handleSaveKey}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
+    </div>
+  );
+
+  if (isElectron && !previewMode) {
+    return hudContent;
+  }
+
+  return (
+    <div className="preview-backdrop">
+      <div className="preview-menubar">
+        <div className="preview-menubar-left">
+          <span style={{ fontWeight: 600, color: "#F5F6F8" }}>SayDone</span>
+          <span>Telegram</span>
+          <span>Finder</span>
+          <span>Chrome</span>
+        </div>
+        <div className="preview-menubar-right">
+          <span>⌥ Space</span>
+          <span>Nova · 48kHz</span>
+          <span>Tue 03:25</span>
+        </div>
+      </div>
+
+      <div className="preview-ambient-window" aria-hidden="true">
+        <div className="ambient-dots">
+          <span className="ambient-dot" />
+          <span className="ambient-dot" />
+          <span className="ambient-dot" />
+        </div>
+        <div className="ambient-grid">
+          <div className="ambient-sidebar">
+            <div className="ambient-line active" />
+            <div className="ambient-line med" />
+            <div className="ambient-line short" />
+            <div className="ambient-line med" />
+            <div className="ambient-line short" />
+          </div>
+          <div className="ambient-main">
+            <div className="ambient-bubble">
+              Alex: Hey, can you drop the Q4 PDF before tonight's dinner?
+            </div>
+            <div className="ambient-bubble self">
+              Draft queued by SayDone · Awaiting Confirm approval...
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {hudContent}
+    </div>
+  );
+};
+
+export default App;

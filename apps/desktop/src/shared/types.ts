@@ -1,0 +1,114 @@
+export type OrbitState =
+  | "idle"
+  | "listening"
+  | "thinking"
+  | "acting"
+  | "confirm"
+  | "done";
+
+export type ToneMode = "polite" | "direct" | "unfiltered";
+
+export type ProviderId =
+  | "ollama"
+  | "xai"
+  | "openai"
+  | "anthropic"
+  | "openrouter";
+
+export type RiskLevel = "low" | "medium" | "high" | "critical";
+
+export type ActionTier =
+  | "tier1_native_api"
+  | "tier2_fs_browser"
+  | "tier3_screen_vision"
+  | "tier4_confirm_guard";
+
+export interface CosmicVoiceProfile {
+  slug: string;
+  name: string;
+  gender: "Female" | "Male";
+  ageProfile: number;
+  timbre: string;
+  role: string;
+  sampleRate: string;
+  badge?: string;
+}
+
+export interface ProviderConfig {
+  provider: ProviderId;
+  model: string;
+  baseUrl?: string;
+  hasStoredKey: boolean;
+}
+
+export interface GuardrailSettings {
+  alwaysConfirmSend: boolean;
+  alwaysConfirmDelete: boolean;
+  alwaysConfirmPay: boolean;
+  alwaysConfirmShell: boolean;
+  maskPasswordFields: boolean;
+}
+
+export interface PermissionSnapshot {
+  microphone: "granted" | "prompt" | "denied";
+  accessibility: "granted" | "prompt" | "denied";
+  screenRecording: "granted" | "prompt" | "denied";
+  hotkeyRegistered: boolean;
+  hotkey: string;
+}
+
+export interface AppSettings {
+  provider: ProviderConfig;
+  voiceSlug: string;
+  language: string;
+  toneMode: ToneMode;
+  hotkey: string;
+  bargeInThresholdMs: number;
+  guardrails: GuardrailSettings;
+}
+
+export interface ProposedAction {
+  id: string;
+  tool: string;
+  title: string;
+  target: string;
+  summary: string;
+  payload: Record<string, unknown>;
+  tier: ActionTier;
+  risk: RiskLevel;
+  requiresConfirm: boolean;
+  reason?: string;
+}
+
+export interface ConfirmRequest {
+  id: string;
+  action: ProposedAction;
+  createdAt: number;
+}
+
+export interface VoiceSessionSnapshot {
+  state: OrbitState;
+  transcript: string;
+  assistantReply: string;
+  waveform: number[];
+  bargeInLatencyMs: number;
+  activeTier: ActionTier | null;
+  pendingConfirm: ConfirmRequest | null;
+}
+
+export interface SayDoneBridge {
+  getSettings(): Promise<AppSettings>;
+  updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
+  saveApiKey(provider: ProviderId, apiKey: string): Promise<{ ok: boolean }>;
+  clearApiKey(provider: ProviderId): Promise<{ ok: boolean }>;
+  getPermissions(): Promise<PermissionSnapshot>;
+  getSession(): Promise<VoiceSessionSnapshot>;
+  startListening(): Promise<VoiceSessionSnapshot>;
+  stopListening(): Promise<VoiceSessionSnapshot>;
+  triggerBargeIn(): Promise<VoiceSessionSnapshot>;
+  submitTextCommand(text: string): Promise<VoiceSessionSnapshot>;
+  resolveConfirm(id: string, approved: boolean): Promise<VoiceSessionSnapshot>;
+  setOrbitState(state: OrbitState): Promise<VoiceSessionSnapshot>;
+  resizeWindow(width: number, height: number): Promise<void>;
+  onSessionUpdate(listener: (snapshot: VoiceSessionSnapshot) => void): () => void;
+}

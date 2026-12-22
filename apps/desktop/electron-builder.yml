@@ -1,0 +1,35 @@
+appId: run.saydone.desktop
+productName: SayDone
+copyright: Copyright © 2026 SayDone Contributors
+directories:
+  output: release
+files:
+  - dist/**/*
+  - package.json
+mac:
+  category: public.app-category.productivity
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+  identity: null
+  hardenedRuntime: false
+  extendInfo:
+    NSMicrophoneUsageDescription: SayDone listens to your voice commands and supports instant barge-in.
+    NSAppleEventsUsageDescription: SayDone automates desktop apps via native Accessibility and OS APIs.
+    NSScreenCaptureUsageDescription: SayDone uses Smart Screen Vision only when no native OS API is available.
+dmg:
+  title: SayDone v0.1
+  artifactName: SayDone-${version}-${arch}.dmg
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: SayDone-${version}-Setup-${arch}.exe
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
