@@ -1985,3 +1985,33 @@ a.slab:hover {
     transition: none;
   }
 }
+
+/* Optical glass art bands */
+.glass-art-band { background: #000; padding: 120px 0; overflow: hidden; }
+.glass-art-grid { display: grid; grid-template-columns: 5fr 7fr; gap: 48px; align-items: center; }
+.glass-art-grid.reverse { grid-template-columns: 7fr 5fr; }
+.glass-art-figure { margin: 0; position: relative; }
+.glass-art-figure img {
+  display: block; width: 100%; height: auto;
+  -webkit-mask-image: radial-gradient(ellipse 62% 66% at 50% 50%, #000 48%, transparent 100%);
+  mask-image: radial-gradient(ellipse 62% 66% at 50% 50%, #000 48%, transparent 100%);
+}
+.glass-art-kicker { font-family: var(--font-mono), ui-monospace, monospace; font-size: 11.5px; letter-spacing: 0.14em; color: rgba(245,246,248,0.56); }
+.glass-art-title { font-size: clamp(34px, 4.4vw, 56px); line-height: 1.05; letter-spacing: -0.035em; font-weight: 500; color: #fff; margin: 18px 0 20px; }
+.glass-art-text { font-size: 16.5px; line-height: 1.6; color: rgba(245,246,248,0.74); max-width: 460px; }
+.glass-art-tiers { list-style: none; padding: 0; margin: 0; border-top: 1px solid rgba(255,255,255,0.1); }
+.glass-art-tiers li { display: flex; gap: 18px; padding: 16px 0; border-bottom: 1px solid rgba(255,255,255,0.1); color: #fff; font-size: 16px; }
+.glass-art-tiers li span { font-family: var(--font-mono), ui-monospace, monospace; color: rgba(245,246,248,0.5); font-size: 12.5px; padding-top: 3px; }
+@media (max-width: 900px) {
+  .glass-art-band { padding: 72px 0; }
+  .glass-art-grid, .glass-art-grid.reverse { grid-template-columns: 1fr; gap: 8px; }
+  .glass-art-grid.reverse .glass-art-figure { order: 0; }
+  .glass-art-figure { margin: 0 -20px; }
+}
+
+
+.glass-art-figure.orb img {
+  -webkit-mask-image: radial-gradient(circle closest-side at 50% 50%, #000 62%, transparent 100%);
+  mask-image: radial-gradient(circle closest-side at 50% 50%, #000 62%, transparent 100%);
+}
+.glass-art-figure.orb { max-width: 620px; justify-self: center; width: 100%; }

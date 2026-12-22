@@ -5,6 +5,7 @@ import { MottoCanvas } from "@/components/MottoCanvas";
 import { OrbitCoreSection } from "@/components/OrbitCoreSection";
 import { LiveDemosSection } from "@/components/LiveDemosSection";
 import { HowItWorksSection } from "@/components/HowItWorksSection";
+import { OrbitGlassBand, TierGlassBand } from "@/components/GlassArtSection";
 import { SITE } from "@/data/site";
 import { AppleIcon, GitHubIcon, PhoneIcon, ShieldIcon, WindowsIcon } from "@/components/Icons";
 
@@ -212,7 +213,11 @@ export default function HomePage() {
         </div>
       </section>
 
+      <TierGlassBand />
+
       <OrbitCoreSection />
+
+      <OrbitGlassBand />
 
       <LiveDemosSection />
 
