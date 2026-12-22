@@ -250,7 +250,7 @@ export function validateSafeFilePath(
   const allowHomeRoot = Boolean(options?.allowHomeRoot);
 
   // On Windows "/etc/hosts" resolves to "C:\\etc\\hosts", so check the path as written too.
-  if (platform === "win32" && trimmed.startsWith("/")) {
+  if ((platform === "win32" || process.platform === "win32") && trimmed.startsWith("/")) {
     const rawErr = checkNormalizedPath(toPosixLower(trimmed), {
       allowHomeRoot,
       homeLower,

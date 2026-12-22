@@ -121,29 +121,58 @@ export const App: React.FC = () => {
         setSession((prev) => ({ ...prev, waveform: levels }));
         if (window.saydone) void window.saydone.updateWaveform(levels);
       },
-      onSpeechDetected: () => {
+      onPhraseMaybeReady: (id, audioBase64, mimeType) => {
+        void window.saydone?.transcribeEarly(id, audioBase64, mimeType);
+      },
+      onUtteranceReady: (audioBase64, mimeType, earlyId) => {
         if (window.saydone) {
-          void window.saydone.triggerBargeIn().then(setSession);
+          void window.saydone.submitAudio(audioBase64, mimeType, earlyId).then(setSession);
         }
       },
-      onUtteranceReady: (audioBase64, mimeType) => {
-        if (window.saydone) {
-          void window.saydone.submitAudio(audioBase64, mimeType).then(setSession);
-        }
+      onNoSpeech: () => {
+        if (window.saydone) void window.saydone.stopListening().then(setSession);
       },
     });
     voiceClientRef.current = client;
     return () => {
-      client.stopCapture();
+      client.stopCapture({ discard: true });
       client.stopPlayback();
     };
   }, []);
 
-  useEffect(() => {
-    if (session.ttsAudioBase64) {
-      voiceClientRef.current?.playBase64Audio(session.ttsAudioBase64);
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+
+  const beginListening = useCallback((start: "startListening" | "triggerBargeIn") => {
+    const client = voiceClientRef.current;
+    client?.stopPlayback();
+    if (window.saydone) {
+      void window.saydone[start]().then(setSession);
+    } else {
+      setSession((prev) => ({ ...prev, state: "listening" }));
     }
-  }, [session.ttsAudioBase64]);
+    void client?.startCapture().catch((err: unknown) => {
+      // Without a microphone the app must not look as if it were listening.
+      client.stopCapture({ discard: true });
+      if (window.saydone) void window.saydone.stopListening().then(setSession);
+      console.error("Microphone unavailable", err);
+    });
+  }, []);
+
+  useEffect(() => {
+    const confirmId = session.listenForConfirm;
+    const listen = () => {
+      const now = sessionRef.current;
+      if (confirmId && now.state === "confirm" && now.pendingConfirm?.id === confirmId) {
+        beginListening("startListening");
+      }
+    };
+    if (session.ttsAudioBase64) {
+      voiceClientRef.current?.playBase64Audio(session.ttsAudioBase64, listen);
+    } else {
+      listen();
+    }
+  }, [session.ttsAudioBase64, session.listenForConfirm, beginListening]);
 
   useEffect(() => {
     const api = window.saydone;
@@ -171,18 +200,12 @@ export const App: React.FC = () => {
       return;
     }
 
-    voiceClientRef.current?.stopPlayback();
-    void voiceClientRef.current?.startCapture().catch(() => {});
-    if (window.saydone) {
-      void window.saydone.startListening().then(setSession);
-    } else {
-      setSession((prev) => ({ ...prev, state: "listening" }));
-    }
-  }, [session.state]);
+    beginListening("startListening");
+  }, [session.state, beginListening]);
 
   const handleEmergencyStop = useCallback(() => {
     voiceClientRef.current?.stopPlayback();
-    voiceClientRef.current?.stopCapture();
+    voiceClientRef.current?.stopCapture({ discard: true });
     if (window.saydone?.emergencyStop) {
       void window.saydone.emergencyStop().then(async () => {
         const st = await window.saydone?.getEmergencyStopStatus?.();
@@ -201,9 +224,9 @@ export const App: React.FC = () => {
   }, []);
 
   const handleBargeIn = useCallback(() => {
-    voiceClientRef.current?.stopPlayback();
     if (window.saydone) {
-      void window.saydone.triggerBargeIn().then(setSession);
+      voiceClientRef.current?.stopCapture({ discard: true });
+      beginListening("triggerBargeIn");
       return;
     }
     setSession((prev) => ({
@@ -213,7 +236,7 @@ export const App: React.FC = () => {
       bargeInLatencyMs: 62,
       assistantReply: "Interrupted in 62ms — listening live.",
     }));
-  }, []);
+  }, [beginListening]);
 
   const handleUpdateSettings = useCallback((patch: Partial<AppSettings>) => {
     if (window.saydone) {
@@ -238,6 +261,8 @@ export const App: React.FC = () => {
   }, []);
 
   const handleApproveConfirm = useCallback((id: string) => {
+    voiceClientRef.current?.stopPlayback();
+    voiceClientRef.current?.stopCapture({ discard: true });
     if (window.saydone) {
       void window.saydone.resolveConfirm(id, true).then(setSession);
       return;
@@ -261,6 +286,8 @@ export const App: React.FC = () => {
   );
 
   const handleCancelConfirm = useCallback((id: string) => {
+    voiceClientRef.current?.stopPlayback();
+    voiceClientRef.current?.stopCapture({ discard: true });
     if (window.saydone) {
       void window.saydone.resolveConfirm(id, false).then(setSession);
       return;

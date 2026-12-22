@@ -54,6 +54,7 @@ export class WhisperSttAdapter implements SttAdapter {
     audioChunk: Uint8Array,
     language: string,
     mimeType = "audio/webm",
+    signal?: AbortSignal,
   ): Promise<string> {
     if (this.opts.apiKey) {
       const fetchFn = this.opts.fetchImpl ?? fetch;
@@ -72,6 +73,7 @@ export class WhisperSttAdapter implements SttAdapter {
         method: "POST",
         headers: { Authorization: `Bearer ${this.opts.apiKey}` },
         body: form,
+        signal,
       });
       if (!res.ok) {
         const body = await res.text().catch(() => "");
@@ -100,7 +102,7 @@ export class WhisperSttAdapter implements SttAdapter {
           await execFileAsync(
             ffmpegBin,
             ["-y", "-i", tmpInput, "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", tmpWav],
-            { timeout: 15000 },
+            { timeout: 15000, signal },
           );
           whisperInput = tmpWav;
         } catch {
@@ -123,7 +125,7 @@ export class WhisperSttAdapter implements SttAdapter {
         args.push("-l", "auto");
       }
 
-      const { stdout } = await execFileAsync(whisperBin, args, { timeout: 30000 });
+      const { stdout } = await execFileAsync(whisperBin, args, { timeout: 30000, signal });
       return stdout
         .split(/\r?\n/)
         .map((l) => l.trim())
@@ -131,11 +133,12 @@ export class WhisperSttAdapter implements SttAdapter {
         .join(" ")
         .trim();
     } catch (cliErr) {
+      if (signal?.aborted) throw cliErr;
       try {
         const { stdout } = await execFileAsync(
           "whisper",
           [tmpInput, "--output_format", "txt", "--fp16", "False"],
-          { timeout: 30000 },
+          { timeout: 30000, signal },
         );
         return stdout.trim();
       } catch {

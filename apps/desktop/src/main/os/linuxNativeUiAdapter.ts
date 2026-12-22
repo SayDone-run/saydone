@@ -286,6 +286,8 @@ export function normalizeXdotoolHotkey(keys: string): string {
     .join("+");
 }
 
+const DRAG_STEPS = 20;
+
 export class LinuxNativeUiAdapter implements NativeUiAdapter {
   public readonly platform: NodeJS.Platform = "linux";
   public readonly backend = "linux-atspi-x11";
@@ -568,6 +570,28 @@ export class LinuxNativeUiAdapter implements NativeUiAdapter {
       ? ["mousemove", "--sync", rx, ry, "click", "--repeat", "2", "--delay", "60", btn]
       : ["mousemove", "--sync", rx, ry, "click", btn];
     await this.runProc("xdotool", args, { signal: options?.signal, timeoutMs: 5000 });
+  }
+
+  public async drag(
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+    signal?: AbortSignal,
+  ): Promise<void> {
+    if (signal?.aborted) throw new Error("Aborted by user stop.");
+    const at = (t: number) => [
+      String(Math.max(0, Math.round(from.x + (to.x - from.x) * t))),
+      String(Math.max(0, Math.round(from.y + (to.y - from.y) * t))),
+    ];
+    // Apps start a drag only after the pointer has really travelled, so it moves in steps.
+    const args = ["mousemove", ...at(0), "sleep", "0.08", "mousedown", "1", "sleep", "0.15"];
+    for (let i = 1; i <= DRAG_STEPS; i++) args.push("mousemove", ...at(i / DRAG_STEPS), "sleep", "0.02");
+    args.push("sleep", "0.2", "mouseup", "1");
+    try {
+      await this.runProc("xdotool", args, { signal, timeoutMs: 6000 });
+    } catch (err) {
+      await this.runProc("xdotool", ["mouseup", "1"], { timeoutMs: 3000 }).catch(() => {});
+      throw err;
+    }
   }
 
   public async typeText(

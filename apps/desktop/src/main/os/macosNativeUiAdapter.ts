@@ -231,6 +231,24 @@ func axBounds(_ el: AXUIElement) -> [String: Int]? {
   return ["x": Int(pt.x.rounded()), "y": Int(pt.y.rounded()), "width": Int(sz.width.rounded()), "height": Int(sz.height.rounded())]
 }
 
+func postMouseDrag(from: CGPoint, to: CGPoint) {
+  let src = CGEventSource(stateID: .hidSystemState)
+  func post(_ type: CGEventType, _ pt: CGPoint) {
+    CGEvent(mouseEventSource: src, mouseType: type, mouseCursorPosition: pt, mouseButton: .left)?.post(tap: .cghidEventTap)
+  }
+  post(.mouseMoved, from)
+  usleep(80_000)
+  post(.leftMouseDown, from)
+  usleep(150_000)
+  for i in 1...20 {
+    let t = Double(i) / 20.0
+    post(.leftMouseDragged, CGPoint(x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t))
+    usleep(20_000)
+  }
+  usleep(200_000)
+  post(.leftMouseUp, to)
+}
+
 func postMouseClick(x: Double, y: Double, button: String, doubleClick: Bool) {
   let pt = CGPoint(x: x, y: y)
   let src = CGEventSource(stateID: .hidSystemState)
@@ -404,6 +422,20 @@ case "click-point":
   let btn = args.count > 4 ? args[4] : "left"
   let dbl = args.count > 5 && args[5] == "true"
   postMouseClick(x: x, y: y, button: btn, doubleClick: dbl)
+  print("OK")
+
+case "drag":
+  if !AXIsProcessTrusted() { fputs("Accessibility permission required\n", stderr); exit(2) }
+  guard args.count > 5, let x1 = Double(args[2]), let y1 = Double(args[3]),
+        let x2 = Double(args[4]), let y2 = Double(args[5]) else {
+    fputs("drag needs four coordinates\n", stderr); exit(3)
+  }
+  postMouseDrag(from: CGPoint(x: x1, y: y1), to: CGPoint(x: x2, y: y2))
+  print("OK")
+
+case "release-left":
+  let here = CGEvent(source: nil)?.location ?? .zero
+  CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: here, mouseButton: .left)?.post(tap: .cghidEventTap)
   print("OK")
 
 case "type-text":
@@ -695,6 +727,21 @@ export class MacOsNativeUiAdapter implements NativeUiAdapter {
       ],
       { signal: options?.signal, timeoutMs: 8000 },
     );
+  }
+
+  public async drag(
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+    signal?: AbortSignal,
+  ): Promise<void> {
+    if (signal?.aborted) throw new Error("Aborted by user stop.");
+    const points = [from.x, from.y, to.x, to.y].map((v) => String(Math.round(v)));
+    try {
+      await this.runHelper(["drag", ...points], { signal, timeoutMs: 8000 });
+    } catch (err) {
+      await this.runHelper(["release-left"], { timeoutMs: 4000 }).catch(() => {});
+      throw err;
+    }
   }
 
   public async typeText(

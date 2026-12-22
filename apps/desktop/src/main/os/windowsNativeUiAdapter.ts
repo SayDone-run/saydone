@@ -245,6 +245,41 @@ public static class SayDoneWin32 {
     SendInput((uint)list.Count, list.ToArray(), Marshal.SizeOf(typeof(INPUT)));
   }
 
+  static void SendMouse(int x, int y, uint flags) {
+    int vx = GetSystemMetrics(76);
+    int vy = GetSystemMetrics(77);
+    int vw = Math.Max(1, GetSystemMetrics(78));
+    int vh = Math.Max(1, GetSystemMetrics(79));
+    int normX = (int)Math.Round(((x - vx) * 65535.0) / Math.Max(1, vw - 1));
+    int normY = (int)Math.Round(((y - vy) * 65535.0) / Math.Max(1, vh - 1));
+    var inputs = new INPUT[] {
+      new INPUT { type = 0, U = new InputUnion { mi = new MOUSEINPUT { dx = normX, dy = normY, dwFlags = 0x0001 | 0x8000 | 0x4000 | flags } } },
+    };
+    if (SendInput(1, inputs, Marshal.SizeOf(typeof(INPUT))) != 1) throw new Exception("Windows refused the mouse input.");
+  }
+
+  public static void ReleaseLeft() {
+    var inputs = new INPUT[] { new INPUT { type = 0, U = new InputUnion { mi = new MOUSEINPUT { dwFlags = 0x0004 } } } };
+    SendInput(1, inputs, Marshal.SizeOf(typeof(INPUT)));
+  }
+
+  public static void Drag(int x1, int y1, int x2, int y2) {
+    SetProcessDPIAware();
+    SendMouse(x1, y1, 0);
+    System.Threading.Thread.Sleep(80);
+    try {
+      SendMouse(x1, y1, 0x0002);
+      System.Threading.Thread.Sleep(150);
+      for (int i = 1; i <= 20; i++) {
+        SendMouse(x1 + (x2 - x1) * i / 20, y1 + (y2 - y1) * i / 20, 0);
+        System.Threading.Thread.Sleep(20);
+      }
+      System.Threading.Thread.Sleep(200);
+    } finally {
+      ReleaseLeft();
+    }
+  }
+
   public static void ScrollWheel(int x, int y, string direction, int amount) {
     SetProcessDPIAware();
     int vx = GetSystemMetrics(76);
@@ -908,6 +943,21 @@ ${psPrelude(false)}
 [SayDoneWin32]::MoveAndClick(${Math.round(x)}, ${Math.round(y)}, '${btn}', ${dbl})
 `;
     await this.runPs(script, { signal: options?.signal, timeoutMs: 6000 });
+  }
+
+  public async drag(
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+    signal?: AbortSignal,
+  ): Promise<void> {
+    if (signal?.aborted) throw new Error("Aborted by user stop.");
+    const points = [from.x, from.y, to.x, to.y].map((v) => Math.round(v)).join(", ");
+    try {
+      await this.runPs(`\n${psPrelude(false)}\n[SayDoneWin32]::Drag(${points})\n`, { signal, timeoutMs: 8000 });
+    } catch (err) {
+      await this.runPs(`\n${psPrelude(false)}\n[SayDoneWin32]::ReleaseLeft()\n`, { timeoutMs: 6000 }).catch(() => {});
+      throw err;
+    }
   }
 
   public async typeText(

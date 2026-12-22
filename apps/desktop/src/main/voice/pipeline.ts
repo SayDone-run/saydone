@@ -7,7 +7,7 @@ import type {
 } from "../../shared/types";
 
 export interface SttAdapter {
-  transcribe(audioChunk: Uint8Array, language: string, mimeType?: string): Promise<string>;
+  transcribe(audioChunk: Uint8Array, language: string, mimeType?: string, signal?: AbortSignal): Promise<string>;
 }
 
 export interface TtsAdapter {
@@ -32,6 +32,7 @@ export class VoicePipeline extends EventEmitter {
   private activeTier: ActionTier | null = null;
   private pendingConfirm: ConfirmRequest | null = null;
   private ttsAudioBase64: string | null = null;
+  private listenForConfirm: string | null = null;
   private activeAbortController: AbortController | null = null;
 
   public getSnapshot(): VoiceSessionSnapshot {
@@ -44,6 +45,7 @@ export class VoicePipeline extends EventEmitter {
       activeTier: this.activeTier,
       pendingConfirm: this.pendingConfirm,
       ttsAudioBase64: this.ttsAudioBase64,
+      listenForConfirm: this.listenForConfirm,
     };
   }
 
@@ -63,6 +65,7 @@ export class VoicePipeline extends EventEmitter {
   public startListening(): VoiceSessionSnapshot {
     this.cancelActiveTurn();
     this.ttsAudioBase64 = null;
+    this.listenForConfirm = null;
     this.state = "listening";
     this.activeTier = null;
     this.emitUpdate();
@@ -70,7 +73,8 @@ export class VoicePipeline extends EventEmitter {
   }
 
   public stopListening(): VoiceSessionSnapshot {
-    this.state = "idle";
+    // A question that is still waiting for an answer stays on screen.
+    this.state = this.pendingConfirm ? "confirm" : "idle";
     this.waveform = Array.from({ length: 16 }, () => 0.12);
     this.emitUpdate();
     return this.getSnapshot();
@@ -84,6 +88,7 @@ export class VoicePipeline extends EventEmitter {
     const t0 = performance.now();
     this.cancelActiveTurn();
     this.ttsAudioBase64 = null;
+    this.listenForConfirm = null;
     this.state = "listening";
     this.activeTier = null;
     this.bargeInLatencyMs = Math.max(1, Math.min(145, Math.round(performance.now() - t0) + 18));
@@ -114,14 +119,25 @@ export class VoicePipeline extends EventEmitter {
 
   public setPendingConfirm(request: ConfirmRequest | null): void {
     this.pendingConfirm = request;
+    this.listenForConfirm = null;
+    this.ttsAudioBase64 = null;
     this.state = request ? "confirm" : "acting";
     this.activeTier = request ? "tier4_confirm_guard" : this.activeTier;
+    this.emitUpdate();
+  }
+
+  /** Opens the microphone for a spoken yes or no, after the question has been read out. */
+  public awaitSpokenAnswer(confirmId: string, questionAudioBase64: string | null): void {
+    if (this.pendingConfirm?.id !== confirmId || this.state !== "confirm") return;
+    this.ttsAudioBase64 = questionAudioBase64;
+    this.listenForConfirm = confirmId;
     this.emitUpdate();
   }
 
   public markDone(reply: string, ttsAudioBase64?: string | null): VoiceSessionSnapshot {
     this.assistantReply = reply;
     this.pendingConfirm = null;
+    this.listenForConfirm = null;
     this.ttsAudioBase64 = ttsAudioBase64 ?? null;
     this.state = "done";
     this.waveform = Array.from({ length: 16 }, () => 0.14);
@@ -133,6 +149,7 @@ export class VoicePipeline extends EventEmitter {
     this.cancelActiveTurn();
     this.pendingConfirm = null;
     this.ttsAudioBase64 = null;
+    this.listenForConfirm = null;
     this.activeTier = null;
     this.state = "idle";
     this.assistantReply = reason;

@@ -252,6 +252,24 @@ export const DEFAULT_OS_TOOLS: ToolDefinition[] = [
     },
   },
   {
+    name: "native_drag",
+    description:
+      "Drag with the mouse in a native desktop app: move a file, reorder an item, set a slider, select an area, move or resize a window. Name the thing to drag, then give exactly one destination: toName (another element), toWindow (another open window), or dx/dy (pixels to move right/down).",
+    parameters: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "Element to drag" },
+        elementId: { type: "string" },
+        toName: { type: "string", description: "Element in the same window to drop on" },
+        toElementId: { type: "string" },
+        toWindow: { type: "string", description: "Title or app name of another visible window to drop into" },
+        dx: { type: "number" },
+        dy: { type: "number" },
+        expectedWindow: { type: "string" },
+      },
+    },
+  },
+  {
     name: "native_hotkey",
     description: "Send a keyboard shortcut (e.g. Ctrl+A, Ctrl+S, Return, Escape) to the active native desktop app window.",
     parameters: {

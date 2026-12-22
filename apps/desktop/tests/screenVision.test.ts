@@ -303,6 +303,7 @@ describe("RealScreenVisionService & NativeOsEngine Tier 3 integration", () => {
         getElementTree: async () => { throw new Error("mock"); },
         clickElement: async () => { throw new Error("mock"); },
         clickPoint: async () => {},
+        drag: async () => {},
         typeText: async () => {},
         scroll: async () => {},
         pressHotkey: async () => {},

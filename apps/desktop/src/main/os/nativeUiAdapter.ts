@@ -82,6 +82,12 @@ export interface NativeUiAdapter {
       signal?: AbortSignal;
     },
   ): Promise<void>;
+  /** Presses the left button at `from`, moves to `to` and releases. The button is always released. */
+  drag(
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+    signal?: AbortSignal,
+  ): Promise<void>;
   typeText(
     text: string,
     options?: {
@@ -208,6 +214,10 @@ export class UnsupportedNativeUiAdapter implements NativeUiAdapter {
   }
 
   public async clickElement(): Promise<{ method: "at-spi-action" | "xdotool"; point: { x: number; y: number } }> {
+    throw new Error(this.message);
+  }
+
+  public async drag(): Promise<void> {
     throw new Error(this.message);
   }
 
