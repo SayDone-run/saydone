@@ -8,6 +8,10 @@ files:
   - dist/**/*
   - assets/fonts/**/*
   - package.json
+  # Photo search runs on the processor: leave out GPU libraries, the browser runtime and other systems' binaries.
+  - "!**/node_modules/onnxruntime-node/bin/**/libonnxruntime_providers_cuda.so"
+  - "!**/node_modules/onnxruntime-node/bin/**/libonnxruntime_providers_tensorrt.so"
+  - "!**/node_modules/onnxruntime-web/**/*"
 afterSign: build/afterSign.cjs
 # sharp loads libvips from @img/* at runtime; shared libraries cannot be opened from inside app.asar.
 asarUnpack:
@@ -15,6 +19,8 @@ asarUnpack:
   - "**/node_modules/@img/**/*"
   - "**/node_modules/onnxruntime-node/**/*"
 mac:
+  files:
+    - "!**/node_modules/onnxruntime-node/bin/*/{linux,win32}/**/*"
   icon: build/icon.png
   category: public.app-category.productivity
   target:
@@ -33,6 +39,9 @@ dmg:
   title: SayDone v0.1
   artifactName: SayDone-${version}-${arch}.dmg
 win:
+  files:
+    - "!**/node_modules/onnxruntime-node/bin/*/{linux,darwin}/**/*"
+    - "!**/node_modules/onnxruntime-node/bin/*/win32/arm64/**/*"
   icon: build/icon.png
   target:
     - target: nsis
@@ -45,6 +54,9 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
 linux:
+  files:
+    - "!**/node_modules/onnxruntime-node/bin/*/{win32,darwin}/**/*"
+    - "!**/node_modules/onnxruntime-node/bin/*/linux/arm64/**/*"
   icon: build/icon.png
   category: Utility
   maintainer: SayDone <saydonerun@gmail.com>

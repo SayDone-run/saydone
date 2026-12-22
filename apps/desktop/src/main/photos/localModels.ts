@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import * as ort from "onnxruntime-node";
+import type * as Ort from "onnxruntime-node";
 import sharp from "sharp";
 import type { PhotoModelLicenseInfo } from "../../shared/photoTypes";
 import { importEsm } from "../esmImport";
@@ -29,6 +29,8 @@ export interface ZeroShotVisualSummary {
 export interface PhotoModelProvider {
   /** Folder where SayDone keeps its downloaded models, if any. */
   readonly cacheDir?: string;
+  /** Why photos cannot be read on this computer, or null when they can. */
+  readonly unavailableReason?: string | null;
   embedImage(imagePath: string): Promise<Float32Array>;
   embedTexts(texts: string[]): Promise<Float32Array[]>;
   summarizeVisualEmbedding(imageVec: Float32Array): Promise<ZeroShotVisualSummary>;
@@ -181,6 +183,9 @@ function iou(
   return union > 0 ? inter / union : 0;
 }
 
+/** Loaded on first use: it has no Intel Mac build, and a missing native library must not stop the app from starting. */
+const loadRuntime = (): Promise<typeof Ort> => import("onnxruntime-node");
+
 interface OcrBlock {
   paragraphs: Array<{ lines: Array<{ words: Array<{ text: string; confidence: number }> }> }>;
 }
@@ -202,6 +207,10 @@ export function confidentLines(blocks: OcrBlock[], minConfidence: number): strin
 
 export class LocalPhotoModels implements PhotoModelProvider {
   public readonly cacheDir: string;
+  public readonly unavailableReason =
+    process.platform === "darwin" && process.arch === "x64"
+      ? "Photo search needs a Mac with Apple silicon."
+      : null;
   private siglipInitPromise: Promise<void> | null = null;
   private processor: any = null;
   private tokenizer: any = null;
@@ -210,7 +219,7 @@ export class LocalPhotoModels implements PhotoModelProvider {
   private rawImageCtor: any = null;
   private conceptEmbeds: Float32Array[] | null = null;
 
-  private yunetSession: ort.InferenceSession | null = null;
+  private yunetSession: Ort.InferenceSession | null = null;
   private ocrWorker: any = null;
 
   constructor(cacheDir?: string) {
@@ -346,9 +355,10 @@ export class LocalPhotoModels implements PhotoModelProvider {
     };
   }
 
-  private async ensureYuNet(): Promise<ort.InferenceSession> {
+  private async ensureYuNet(): Promise<Ort.InferenceSession> {
     if (this.yunetSession) return this.yunetSession;
     const modelPath = await this.downloadIfMissing(YUNET_URL, "face_detection_yunet_2023mar.onnx");
+    const ort = await loadRuntime();
     this.yunetSession = await ort.InferenceSession.create(modelPath, {
       executionProviders: ["cpu"],
       logSeverityLevel: 3,
@@ -388,6 +398,7 @@ export class LocalPhotoModels implements PhotoModelProvider {
       }
     }
 
+    const ort = await loadRuntime();
     const inputTensor = new ort.Tensor("float32", tensorData, [1, 3, inputSize, inputSize]);
     const outputs = await session.run({ input: inputTensor });
 

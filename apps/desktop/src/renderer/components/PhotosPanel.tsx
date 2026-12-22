@@ -199,6 +199,7 @@ export const PhotosPanel: React.FC = () => {
             message={`Search has improved. Read ${photos(outdatedCount)} again to get better results.`}
           />
         )}
+        {progress.state === "error" && progress.lastError && <FeedbackBanner message={progress.lastError} />}
         {!busy && progress.failed > 0 && (
           <FeedbackBanner
             message={`${photos(progress.failed)} could not be read.${progress.lastError ? ` ${progress.lastError}` : ""}`}

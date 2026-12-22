@@ -269,6 +269,11 @@ export class PhotoEngine {
       return this.indexingPromise;
     }
 
+    if (this.models.unavailableReason) {
+      this.updateProgress({ ...DEFAULT_PROGRESS, state: "error", lastError: this.models.unavailableReason });
+      return { ...this.progress };
+    }
+
     const targets = specificFolder
       ? [path.resolve(specificFolder)]
       : [...this.folders];

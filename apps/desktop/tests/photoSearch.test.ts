@@ -286,6 +286,13 @@ describe("SayDone photo search and selfie detection", () => {
     }
   });
 
+  it("says so instead of failing photo by photo when this computer cannot read photos", async () => {
+    await createSolidJpeg(path.join(photosDir, "a.jpg"), { r: 1, g: 2, b: 3 });
+    const models = Object.assign(new MockPhotoModels(), { unavailableReason: "Not on this computer." });
+    const progress = await new PhotoEngine({ dataDir, models }).indexFolders(photosDir);
+    expect(progress).toMatchObject({ state: "error", lastError: "Not on this computer.", processed: 0 });
+  });
+
   it("indexes photos again when they were indexed by an older version", async () => {
     await createSolidJpeg(path.join(photosDir, "red_car.jpg"), { r: 210, g: 30, b: 30 });
     await new PhotoEngine({ dataDir, models: new MockPhotoModels() }).indexFolders(photosDir);
