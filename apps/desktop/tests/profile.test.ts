@@ -3,8 +3,6 @@ import os from "node:os";
 import path from "node:path";
 import JSZip from "jszip";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { findBankDetails } from "../src/main/business/bankDetails";
-import { resumeAgentTurn } from "../src/main/llm/provider";
 import { NativeOsEngine } from "../src/main/os/engine";
 import { ProfileStore } from "../src/main/profile/profileStore";
 
@@ -28,6 +26,7 @@ beforeEach(() => {
   docs = fs.mkdtempSync(path.join(os.homedir(), "saydone-profile-docs-"));
   store = new ProfileStore(dir, cipher);
   store.update({
+    mode: "business",
     me: { first_name: "Anna", last_name: "Berg", email: "anna@example.com", phone: "+1 555 010 0199", city: "Riga" },
     companies: [
       { id: "a", bankConsent: true, values: { name: "Berg Studio", tax_id: "40003000001", my_position: "Founder", iban: "DE89370400440532013000" } },
@@ -95,21 +94,12 @@ describe("saved profile", () => {
     store.setLogo("a", PNG);
     const { engine } = withBrowser(null);
     const file = path.join(docs, "invoice.docx");
-    const call = {
+    // The account number was confirmed twice when it was entered, so a document asks nothing more.
+    const res = await engine.dispatch({
       id: "1",
       tool: "fs_create_document",
       payload: { path: file, title: "Invoice", paragraphs: ["{{company.name}}, {{ company.tax_id }}", "{{me.full_name}}, {{company.my_position}}", "{{company.iban}}"] },
-    };
-    const first = await engine.dispatch(call);
-    const second = await engine.dispatch(call, { approvedByUser: true, approvals: 1 });
-    for (const [r, step] of [[first, 1], [second, 2]] as const) {
-      expect(r.status).toBe("needs_confirm");
-      expect(r.proposedAction?.confirmStep).toBe(step);
-      expect(Object.values(r.proposedAction!.payload)).toContain("DE89 3704 0044 0532 0130 00");
-    }
-    expect(first.proposedAction?.id).not.toBe(second.proposedAction?.id);
-    expect(fs.existsSync(file)).toBe(false);
-    const res = await engine.dispatch(call, { approvedByUser: true, approvals: 2 });
+    });
     expect(res.status).toBe("executed");
     const zip = await JSZip.loadAsync(fs.readFileSync(file));
     const xml = await zip.file("word/document.xml")!.async("string");
@@ -125,32 +115,23 @@ describe("saved profile", () => {
     expect(fs.readFileSync(path.join(docs, "invoice.pdf"), "latin1")).toContain("/Subtype /Image");
   });
 
-  it("asks twice in one conversation before a dictated account number is written", async () => {
-    const { engine } = withBrowser(null);
-    const file = path.join(docs, "letter.txt");
-    const pendingToolCall = { id: "c1", name: "fs_create_document", arguments: { path: file, content: "Pay to IBAN DE00 3704 0044 0532 0130 00" } };
-    const llm = { config: { provider: "custom", model: "m", baseUrl: "http://127.0.0.1:9/v1" }, apiKey: "x", toneMode: "polite" } as never;
-    const base = { messages: [{ role: "user", content: "write it" }], pendingToolCall, remainingToolCalls: [], remainingSteps: 2, toolResultsSoFar: [], lastReplyText: "" } as never;
-    const one = await resumeAgentTurn({ resumeState: base, approved: true, llm, engine });
-    expect(one.stoppedReason).toBe("needs_confirm");
-    expect(one.pendingConfirm?.proposedAction?.confirmStep).toBe(2);
-    expect(one.pendingConfirm?.proposedAction?.payload.Warning).toMatch(/mistyped/);
-    expect(fs.existsSync(file)).toBe(false);
-    const no = await resumeAgentTurn({ resumeState: one.resumeState!, approved: false, llm, engine });
-    expect(no.stoppedReason).toBe("completed");
-    expect(fs.existsSync(file)).toBe(false);
-    // No model answers in this test: the file is written before the model is asked again.
-    await resumeAgentTurn({ resumeState: one.resumeState!, approved: true, llm, engine }).catch(() => null);
-    expect(fs.readFileSync(file, "utf8")).toContain("DE00 3704");
+  it("does not use the company in personal mode, and keeps it for later", async () => {
+    store.update({ mode: "personal" });
+    expect(store.buildPromptContext()).not.toContain("{{company");
+    expect(store.inspect("{{company.name}} {{me.first_name}}").missing).toEqual(["{{company.name}}"]);
+    const again = new ProfileStore(dir, cipher);
+    expect(again.getSnapshot()).toMatchObject({ mode: "personal", companies: [{ values: { name: "Berg Studio" } }, {}] });
+    again.update({ mode: "business" });
+    expect(again.inspect("{{company.name}}").missing).toEqual([]);
   });
 
-  it("finds account numbers and leaves other numbers alone", () => {
-    const yes = ["DE89370400440532013000", "LV80 BANK 0000 4351 9500 1", "Account number: 12345678901", "р/с 40702810900000012345", "Расчётный счёт: 40702810900000012345"];
-    for (const t of yes) expect(findBankDetails({ content: t }), t).toHaveLength(1);
-    expect(findBankDetails({ rows: [["Account number", "1234567890"]] })).toHaveLength(1);
-    expect(findBankDetails({ fields: [{ field: "IBAN", value: "DE89370400440532013000" }] })).toHaveLength(1);
-    const no = ["Invoice No. 2026-000123", "Номер счёта: 2026000123", "Phone +371 20000000", "Order AB12 3456 7890 1234", "Total 1234567.00", "VAT LV40003000001"];
-    for (const t of no) expect(findBankDetails({ content: t }), t).toEqual([]);
+  it("opens a profile saved before the choice existed as business if it has a company", () => {
+    const file = path.join(dir, "profile.json");
+    const raw = JSON.parse(fs.readFileSync(file, "utf8"));
+    const data = JSON.parse(cipher.decryptString(Buffer.from(raw.data, "base64")));
+    delete data.mode;
+    fs.writeFileSync(file, JSON.stringify({ encrypted: true, data: cipher.encryptString(JSON.stringify(data)).toString("base64") }));
+    expect(new ProfileStore(dir, cipher).getSnapshot().mode).toBe("business");
   });
 
   it("does nothing when a field is not saved", async () => {

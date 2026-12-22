@@ -1,13 +1,15 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { validateBic, validateEuVat, validateIban } from "../business/validators";
+import { validateEuVat } from "../business/validators";
 import {
   BANK_GROUP,
   COMPANY_GROUPS,
   PERSON_GROUPS,
+  bankProblems,
   type CompanyProfile,
   type ProfileGroup,
+  type ProfileMode,
   type ProfilePatch,
   type ProfileSnapshot,
   type ProfileValues,
@@ -62,9 +64,7 @@ function cleanCompany(c: Pick<CompanyProfile, "values" | "bankConsent">): Pick<C
 
 /** Numbers with check digits are checked, so that a typo does not end up in every invoice. */
 function problemsOf(v: ProfileValues): Record<string, string> {
-  const out: Record<string, string> = {};
-  if (v.iban && /^[a-z]{2}\s*\d/i.test(v.iban) && !validateIban(v.iban).valid) out.iban = "This account number does not look right. Check the digits.";
-  if (v.bic && !validateBic(v.bic).valid) out.bic = "This BIC does not look right.";
+  const out = bankProblems(v);
   if (v.vat_id && /^(AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|FI|FR|HR|HU|IE|IT|LT|LU|LV|MT|NL|PL|PT|RO|SE|SI|SK)\s*[\dA-Z]/i.test(v.vat_id) && !validateEuVat(v.vat_id).valid) {
     out.vat_id = "This VAT ID does not look right for its country.";
   }
@@ -100,6 +100,7 @@ function mapStrings<T>(value: T, fn: (s: string) => string): T {
  */
 export class ProfileStore {
   private enabled = true;
+  private mode: ProfileMode = "personal";
   private me: ProfileValues = {};
   private companies: CompanyProfile[] = [];
   private sites: string[] = [];
@@ -115,6 +116,7 @@ export class ProfileStore {
   public getSnapshot(): ProfileSnapshot {
     return {
       enabled: this.enabled,
+      mode: this.mode,
       me: { ...this.me },
       companies: this.companies.map((c) => ({
         id: c.id,
@@ -130,6 +132,7 @@ export class ProfileStore {
 
   public update(patch: ProfilePatch): { ok: boolean; snapshot: ProfileSnapshot; error?: string } {
     if (typeof patch.enabled === "boolean") this.enabled = patch.enabled;
+    if (patch.mode === "personal" || patch.mode === "business") this.mode = patch.mode;
     if (patch.me) this.me = clean(patch.me, PERSON_LABELS);
     if (Array.isArray(patch.sites)) this.sites = [...new Set(patch.sites.filter((s) => typeof s === "string" && s))].slice(0, 500);
     if (Array.isArray(patch.companies)) {
@@ -183,7 +186,7 @@ export class ProfileStore {
       }));
     return [
       ...list("me", this.me, PERSON_LABELS, true),
-      ...this.companies.flatMap((c, i) => list(i ? `company${i + 1}` : "company", c.values, COMPANY_LABELS, false)),
+      ...(this.mode === "business" ? this.companies : []).flatMap((c, i) => list(i ? `company${i + 1}` : "company", c.values, COMPANY_LABELS, false)),
     ];
   }
 
@@ -280,6 +283,8 @@ export class ProfileStore {
       this.enabled = data.enabled !== false;
       this.me = clean(data.me, PERSON_LABELS);
       this.companies = (data.companies ?? []).map((c) => ({ id: c.id, ...cleanCompany(c) }));
+      // Profiles saved before there was a choice: whoever entered a company uses it.
+      this.mode = data.mode ?? (this.companies.length ? "business" : "personal");
       this.sites = (data.sites ?? []).filter((s) => typeof s === "string");
     } catch {
       this.locked = true;
@@ -290,7 +295,7 @@ export class ProfileStore {
     if (this.locked) return "The saved profile could not be opened on this computer. Clear it to start again.";
     try {
       fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
-      const text = JSON.stringify({ enabled: this.enabled, me: this.me, companies: this.companies, sites: this.sites });
+      const text = JSON.stringify({ enabled: this.enabled, mode: this.mode, me: this.me, companies: this.companies, sites: this.sites });
       const encrypted = this.cipher.isEncryptionAvailable();
       const data = (encrypted ? this.cipher.encryptString(text) : Buffer.from(text, "utf8")).toString("base64");
       const tmp = `${this.file}.tmp`;

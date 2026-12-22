@@ -128,8 +128,6 @@ export interface ProposedAction {
   risk: RiskLevel;
   requiresConfirm: boolean;
   reason?: string;
-  /** Set when one action needs two separate yeses. */
-  confirmStep?: 1 | 2;
 }
 
 export interface ConfirmRequest {

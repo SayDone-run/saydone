@@ -1,3 +1,5 @@
+import { validateBic, validateIban } from "../main/business/validators";
+
 /** What a person may save about themselves and their companies. Every field is optional. */
 export interface ProfileField {
   key: string;
@@ -89,6 +91,14 @@ export const BANK_GROUP: ProfileGroup = {
 
 export type ProfileValues = Record<string, string>;
 
+/** What looks mistyped in the bank details. It warns and never stops saving. */
+export function bankProblems(v: ProfileValues): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (v.iban && /^[a-z]{2}\s*\d/i.test(v.iban) && !validateIban(v.iban).valid) out.iban = "This account number does not look right. Check the digits.";
+  if (v.bic && !validateBic(v.bic).valid) out.bic = "This BIC does not look right.";
+  return out;
+}
+
 export interface CompanyProfile {
   id: string;
   values: ProfileValues;
@@ -99,8 +109,12 @@ export interface CompanyProfile {
   problems?: Record<string, string>;
 }
 
+export type ProfileMode = "personal" | "business";
+
 export interface ProfileSnapshot {
   enabled: boolean;
+  /** In "personal" the companies stay saved but are not used. */
+  mode: ProfileMode;
   me: ProfileValues;
   /** The first company is the one meant by "my company". */
   companies: CompanyProfile[];
@@ -110,6 +124,6 @@ export interface ProfileSnapshot {
   encrypted: boolean;
 }
 
-export type ProfilePatch = Partial<Pick<ProfileSnapshot, "enabled" | "me" | "sites">> & {
+export type ProfilePatch = Partial<Pick<ProfileSnapshot, "enabled" | "mode" | "me" | "sites">> & {
   companies?: Array<Pick<CompanyProfile, "id" | "values" | "bankConsent">>;
 };

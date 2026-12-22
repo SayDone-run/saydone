@@ -4,6 +4,7 @@ import {
   BANK_GROUP,
   COMPANY_GROUPS,
   PERSON_GROUPS,
+  bankProblems,
   type CompanyProfile,
   type ProfileGroup,
   type ProfileSnapshot,
@@ -11,7 +12,7 @@ import {
 } from "../../shared/profile";
 import { FeedbackBanner, PillButton, SurfaceCard, ToggleSwitch } from "./ui";
 
-const EMPTY: ProfileSnapshot = { enabled: true, me: {}, companies: [], sites: [], encrypted: true };
+const EMPTY: ProfileSnapshot = { enabled: true, mode: "personal", me: {}, companies: [], sites: [], encrypted: true };
 
 const Fields: React.FC<{
   groups: ProfileGroup[];
@@ -56,6 +57,64 @@ const Fields: React.FC<{
   );
 };
 
+const spaced = (v: string) => (/^[a-z]{2}\d{2}/i.test(v) ? v.replace(/\s/g, "").toUpperCase().replace(/(.{4})(?=.)/g, "$1 ") : v);
+
+/** A mistyped account number sends money to a stranger, so it is saved only after two separate yeses. */
+const BankDetails: React.FC<{ values: ProfileValues; onSave: (values: ProfileValues) => void }> = ({ values, onSave }) => {
+  const [draft, setDraft] = useState<ProfileValues>(() => Object.fromEntries(BANK_GROUP.fields.map((f) => [f.key, values[f.key] ?? ""])));
+  const [asking, setAsking] = useState(false);
+  const [ready, setReady] = useState(false);
+  const changed = BANK_GROUP.fields.some((f) => draft[f.key].trim() !== (values[f.key] ?? ""));
+  const number = draft.iban.trim();
+  const problems = bankProblems(draft);
+
+  // The click that gave the first yes must not give the second one too.
+  useEffect(() => {
+    setReady(false);
+    if (!asking) return;
+    const t = window.setTimeout(() => setReady(true), 1000);
+    return () => window.clearTimeout(t);
+  }, [asking]);
+
+  const save = () => {
+    setAsking(false);
+    onSave(Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, v.trim()])));
+  };
+
+  return (
+    <>
+      <Fields
+        groups={[BANK_GROUP]}
+        values={draft}
+        problems={problems}
+        onChange={(k, v) => {
+          setAsking(false);
+          setDraft({ ...draft, [k]: v });
+        }}
+      />
+      {changed && !asking && (
+        <div className="profile-actions">
+          <PillButton variant="primary" size="sm" onClick={() => (number ? setAsking(true) : save())}>
+            {number ? "Confirm account number" : "Save"}
+          </PillButton>
+          <span className="profile-unsaved">Not saved yet</span>
+        </div>
+      )}
+      {asking && (
+        <div className="profile-bank-check" role="alertdialog" aria-label="Is this your account number?">
+          <strong>Are you sure this is your account number?</strong>
+          <span className="profile-bank-number">{spaced(number)}</span>
+          <span>{problems.iban ?? "Compare it with your bank, digit by digit. Payments will go to this account."}</span>
+          <div className="profile-actions">
+            <PillButton variant="primary" size="sm" disabled={!ready} onClick={save}>Yes, this is my account</PillButton>
+            <PillButton variant="ghost" size="sm" onClick={() => setAsking(false)}>Change</PillButton>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
+
 export const ProfilePanel: React.FC = () => {
   const [data, setData] = useState<ProfileSnapshot>(EMPTY);
   const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
@@ -75,6 +134,7 @@ export const ProfilePanel: React.FC = () => {
     const sent = latest.current;
     const res = await window.saydone?.profile?.update({
       enabled: sent.enabled,
+      mode: sent.mode,
       me: sent.me,
       sites: sent.sites,
       companies: sent.companies.map(({ id, values, bankConsent }) => ({ id, values, bankConsent })),
@@ -138,6 +198,21 @@ export const ProfilePanel: React.FC = () => {
           </div>
           <ToggleSwitch checked={data.enabled} label="Use my profile" onChange={() => change({ enabled: !data.enabled }, true)} />
         </div>
+        <div className="sd-row">
+          <div className="sd-row-main">
+            <span className="sd-row-title">Use SayDone for</span>
+            <span className="sd-row-desc">
+              {data.mode === "business" ? "Documents and forms are filled in for my company" : "Only my personal details are used, never a company's"}
+            </span>
+          </div>
+          <div className="sd-segmented sd-segmented-compact">
+            {(["personal", "business"] as const).map((m) => (
+              <button key={m} type="button" aria-pressed={data.mode === m} className={data.mode === m ? "sd-seg-btn active" : "sd-seg-btn"} onClick={() => change({ mode: m }, true)}>
+                {m === "personal" ? "Personal" : "Business"}
+              </button>
+            ))}
+          </div>
+        </div>
         <Fields groups={PERSON_GROUPS} values={data.me} onChange={(k, v) => change({ me: { ...latest.current.me, [k]: v } })} />
         {error && <FeedbackBanner message={error} />}
         <div className="sd-note">
@@ -150,7 +225,7 @@ export const ProfilePanel: React.FC = () => {
         </div>
       </SurfaceCard>
 
-      {data.companies.map((c, i) => (
+      {data.mode === "business" && data.companies.map((c, i) => (
         <SurfaceCard
           key={c.id}
           title={<><Building2 size={16} strokeWidth={1.6} /> {c.values.name?.trim() || `Company ${i + 1}`}</>}
@@ -167,15 +242,13 @@ export const ProfilePanel: React.FC = () => {
             <input type="checkbox" checked={Boolean(c.bankConsent)} onChange={(e) => setConsent(c, e.target.checked)} />
             <span>
               <strong>Add bank details to my documents</strong>
-              I enter them myself, by my own choice. SayDone asks me twice before it writes them into a document. If I untick this, they are deleted.
+              I enter them myself, by my own choice. I confirm the account number twice. If I untick this, they are deleted.
             </span>
           </label>
           {c.bankConsent && (
-            <Fields
-              groups={[BANK_GROUP]}
+            <BankDetails
               values={c.values}
-              problems={c.problems}
-              onChange={(k, v) => changeCompany(c.id, { values: { ...latest.current.companies.find((x) => x.id === c.id)?.values, [k]: v } })}
+              onSave={(v) => changeCompany(c.id, { values: { ...latest.current.companies.find((x) => x.id === c.id)?.values, ...v } }, true)}
             />
           )}
 
@@ -209,7 +282,7 @@ export const ProfilePanel: React.FC = () => {
         </SurfaceCard>
       ))}
 
-      <div className="profile-actions">
+      {data.mode === "business" && <div className="profile-actions">
         <PillButton
           variant="primary"
           disabled={data.companies.length >= 20}
@@ -217,7 +290,7 @@ export const ProfilePanel: React.FC = () => {
         >
           <Plus size={14} strokeWidth={1.6} /> {data.companies.length ? "Add another company" : "Add my company"}
         </PillButton>
-      </div>
+      </div>}
 
       {data.sites.length > 0 && (
         <SurfaceCard title="Websites that may get my details" subtitle="Remove a site and SayDone asks again there.">

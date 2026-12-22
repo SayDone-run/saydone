@@ -1146,8 +1146,6 @@ export interface AgentResumeState {
   remainingSteps: number;
   toolResultsSoFar: ExecutionResult[];
   lastReplyText: string;
-  /** How many times the person already said yes to the pending call. */
-  approvals?: number;
 }
 
 export interface AgentTurnResult {
@@ -1671,22 +1669,10 @@ export async function resumeAgentTurn(options: {
     summary: resumeState.lastReplyText || `Execute ${pending.name}`,
     payload: putPastedText(pending.arguments, givenText(messages)),
   };
-  const approvals = (resumeState.approvals ?? 0) + 1;
   const extraApproved = options.extraToolDispatcher
     ? await options.extraToolDispatcher(pendingInput, { approvedByUser: true, signal })
     : null;
-  const approvedRes = extraApproved ?? (await engine.dispatch(pendingInput, { approvedByUser: true, approvals, signal }));
-  if (approvedRes.status === "needs_confirm" && approvals < 5) {
-    // Some actions need a second yes: the same call waits again.
-    return {
-      replyText: resumeState.lastReplyText,
-      toolResults,
-      pendingConfirm: approvedRes,
-      steps: 0,
-      stoppedReason: "needs_confirm",
-      resumeState: { ...resumeState, approvals },
-    };
-  }
+  const approvedRes = extraApproved ?? (await engine.dispatch(pendingInput, { approvedByUser: true, signal }));
   toolResults.push(approvedRes);
   messages.push({
     role: "tool",
