@@ -515,7 +515,17 @@ export function checkVisionModelSupport(
 }
 
 export function buildProviderRequest(options: LlmRequestOptions): PreparedHttpRequest {
-  const { config, apiKey, toneMode, messages, tools, systemNote } = options;
+  const { config, apiKey, toneMode, tools } = options;
+  let { messages, systemNote } = options;
+  if (systemNote && isLocalModel(config)) {
+    // Memory changes after every task. In the system prompt it would make a model on this computer
+    // read the whole tool list again each time, so it travels with the request instead.
+    const first = messages.findIndex((m) => m.role === "user" && typeof m.content === "string");
+    if (first >= 0) {
+      messages = messages.map((m, i) => (i === first ? { ...m, content: `${systemNote}\n\n[USER REQUEST]\n${m.content as string}` } : m));
+      systemNote = undefined;
+    }
+  }
   const baseSystemPrompt = options.systemPromptOverride ?? buildSystemPrompt(toneMode);
   const systemPrompt = systemNote ? `${baseSystemPrompt}\n\n${systemNote}` : baseSystemPrompt;
   const url = resolveEndpoint(config.provider, config.baseUrl);
@@ -531,6 +541,7 @@ export function buildProviderRequest(options: LlmRequestOptions): PreparedHttpRe
         options: { num_ctx: 16384 },
         // Hidden reasoning can take minutes on an ordinary processor before the first action.
         think: false,
+        keep_alive: "30m",
         messages: [
           { role: "system", content: systemPrompt },
           ...messages.map(serializeOllamaMessage),

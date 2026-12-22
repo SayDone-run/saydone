@@ -21,6 +21,23 @@ describe("Unified LLM Provider (Ollama + BYOK) & Tool Loop", () => {
     expect((body as { options: { num_ctx: number } }).options.num_ctx).toBeGreaterThanOrEqual(16384);
   });
 
+  it("keeps the start of a local request the same when memory changes", () => {
+    const start = (systemNote: string, provider: "ollama" | "gemini") => {
+      const { body } = buildProviderRequest({
+        config: { provider, model: "m", hasStoredKey: true },
+        apiKey: "k",
+        toneMode: "polite",
+        systemNote,
+        messages: [{ role: "user", content: "Hi" }],
+      });
+      return (body as { messages: Array<{ content: string }> }).messages;
+    };
+    const [a, b] = [start("note one", "ollama"), start("note two", "ollama")];
+    expect(a[0]).toEqual(b[0]);
+    expect(a[1].content).toBe("note one\n\n[USER REQUEST]\nHi");
+    expect(start("note one", "gemini")[0].content).toContain("note one");
+  });
+
   it("sends earlier commands back to Ollama as objects, not strings", () => {
     const { body } = buildProviderRequest({
       config: { provider: "ollama", model: "m", hasStoredKey: false },
