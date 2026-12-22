@@ -471,10 +471,10 @@ export const ExtensionsPanel: React.FC<ExtensionsPanelProps> = ({ previewDemo })
         <div className="settings-card">
           <div className="section-label">
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <Blocks size={13} /> Connected Extensions
+              <Blocks size={13} /> Connected extensions
             </span>
             <span className="prov-badge">
-              {connectedCount} active · {totalTools} tools
+              {connectedCount} active, {totalTools} tool{totalTools === 1 ? "" : "s"}
             </span>
           </div>
 
@@ -518,7 +518,7 @@ export const ExtensionsPanel: React.FC<ExtensionsPanelProps> = ({ previewDemo })
                         {isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                         <span className="ext-server-name">{srv.name}</span>
                         <span className={`ext-status ext-status-${srv.runtime.status}`}>
-                          {srv.runtime.status}
+                          {srv.runtime.status.charAt(0).toUpperCase() + srv.runtime.status.slice(1)}
                         </span>
                       </button>
 
@@ -581,7 +581,7 @@ export const ExtensionsPanel: React.FC<ExtensionsPanelProps> = ({ previewDemo })
                                 <div className="ext-tool-title">
                                   <code>{t.rawName}</code>
                                   {t.detectedWriteRisk ? (
-                                    <span className="ext-pill ext-pill-warn">Write · Confirm</span>
+                                    <span className="ext-pill ext-pill-warn">Asks every time</span>
                                   ) : t.serverClaimedReadOnly ? (
                                     <span
                                       className="ext-pill"
@@ -803,12 +803,12 @@ export const ExtensionsPanel: React.FC<ExtensionsPanelProps> = ({ previewDemo })
         </div>
       </div>
 
-      {/* Right column: Verified Starter List + SayDone as MCP Server */}
+      {/* Right column: Verified Starter List + SayDone as MCP server */}
       <div className="ext-col">
         <div className="settings-card">
           <div className="section-label">
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <Terminal size={13} /> Verified Starter Servers
+              <Terminal size={13} /> Verified starter servers
             </span>
             <span className="prov-badge">5 verified</span>
           </div>
@@ -902,10 +902,10 @@ export const ExtensionsPanel: React.FC<ExtensionsPanelProps> = ({ previewDemo })
         <div className="settings-card">
           <div className="section-label">
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <Server size={13} /> SayDone as MCP Server
+              <Server size={13} /> SayDone as MCP server
             </span>
             <span className="prov-badge">
-              {snapshot.host.running ? "Listening (Local)" : "Off by default"}
+              {snapshot.host.running ? "Listening locally" : "Off by default"}
             </span>
           </div>
 
