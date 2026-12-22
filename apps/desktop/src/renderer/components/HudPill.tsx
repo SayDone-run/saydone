@@ -5,11 +5,11 @@ import { OrbitCoreCanvas } from "./OrbitCoreCanvas";
 
 const STATE_META: Record<OrbitState, { label: string; color: string }> = {
   idle: { label: "Idle", color: "#E5E7EB" },
-  listening: { label: "Listening", color: "#38BDF8" },
-  thinking: { label: "Thinking", color: "#818CF8" },
-  acting: { label: "Acting", color: "#7DD3FC" },
-  confirm: { label: "Confirm", color: "#F59E0B" },
-  done: { label: "Done", color: "#34D399" },
+  listening: { label: "Listening", color: "#F5F5F7" },
+  thinking: { label: "Thinking", color: "#D2D2D7" },
+  acting: { label: "Acting", color: "#D2D2D7" },
+  confirm: { label: "Confirm", color: "#FFFFFF" },
+  done: { label: "Done", color: "#F5F5F7" },
 };
 
 const TIER_LABELS: Record<string, string> = {
@@ -73,10 +73,10 @@ export const HudPill: React.FC<HudPillProps> = ({
                   height: `${Math.max(3, Math.round(amp * 15))}px`,
                   background:
                     session.state === "confirm"
-                      ? "rgba(245, 158, 11, 0.85)"
+                      ? "rgba(255, 255, 255, 0.42)"
                       : session.state === "thinking"
-                        ? "rgba(129, 140, 248, 0.85)"
-                        : "rgba(56, 189, 248, 0.85)",
+                        ? "rgba(255, 255, 255, 0.42)"
+                        : "rgba(255, 255, 255, 0.42)",
                 }}
               />
             ))}

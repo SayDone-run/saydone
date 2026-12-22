@@ -63,7 +63,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                 <Cpu size={13} /> Model Provider (Offline / BYOK)
               </span>
-              <span style={{ color: isOllama ? "#6EE7B7" : "#BAE6FD", fontSize: 10.5 }}>
+              <span style={{ color: isOllama ? "#F5F5F7" : "#D2D2D7", fontSize: 10.5 }}>
                 {isOllama ? "FREE OFFLINE" : "ENCRYPTED LOCAL KEY"}
               </span>
             </div>
@@ -170,7 +170,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
             </div>
 
             <div className="guard-note">
-              <ShieldCheck size={13} color="#34D399" />
+              <ShieldCheck size={13} color="#8E8E93" />
               Always confirm before send, delete, pay, or mutating shell commands.
             </div>
           </div>

@@ -10,11 +10,11 @@ const hex = (h: string): RGB => [
 ];
 
 const PAL: Record<OrbitState, RGB[]> = {
-  idle: [hex("#E5E7EB"), hex("#F8FAFC"), hex("#38BDF8"), hex("#818CF8")],
-  listening: [hex("#38BDF8"), hex("#7DD3FC"), hex("#0EA5E9")],
-  thinking: [hex("#818CF8"), hex("#C084FC"), hex("#A5B4FC")],
-  acting: [hex("#E0F2FE"), hex("#38BDF8"), hex("#BAE6FD")],
-  confirm: [hex("#F59E0B"), hex("#FCD34D"), hex("#FBBF24")],
+  idle: [hex("#E5E7EB"), hex("#F8FAFC"), hex("#F5F5F7"), hex("#D2D2D7")],
+  listening: [hex("#F5F5F7"), hex("#D2D2D7"), hex("#8E8E93")],
+  thinking: [hex("#D2D2D7"), hex("#8E8E93"), hex("#ECEEF0")],
+  acting: [hex("#FFFFFF"), hex("#F5F5F7"), hex("#D2D2D7")],
+  confirm: [hex("#FFFFFF"), hex("#ECEEF0"), hex("#D2D2D7")],
   done: [hex("#F8FAFC"), hex("#E5E7EB")],
 };
 
