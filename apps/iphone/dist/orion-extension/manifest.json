@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "SayDone (iPhone Test)",
+  "version": "0.1.0",
+  "description": "Local Russian & English page control for iPhone browsers (test version, no network or telemetry).",
+  "icons": {
+    "48": "icon-48.png",
+    "128": "icon-128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "saydone-iphone-test@saydone.run",
+      "strict_min_version": "109.0"
+    }
+  }
+}

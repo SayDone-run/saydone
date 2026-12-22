@@ -1,0 +1,13 @@
+{
+  "name": "saydone-iphone",
+  "version": "0.1.0-test.1",
+  "private": true,
+  "type": "module",
+  "description": "SayDone iPhone browser test version (Orion WebExtension + Safari Userscript)",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test:unit": "node --test tests/unit.test.mjs",
+    "test:browser": "NODE_PATH=/usr/local/lib/pnpm/5/node_modules node tests/browser.test.mjs",
+    "test": "npm run build && npm run test:unit && npm run test:browser"
+  }
+}
