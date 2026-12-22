@@ -24,6 +24,7 @@ import {
 } from "../../shared/providers";
 import { COSMIC_VOICES, SUPPORTED_LANGUAGES, TONE_MODES } from "../../shared/voices";
 import { ExtensionsPanel } from "./ExtensionsPanel";
+import { MemoryPanel } from "./MemoryPanel";
 
 interface SettingsDrawerProps {
   settings: AppSettings;
@@ -50,7 +51,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   previewExtensionsDemo,
   onClose,
 }) => {
-  const [activeTab, setActiveTab] = useState<"general" | "extensions">(initialTab);
+  const [activeTab, setActiveTab] = useState<"general" | "extensions" | "memory" | "recordings" | "schedules">(initialTab);
   const [apiKeyDraft, setApiKeyDraft] = useState("");
   const [browserDataCleared, setBrowserDataCleared] = useState(false);
   const activePreset = getProviderPreset(settings.provider.provider);
@@ -61,7 +62,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   const showApiKeyField = activePreset.requiresKey || activePreset.id === "custom";
 
   return (
-    <div className={`settings-drawer ${activeTab === "extensions" ? "settings-drawer-dark" : ""}`} role="region" aria-label="SayDone Settings">
+    <div className={`settings-drawer ${activeTab !== "general" ? "settings-drawer-dark" : ""}`} role="region" aria-label="SayDone Settings">
       <div className="settings-top">
         <div className="settings-heading">
           <span className="settings-title">SayDone Control Center</span>
@@ -86,6 +87,15 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           >
             <Blocks size={12} /> Extensions (MCP)
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "memory"}
+            className={`settings-tab ${activeTab === "memory" ? "active" : ""}`}
+            onClick={() => setActiveTab("memory")}
+          >
+            Memory
+          </button>
         </div>
         <button type="button" className="icon-btn" onClick={onClose} title="Close Settings">
           <X size={15} />
@@ -94,6 +104,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 
       {activeTab === "extensions" ? (
         <ExtensionsPanel previewDemo={previewExtensionsDemo} />
+      ) : activeTab === "memory" ? (
+        <MemoryPanel />
       ) : (
       <div className="settings-grid">
         {/* Left column: Model Provider + OS Permissions */}

@@ -161,6 +161,18 @@ function maybeStartE2eHarness(ipcBridge: DesktopIpcBridge): void {
           out = api.getDryRunPlan();
         } else if (req.url === "/last-instant") {
           out = api.getLastInstantResult();
+        } else if (req.url === "/memory" && req.method === "GET") {
+          out = api.memory.get();
+        } else if (req.url === "/memory/enabled" && req.method === "POST") {
+          out = api.memory.setEnabled(Boolean(body.enabled));
+        } else if (req.url === "/memory/add" && req.method === "POST") {
+          out = api.memory.add(body);
+        } else if (req.url === "/memory/update" && req.method === "POST") {
+          out = api.memory.update(String(body.id ?? ""), body.patch ?? {});
+        } else if (req.url === "/memory/delete" && req.method === "POST") {
+          out = api.memory.delete(String(body.id ?? ""));
+        } else if (req.url === "/memory/clear" && req.method === "POST") {
+          out = api.memory.clear();
         } else if (req.url === "/esc-press" && req.method === "POST") {
           out = { triggered: await api.handleEscPress(Boolean(body.isAutoRepeat)) };
         } else if (req.url === "/resolve-confirm" && req.method === "POST") {

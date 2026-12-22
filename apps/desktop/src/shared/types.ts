@@ -180,6 +180,25 @@ export interface InstantCommandResult {
   dryRun: boolean;
 }
 
+export type MemoryCategory = "preference" | "recent_task" | "app_note";
+
+export interface MemoryEntry {
+  id: string;
+  category: MemoryCategory;
+  title: string;
+  content: string;
+  appName?: string;
+  userApproved: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface MemorySnapshot {
+  enabled: boolean;
+  entries: MemoryEntry[];
+  filePath: string;
+}
+
 export interface DryRunPlanEntry {
   id: string;
   tool: string;
@@ -212,6 +231,22 @@ export interface SayDoneBridge {
   triggerBargeIn(): Promise<VoiceSessionSnapshot>;
   emergencyStop?(): Promise<EmergencyStopEvent>;
   getEmergencyStopStatus?(): Promise<EmergencyStopStatus>;
+  getMemory?(): Promise<MemorySnapshot>;
+  setMemoryEnabled?(enabled: boolean): Promise<MemorySnapshot>;
+  addMemoryEntry?(input: {
+    category: MemoryCategory;
+    title: string;
+    content: string;
+    appName?: string;
+    sourceUrl?: string;
+    userApproved?: boolean;
+  }): Promise<{ ok: boolean; entry?: MemoryEntry; error?: string }>;
+  updateMemoryEntry?(
+    id: string,
+    patch: { title?: string; content?: string; appName?: string },
+  ): Promise<{ ok: boolean; entry?: MemoryEntry; error?: string }>;
+  deleteMemoryEntry?(id: string): Promise<{ ok: boolean; deleted: boolean }>;
+  clearMemory?(): Promise<MemorySnapshot>;
   submitTextCommand(text: string): Promise<VoiceSessionSnapshot>;
   submitAudio(audioBase64: string, mimeType: string): Promise<VoiceSessionSnapshot>;
   updateWaveform(levels: number[]): Promise<void>;

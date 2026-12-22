@@ -32,6 +32,12 @@ const api: SayDoneBridge = {
   triggerBargeIn: () => ipcRenderer.invoke("saydone:trigger-barge-in"),
   emergencyStop: () => ipcRenderer.invoke("saydone:emergency-stop"),
   getEmergencyStopStatus: () => ipcRenderer.invoke("saydone:get-emergency-stop-status"),
+  getMemory: () => ipcRenderer.invoke("saydone:memory-get"),
+  setMemoryEnabled: (enabled: boolean) => ipcRenderer.invoke("saydone:memory-set-enabled", enabled),
+  addMemoryEntry: (input) => ipcRenderer.invoke("saydone:memory-add", input),
+  updateMemoryEntry: (id, patch) => ipcRenderer.invoke("saydone:memory-update", id, patch),
+  deleteMemoryEntry: (id) => ipcRenderer.invoke("saydone:memory-delete", id),
+  clearMemory: () => ipcRenderer.invoke("saydone:memory-clear"),
   submitTextCommand: (text: string) =>
     ipcRenderer.invoke("saydone:submit-command", text),
   submitAudio: (audioBase64: string, mimeType: string) =>

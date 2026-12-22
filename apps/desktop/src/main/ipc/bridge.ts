@@ -24,6 +24,7 @@ import {
   executeInstantCommand,
   parseInstantCommand,
 } from "../control/instantCommands";
+import { LocalMemoryStore } from "../memory/localMemory";
 import {
   EmergencyStopController,
   releaseLinuxModifierKeys,
@@ -101,6 +102,7 @@ export class DesktopIpcBridge {
   private pendingResume: AgentResumeState | null = null;
   private emergencyStopCtrl: EmergencyStopController;
   private dryRunCtrl = new DryRunController();
+  private memoryStore: LocalMemoryStore;
   private lastInstantResult: {
     matched: boolean;
     kind: string;
@@ -126,6 +128,10 @@ export class DesktopIpcBridge {
     this.isHotkeyRegistered = isHotkeyRegistered ?? (() => true);
     this.loadPersistedState();
     this.overlayManager?.setEnabled(this.settings.followActiveTarget);
+
+    this.memoryStore = new LocalMemoryStore(
+      path.join(app.getPath("userData"), "saydone-memory.json"),
+    );
 
     const chromeProfileDir =
       process.env.SAYDONE_CHROME_PROFILE ||
@@ -339,6 +345,20 @@ export class DesktopIpcBridge {
     ipcMain.handle("saydone:get-emergency-stop-status", () =>
       this.emergencyStopCtrl.getStatus(),
     );
+    ipcMain.handle("saydone:memory-get", () => this.memoryStore.getSnapshot());
+    ipcMain.handle("saydone:memory-set-enabled", (_e, enabled: boolean) =>
+      this.memoryStore.setEnabled(enabled),
+    );
+    ipcMain.handle("saydone:memory-add", (_e, input) =>
+      this.memoryStore.addEntry(input),
+    );
+    ipcMain.handle("saydone:memory-update", (_e, id: string, patch) =>
+      this.memoryStore.updateEntry(id, patch),
+    );
+    ipcMain.handle("saydone:memory-delete", (_e, id: string) =>
+      this.memoryStore.deleteEntry(id),
+    );
+    ipcMain.handle("saydone:memory-clear", () => this.memoryStore.clearAll());
     ipcMain.handle("saydone:set-orbit-state", (_e, state: OrbitState) =>
       this.pipeline.setState(state),
     );
@@ -570,7 +590,10 @@ export class DesktopIpcBridge {
           apiKey,
           toneMode: this.settings.toneMode,
           messages: [{ role: "user", content: text }],
-          systemNote: this.dryRunCtrl.isEnabled() ? DRY_RUN_SYSTEM_NOTE : undefined,
+          systemNote: [
+            this.dryRunCtrl.isEnabled() ? DRY_RUN_SYSTEM_NOTE : "",
+            this.memoryStore.buildPromptContext(),
+          ].filter(Boolean).join("\n\n") || undefined,
           signal,
           onStatus: (status) => {
             if (!signal.aborted) {
@@ -617,6 +640,14 @@ export class DesktopIpcBridge {
       }
 
       const reply = turn.replyText.trim() || "Completed via native OS engine.";
+      if (this.memoryStore.isEnabled() && !this.dryRunCtrl.isEnabled()) {
+        this.memoryStore.addEntry({
+          category: "recent_task",
+          title: text.slice(0, 60),
+          content: `${text.slice(0, 120)} -> ${reply.slice(0, 160)}`,
+          userApproved: false,
+        });
+      }
       return this.finishWithTts(reply);
     } catch (err) {
       if (signal.aborted || !this.emergencyStopCtrl.isEpochCurrent(epoch)) return this.pipeline.getSnapshot();
@@ -745,6 +776,15 @@ export class DesktopIpcBridge {
       getEmergencyStopStatus: () => this.emergencyStopCtrl.getStatus(),
       getDryRunPlan: () => this.dryRunCtrl.getPlan(),
       getLastInstantResult: () => this.lastInstantResult,
+      memory: {
+        get: () => this.memoryStore.getSnapshot(),
+        setEnabled: (enabled: boolean) => this.memoryStore.setEnabled(enabled),
+        add: (input: Parameters<LocalMemoryStore["addEntry"]>[0]) => this.memoryStore.addEntry(input),
+        update: (id: string, patch: Parameters<LocalMemoryStore["updateEntry"]>[1]) => this.memoryStore.updateEntry(id, patch),
+        delete: (id: string) => this.memoryStore.deleteEntry(id),
+        clear: () => this.memoryStore.clearAll(),
+        buildPromptContext: () => this.memoryStore.buildPromptContext(),
+      },
       handleEscPress: (isAutoRepeat = false) => this.emergencyStopCtrl.handleEscPress(isAutoRepeat),
       resolveConfirm: async (id: string, approved: boolean) => {
         if (!this.pendingTool || this.pendingTool.id !== id) {
