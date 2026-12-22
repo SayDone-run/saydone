@@ -38,6 +38,12 @@ const api: SayDoneBridge = {
   updateMemoryEntry: (id, patch) => ipcRenderer.invoke("saydone:memory-update", id, patch),
   deleteMemoryEntry: (id) => ipcRenderer.invoke("saydone:memory-delete", id),
   clearMemory: () => ipcRenderer.invoke("saydone:memory-clear"),
+  getRecordings: () => ipcRenderer.invoke("saydone:recordings-get"),
+  startRecording: () => ipcRenderer.invoke("saydone:recordings-start"),
+  stopRecording: (name, description) => ipcRenderer.invoke("saydone:recordings-stop", name, description),
+  cancelRecording: () => ipcRenderer.invoke("saydone:recordings-cancel"),
+  deleteRecording: (id) => ipcRenderer.invoke("saydone:recordings-delete", id),
+  replayRecording: (id, params) => ipcRenderer.invoke("saydone:recordings-replay", id, params),
   submitTextCommand: (text: string) =>
     ipcRenderer.invoke("saydone:submit-command", text),
   submitAudio: (audioBase64: string, mimeType: string) =>

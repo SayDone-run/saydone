@@ -26,6 +26,11 @@ import {
 } from "../control/instantCommands";
 import { LocalMemoryStore } from "../memory/localMemory";
 import {
+  BrowserRecorderStore,
+  replayBrowserRecording,
+  type ReplayPauseState,
+} from "../workflows/recorder";
+import {
   EmergencyStopController,
   releaseLinuxModifierKeys,
 } from "../control/emergencyStop";
@@ -100,9 +105,11 @@ export class DesktopIpcBridge {
   private overlayManager?: TargetOverlayManager;
   private pendingTool: ToolCallInput | null = null;
   private pendingResume: AgentResumeState | null = null;
+  private pendingReplay: ReplayPauseState | null = null;
   private emergencyStopCtrl: EmergencyStopController;
   private dryRunCtrl = new DryRunController();
   private memoryStore: LocalMemoryStore;
+  private recorderStore: BrowserRecorderStore;
   private lastInstantResult: {
     matched: boolean;
     kind: string;
@@ -131,6 +138,9 @@ export class DesktopIpcBridge {
 
     this.memoryStore = new LocalMemoryStore(
       path.join(app.getPath("userData"), "saydone-memory.json"),
+    );
+    this.recorderStore = new BrowserRecorderStore(
+      path.join(app.getPath("userData"), "saydone-recordings.json"),
     );
 
     const chromeProfileDir =
@@ -181,6 +191,7 @@ export class DesktopIpcBridge {
       clearPendingConfirm: () => {
         this.pendingTool = null;
         this.pendingResume = null;
+        this.pendingReplay = null;
       },
       abortBrowserActions: () => {
         this.browserEngine.abortCurrentAction();
@@ -359,6 +370,18 @@ export class DesktopIpcBridge {
       this.memoryStore.deleteEntry(id),
     );
     ipcMain.handle("saydone:memory-clear", () => this.memoryStore.clearAll());
+    ipcMain.handle("saydone:recordings-get", () => this.recorderStore.getStatus());
+    ipcMain.handle("saydone:recordings-start", () => this.recorderStore.startRecording());
+    ipcMain.handle("saydone:recordings-stop", (_e, name: string, description?: string) =>
+      this.recorderStore.stopAndSave(name, description),
+    );
+    ipcMain.handle("saydone:recordings-cancel", () => this.recorderStore.cancelRecording());
+    ipcMain.handle("saydone:recordings-delete", (_e, id: string) =>
+      this.recorderStore.deleteRecording(id),
+    );
+    ipcMain.handle("saydone:recordings-replay", (_e, id: string, params?: Record<string, string>) =>
+      this.runRecordingReplay(id, params),
+    );
     ipcMain.handle("saydone:set-orbit-state", (_e, state: OrbitState) =>
       this.pipeline.setState(state),
     );
@@ -415,6 +438,30 @@ export class DesktopIpcBridge {
             approved ? "Approved external MCP action." : "Denied external MCP action.",
           );
         }
+
+        if (this.pendingReplay && this.pendingReplay.pendingAction.id === id) {
+          const replayState = this.pendingReplay;
+          this.pendingReplay = null;
+          if (!approved) {
+            this.pipeline.setPendingConfirm(null);
+            return this.pipeline.markDone("Replay cancelled — nothing was sent or changed.");
+          }
+          this.pipeline.setPendingConfirm(null);
+          this.pipeline.setState("acting");
+          const res = await this.runRecordingReplay(
+            replayState.recordingId,
+            replayState.params,
+            replayState.nextStepIndex,
+            true,
+          );
+          if (res.status === "needs_confirm") return this.pipeline.getSnapshot();
+          return this.pipeline.markDone(
+            res.status === "completed"
+              ? `Replayed ${res.completedSteps}/${res.totalSteps} step(s).`
+              : res.error ?? `Replay ${res.status}.`,
+          );
+        }
+
         if (!this.pendingTool || this.pendingTool.id !== id) {
           this.pipeline.setPendingConfirm(null);
           this.pendingResume = null;
@@ -542,6 +589,55 @@ export class DesktopIpcBridge {
 
   public triggerEmergencyStop(source: "double_esc" | "button" | "instant_command" | "api" = "api") {
     return this.emergencyStopCtrl.trigger(source);
+  }
+
+  public async runRecordingReplay(
+    recordingId: string,
+    params: Record<string, string> = {},
+    startIndex = 0,
+    approvedCurrentStep = false,
+  ) {
+    const rec = this.recorderStore.getRecording(recordingId);
+    if (!rec) {
+      return {
+        status: "error" as const,
+        recordingId,
+        completedSteps: 0,
+        totalSteps: 0,
+        error: "Recording not found.",
+      };
+    }
+    const epoch = this.emergencyStopCtrl.getEpoch();
+    this.activeCommandEpoch = epoch;
+    this.pipeline.setTranscript(`Replay: ${rec.name}`);
+    this.pipeline.setState("acting");
+    const res = await replayBrowserRecording({
+      recording: rec,
+      params,
+      startIndex,
+      approvedCurrentStep,
+      engine: this.engine,
+      browserEngine: this.browserEngine,
+      isAborted: () => !this.emergencyStopCtrl.isEpochCurrent(epoch),
+    });
+    if (res.status === "needs_confirm" && res.pendingAction && typeof res.nextStepIndex === "number") {
+      this.pendingReplay = {
+        recordingId,
+        params,
+        nextStepIndex: res.nextStepIndex,
+        pendingAction: res.pendingAction,
+      };
+      this.pipeline.setPendingConfirm({
+        id: res.pendingAction.id,
+        action: res.pendingAction,
+        createdAt: Date.now(),
+      });
+    } else if (res.status === "completed") {
+      this.pipeline.markDone(`Replayed ${res.completedSteps}/${res.totalSteps} step(s).`);
+    } else if (res.status !== "aborted") {
+      this.pipeline.markDone(res.error ?? `Replay ${res.status}.`);
+    }
+    return res;
   }
 
   private async handleCommand(text: string): Promise<VoiceSessionSnapshot> {
@@ -776,6 +872,18 @@ export class DesktopIpcBridge {
       getEmergencyStopStatus: () => this.emergencyStopCtrl.getStatus(),
       getDryRunPlan: () => this.dryRunCtrl.getPlan(),
       getLastInstantResult: () => this.lastInstantResult,
+      recordings: {
+        get: () => this.recorderStore.getStatus(),
+        start: () => this.recorderStore.startRecording(),
+        recordStep: (step: Parameters<BrowserRecorderStore["recordStep"]>[0], currentUrl?: string) =>
+          this.recorderStore.recordStep(step, currentUrl),
+        stopAndSave: (name: string, description?: string) =>
+          this.recorderStore.stopAndSave(name, description),
+        save: (input: Parameters<BrowserRecorderStore["saveRecording"]>[0]) =>
+          this.recorderStore.saveRecording(input),
+        delete: (id: string) => this.recorderStore.deleteRecording(id),
+        replay: (id: string, params?: Record<string, string>) => this.runRecordingReplay(id, params),
+      },
       memory: {
         get: () => this.memoryStore.getSnapshot(),
         setEnabled: (enabled: boolean) => this.memoryStore.setEnabled(enabled),
@@ -787,6 +895,18 @@ export class DesktopIpcBridge {
       },
       handleEscPress: (isAutoRepeat = false) => this.emergencyStopCtrl.handleEscPress(isAutoRepeat),
       resolveConfirm: async (id: string, approved: boolean) => {
+        if (this.pendingReplay && this.pendingReplay.pendingAction.id === id) {
+          const replayState = this.pendingReplay;
+          this.pendingReplay = null;
+          if (!approved) {
+            this.pipeline.setPendingConfirm(null);
+            return this.pipeline.markDone("Replay cancelled — nothing was sent or changed.");
+          }
+          this.pipeline.setPendingConfirm(null);
+          this.pipeline.setState("acting");
+          await this.runRecordingReplay(replayState.recordingId, replayState.params, replayState.nextStepIndex, true);
+          return this.pipeline.getSnapshot();
+        }
         if (!this.pendingTool || this.pendingTool.id !== id) {
           this.pipeline.setPendingConfirm(null);
           this.pendingResume = null;

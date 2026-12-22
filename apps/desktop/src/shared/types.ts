@@ -193,6 +193,56 @@ export interface MemoryEntry {
   updatedAt: number;
 }
 
+export type RecordedStepAction = "navigate" | "click" | "type" | "scroll";
+
+export interface RecordedElementLocator {
+  tag?: string;
+  role?: string;
+  label?: string;
+  selector?: string;
+  type?: string;
+  isPassword?: boolean;
+}
+
+export interface RecordedBrowserStep {
+  id: string;
+  action: RecordedStepAction;
+  url?: string;
+  text?: string;
+  pressEnter?: boolean;
+  direction?: "down" | "up" | "left" | "right" | "top" | "bottom";
+  amount?: number;
+  locator?: RecordedElementLocator;
+  recordedAt: number;
+}
+
+export interface BrowserRecording {
+  id: string;
+  name: string;
+  description?: string;
+  parameters: string[];
+  steps: RecordedBrowserStep[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface RecordingStatusSnapshot {
+  isRecording: boolean;
+  activeStepCount: number;
+  startedAt: number | null;
+  recordings: BrowserRecording[];
+}
+
+export interface ReplayResult {
+  status: "completed" | "needs_confirm" | "blocked" | "aborted" | "error";
+  recordingId: string;
+  completedSteps: number;
+  totalSteps: number;
+  nextStepIndex?: number;
+  pendingAction?: ProposedAction;
+  error?: string;
+}
+
 export interface MemorySnapshot {
   enabled: boolean;
   entries: MemoryEntry[];
@@ -247,6 +297,12 @@ export interface SayDoneBridge {
   ): Promise<{ ok: boolean; entry?: MemoryEntry; error?: string }>;
   deleteMemoryEntry?(id: string): Promise<{ ok: boolean; deleted: boolean }>;
   clearMemory?(): Promise<MemorySnapshot>;
+  getRecordings?(): Promise<RecordingStatusSnapshot>;
+  startRecording?(): Promise<RecordingStatusSnapshot>;
+  stopRecording?(name: string, description?: string): Promise<{ ok: boolean; recording?: BrowserRecording; error?: string }>;
+  cancelRecording?(): Promise<RecordingStatusSnapshot>;
+  deleteRecording?(id: string): Promise<{ ok: boolean; deleted: boolean }>;
+  replayRecording?(id: string, params?: Record<string, string>): Promise<ReplayResult>;
   submitTextCommand(text: string): Promise<VoiceSessionSnapshot>;
   submitAudio(audioBase64: string, mimeType: string): Promise<VoiceSessionSnapshot>;
   updateWaveform(levels: number[]): Promise<void>;

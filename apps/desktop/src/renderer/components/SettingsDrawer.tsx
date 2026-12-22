@@ -25,6 +25,7 @@ import {
 import { COSMIC_VOICES, SUPPORTED_LANGUAGES, TONE_MODES } from "../../shared/voices";
 import { ExtensionsPanel } from "./ExtensionsPanel";
 import { MemoryPanel } from "./MemoryPanel";
+import { RecordingsPanel } from "./RecordingsPanel";
 
 interface SettingsDrawerProps {
   settings: AppSettings;
@@ -96,6 +97,15 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           >
             Memory
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "recordings"}
+            className={`settings-tab ${activeTab === "recordings" ? "active" : ""}`}
+            onClick={() => setActiveTab("recordings")}
+          >
+            Recordings
+          </button>
         </div>
         <button type="button" className="icon-btn" onClick={onClose} title="Close Settings">
           <X size={15} />
@@ -106,6 +116,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
         <ExtensionsPanel previewDemo={previewExtensionsDemo} />
       ) : activeTab === "memory" ? (
         <MemoryPanel />
+      ) : activeTab === "recordings" ? (
+        <RecordingsPanel />
       ) : (
       <div className="settings-grid">
         {/* Left column: Model Provider + OS Permissions */}

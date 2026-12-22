@@ -173,6 +173,20 @@ function maybeStartE2eHarness(ipcBridge: DesktopIpcBridge): void {
           out = api.memory.delete(String(body.id ?? ""));
         } else if (req.url === "/memory/clear" && req.method === "POST") {
           out = api.memory.clear();
+        } else if (req.url === "/recordings" && req.method === "GET") {
+          out = api.recordings.get();
+        } else if (req.url === "/recordings/start" && req.method === "POST") {
+          out = api.recordings.start();
+        } else if (req.url === "/recordings/step" && req.method === "POST") {
+          out = api.recordings.recordStep(body.step, body.currentUrl);
+        } else if (req.url === "/recordings/stop" && req.method === "POST") {
+          out = api.recordings.stopAndSave(String(body.name ?? ""), body.description);
+        } else if (req.url === "/recordings/save" && req.method === "POST") {
+          out = api.recordings.save(body);
+        } else if (req.url === "/recordings/delete" && req.method === "POST") {
+          out = api.recordings.delete(String(body.id ?? ""));
+        } else if (req.url === "/recordings/replay" && req.method === "POST") {
+          out = await api.recordings.replay(String(body.id ?? ""), body.params ?? {});
         } else if (req.url === "/esc-press" && req.method === "POST") {
           out = { triggered: await api.handleEscPress(Boolean(body.isAutoRepeat)) };
         } else if (req.url === "/resolve-confirm" && req.method === "POST") {
