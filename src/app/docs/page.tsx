@@ -4,45 +4,43 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { JsonLd } from "@/components/JsonLd";
 import { SITE } from "@/data/site";
+import { AVAILABLE_FEATURES, SOON_FEATURES, SOON_TEXT, isAvailable } from "@/data/features";
 
 export const metadata: Metadata = {
-  title: "Docs & 1-Minute Quick Start — SayDone",
+  title: "Docs & Quick Start — SayDone",
   description:
-    "Set up SayDone in 60 seconds: connect OpenAI, Claude, Grok, Gemini, DeepSeek, or local Ollama, configure Chat-Header Lock for messengers, record Show Once macros, and enable Screen Watcher.",
+    "Set up SayDone: choose a model (Ollama, LM Studio, Gemini, Groq, OpenRouter, GitHub Models, OpenAI, Claude, xAI Grok or a custom URL), pick a voice and tone, and control Chrome, apps and files by voice. See what works today and what is coming soon.",
   alternates: { canonical: `${SITE.url}/docs` },
 };
 
 const howToJsonLd = {
   "@context": "https://schema.org",
   "@type": "HowTo",
-  name: "How to set up SayDone voice operating layer in 1 minute",
+  name: "How to set up SayDone",
   step: [
-    { "@type": "HowToStep", name: "Install SayDone", text: "Download SayDone .dmg for macOS or .exe for Windows and grant native Accessibility permission." },
-    { "@type": "HowToStep", name: "Connect any AI model or local Ollama", text: "Add an API key for OpenAI, Claude, Grok, Gemini, or DeepSeek — or select local Ollama at http://localhost:11434 for $0 offline operation." },
-    { "@type": "HowToStep", name: "Pick a cosmic voice and tone", text: "Select from 10 cosmic voices (such as Nova or Zenith) and set Polite, Direct, or Unfiltered mode." },
-    { "@type": "HowToStep", name: "Speak naturally", text: "Use voice commands, Show Once macros, or Screen Watcher alerts with Hardware Safety Gate confirmations." },
+    { "@type": "HowToStep", name: "Get SayDone", text: "Public installers are coming soon. Until then, the source code is on GitHub." },
+    { "@type": "HowToStep", name: "Choose a model", text: "Pick Ollama or LM Studio on your computer, a free cloud tier such as Google Gemini or Groq, or add your own OpenAI, Claude or xAI Grok key. Keys are encrypted with your operating system's secure storage." },
+    { "@type": "HowToStep", name: "Pick a voice and tone", text: "Replies use your system voice, or one of 10 cosmic voices with your own OpenAI key. Choose Polite, Direct or Unfiltered tone." },
+    { "@type": "HowToStep", name: "Speak or type a task", text: "Ask SayDone to work in Chrome, open apps or organize files. Approve or cancel on the confirmation card before anything is sent, deleted or paid." },
   ],
 };
 
-const CONFIG_TOML = [
-  "# Example ~/.saydone/config.toml (local-first defaults)",
-  "[model]",
-  "provider = \"ollama\"               # openai | anthropic | xai | gemini | deepseek | ollama",
-  "base_url = \"http://127.0.0.1:11434\"",
-  "name = \"qwen2.5:14b\"",
-  "",
-  "[voice]",
-  "profile = \"nova\"                  # lyra | nova | vega | astra | kael | orion | zenith ...",
-  "tone = \"direct\"                   # polite | direct | unfiltered",
-  "barge_in_ms = 150",
-  "",
-  "[safety]",
-  "chat_header_lock = true",
-  "mask_password_fields = true",
-  "kill_switch = \"DoubleEsc\"",
+const PROVIDERS = [
+  "# Built-in provider presets (choose in Settings)",
+  "ollama        http://127.0.0.1:11434                 qwen2.5:7b",
+  "lmstudio      http://127.0.0.1:1234/v1               local-model",
+  "gemini        generativelanguage.googleapis.com      gemini-3.1-flash-lite   # tested end to end",
+  "groq          api.groq.com/openai/v1                 llama-3.3-70b-versatile",
+  "openrouter    openrouter.ai/api/v1                   meta-llama/llama-3.3-70b-instruct:free",
+  "github        models.inference.ai.azure.com          gpt-4o-mini",
+  "openai        api.openai.com/v1                      gpt-4o",
+  "anthropic     api.anthropic.com/v1                   claude-sonnet-4-5",
+  "xai           api.x.ai/v1                            grok-3",
+  "custom        any OpenAI-compatible URL",
 ].join("\n");
 
 export default function DocsPage() {
+  const installers = isAvailable("installers");
   return (
     <main>
       <JsonLd data={howToJsonLd} />
@@ -51,11 +49,10 @@ export default function DocsPage() {
       <section className="page-hero">
         <div className="wrap">
           <span className="eyebrow">Documentation and quick start</span>
-          <h1 className="page-title">Up and running in sixty seconds.</h1>
+          <h1 className="page-title">Up and running, step by step.</h1>
           <p className="page-lead">
-            Connect any cloud model or local Ollama, enable 4-tier background OS
-            control, and start running parallel tasks, Screen Watcher alerts, and
-            Show Once voice macros.
+            Choose a model, pick a voice and tone, and let SayDone work in Chrome,
+            your apps and your files. It asks before anything is sent, deleted or paid.
           </p>
         </div>
       </section>
@@ -63,12 +60,12 @@ export default function DocsPage() {
       <section className="section">
         <div className="wrap">
           <span className="eyebrow">Quick start</span>
-          <h2 className="section-h2">Four steps from download to full-duplex control.</h2>
+          <h2 className="section-h2">Four steps from setup to voice control.</h2>
           <div className="grid-2" style={{ marginTop: "32px" }}>
-            <article className="panel"><div><div className="meta-quiet" style={{ marginBottom: "10px" }}>Step 1</div><h3 className="panel-title">Install &amp; Grant Accessibility</h3><p className="panel-body">Install the native macOS <code>.dmg</code> or Windows <code>.exe</code>. Grant Accessibility (macOS) or UI Automation (Windows) so SayDone can operate apps in the background without moving your mouse cursor.</p></div></article>
-            <article className="panel"><div><div className="meta-quiet" style={{ marginBottom: "10px" }}>Step 2</div><h3 className="panel-title">Choose Your Model (Zero Lock-In)</h3><p className="panel-body">Enter an API key for OpenAI, Anthropic Claude, xAI Grok, Google Gemini, or DeepSeek — stored only in your OS keychain — or pick local <strong>Ollama / LM Studio</strong> for 100% offline $0 operation.</p></div></article>
-            <article className="panel"><div><div className="meta-quiet" style={{ marginBottom: "10px" }}>Step 3</div><h3 className="panel-title">Select Voice &amp; Character</h3><p className="panel-body">Pick any of the 10 cosmic voices (Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Atlas, Kronos, Solon) or clone your own voice locally. Toggle Polite, Direct, or Unfiltered tone anytime.</p></div></article>
-            <article className="panel"><div><div className="meta-quiet" style={{ marginBottom: "10px" }}>Step 4</div><h3 className="panel-title">Android Phone Remote (Planned)</h3><p className="panel-body">An Android app that pairs with your computer by QR code over an end-to-end encrypted connection is planned. It is not available yet.</p></div></article>
+            <article className="panel"><div><div className="meta-quiet" style={{ marginBottom: "10px" }}>Step 1</div><h3 className="panel-title">Get SayDone</h3><p className="panel-body">{installers ? <>Download the installer for macOS, Windows or Linux from <Link href="/download" style={{ textDecoration: "underline" }}>Download</Link>.</> : <>Public installers for macOS, Windows and Linux are {SOON_TEXT.toLowerCase()}. The source code is on <a href={SITE.githubUrl} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline" }}>GitHub</a>.</>} On macOS, allow microphone access when asked.</p></div></article>
+            <article className="panel"><div><div className="meta-quiet" style={{ marginBottom: "10px" }}>Step 2</div><h3 className="panel-title">Choose Your Model</h3><p className="panel-body">Pick <strong>Ollama</strong> or <strong>LM Studio</strong> on your computer, a free cloud tier (Google Gemini, Groq, OpenRouter, GitHub Models), or your own OpenAI, Claude or xAI Grok key. Keys are encrypted with your operating system&apos;s secure storage. Multi-step commands were tested with the free Gemini tier; the others are supported but not yet tested end to end.</p></div></article>
+            <article className="panel"><div><div className="meta-quiet" style={{ marginBottom: "10px" }}>Step 3</div><h3 className="panel-title">Pick a Voice &amp; Tone</h3><p className="panel-body">Without extra setup, SayDone answers through your system voice (macOS <code>say</code>, Windows speech, or espeak-ng / speech-dispatcher on Linux). With your own OpenAI key, choose one of the 10 cosmic voices (Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Atlas, Kronos, Solon). Set Polite, Direct or Unfiltered tone anytime. Speech recognition uses your OpenAI or Groq key, or a <code>whisper-cli</code> you install yourself.</p></div></article>
+            <article className="panel"><div><div className="meta-quiet" style={{ marginBottom: "10px" }}>Step 4</div><h3 className="panel-title">Ask, Then Approve</h3><p className="panel-body">Press <code>Alt+Space</code> (<code>Option+Space</code> on Mac) to open SayDone and ask for a task: &ldquo;Open the pricing page and read me the plans&rdquo;, &ldquo;Group my tabs&rdquo;, &ldquo;Sort my Downloads folder&rdquo;. Before sending, deleting or paying, SayDone shows a confirmation card and continues from the same step after you approve.</p></div></article>
           </div>
         </div>
       </section>
@@ -76,20 +73,31 @@ export default function DocsPage() {
       <section className="section">
         <div className="wrap">
           <span className="eyebrow">Model configuration</span>
-          <h2 className="section-h2">Local Ollama or any frontier provider.</h2>
-          <p className="section-sub">Switch providers per task or keep everything strictly on localhost.</p>
-          <pre className="code-block">{CONFIG_TOML}</pre>
+          <h2 className="section-h2">Local models or your own provider.</h2>
+          <p className="section-sub">Choose a preset in Settings, or point SayDone at any OpenAI-compatible URL.</p>
+          <pre className="code-block">{PROVIDERS}</pre>
         </div>
       </section>
 
       <section className="section">
         <div className="wrap">
-          <span className="eyebrow">Power workflows</span>
+          <span className="eyebrow">Feature status</span>
+          <h2 className="section-h2">What works today and what is coming soon.</h2>
+          <div className="grid-2" style={{ marginTop: "32px" }}>
+            <article className="panel"><div><h3 className="panel-title">Works today</h3><ul className="panel-body" style={{ paddingLeft: "18px", margin: 0 }}>{AVAILABLE_FEATURES.map((f) => <li key={f.label}>{f.label}</li>)}</ul></div></article>
+            <article className="panel"><div><h3 className="panel-title">{SOON_TEXT}</h3><ul className="panel-body" style={{ paddingLeft: "18px", margin: 0 }}>{SOON_FEATURES.map((f) => <li key={f.label}>{f.label}</li>)}</ul></div></article>
+          </div>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="wrap">
+          <span className="eyebrow">Power workflows · {SOON_TEXT}</span>
           <h2 className="section-h2">Show Once Macros, Screen Watcher &amp; Parallel Tasks.</h2>
           <div className="grid-3" style={{ marginTop: "32px" }}>
-            <article className="panel"><div><h3 className="panel-title">Show Once → Voice Macro</h3><p className="panel-body">Say &ldquo;Record macro: Weekly Export.&rdquo; Perform the click or app sequence once. SayDone stores the semantic AX/UIA steps in local SQLite so you can replay it by voice or on a cron schedule.</p></div></article>
-            <article className="panel"><div><h3 className="panel-title">Screen Watcher</h3><p className="panel-body">Say &ldquo;Tell me out loud when the build finishes, when Alex replies in Slack, or when the chart crosses 95k.&rdquo; SayDone watches only the target region locally and speaks only on trigger.</p></div></article>
-            <article className="panel"><div><h3 className="panel-title">Messenger Safety Setup</h3><p className="panel-body">WhatsApp, Telegram, Viber, iMessage, Slack, and Discord run with Chat-Header Lock enabled by default. Learn more on our <Link href="/security" style={{ textDecoration: "underline" }}>Security page</Link>.</p></div></article>
+            <article className="panel"><div><h3 className="panel-title">Show Once → Voice Macro</h3><p className="panel-body">Planned: show SayDone a click sequence once and replay it by voice or on a schedule. {SOON_TEXT}.</p></div></article>
+            <article className="panel"><div><h3 className="panel-title">Screen Watcher</h3><p className="panel-body">Planned: &ldquo;Tell me out loud when the build finishes.&rdquo; SayDone would watch only the region you choose and speak on the trigger. {SOON_TEXT}.</p></div></article>
+            <article className="panel"><div><h3 className="panel-title">Messenger Safety</h3><p className="panel-body">Planned: messenger sending with Chat-Header Lock. {SOON_TEXT}. Read how today&apos;s protections work on the <Link href="/security" style={{ textDecoration: "underline" }}>Security page</Link>.</p></div></article>
           </div>
         </div>
       </section>

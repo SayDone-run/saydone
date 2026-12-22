@@ -1,10 +1,13 @@
 /* eslint-disable @next/next/no-img-element */
+import { Soon } from "./Soon";
+import type { FeatureId } from "@/data/features";
+
 export function TierGlassBand() {
-  const tiers = [
-    ["01", "Accessibility · UI Automation"],
-    ["02", "Background browser control"],
-    ["03", "Local shell"],
-    ["04", "Smart Vision fallback"],
+  const tiers: [string, string, FeatureId | null][] = [
+    ["01", "Accessibility · UI Automation", "nativeAppControl"],
+    ["02", "Background browser control", null],
+    ["03", "Local shell", null],
+    ["04", "Smart Vision fallback", "screenVision"],
   ];
   return (
     <section className="glass-art-band" aria-label="4-Tier Native OS Layer">
@@ -39,8 +42,8 @@ export function TierGlassBand() {
           <span className="glass-art-kicker">Four-tier native OS layer</span>
           <h2 className="glass-art-title">Four layers. One voice.</h2>
           <ol className="glass-art-tiers">
-            {tiers.map(([n, t]) => (
-              <li key={n}><span>{n}</span>{t}</li>
+            {tiers.map(([n, t, f]) => (
+              <li key={n}><span>{n}</span>{t}{f && <Soon id={f} />}</li>
             ))}
           </ol>
         </div>

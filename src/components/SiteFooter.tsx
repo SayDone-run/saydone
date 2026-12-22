@@ -36,10 +36,10 @@ export function SiteFooter() {
           <div className="prism-right">
             <h2>The Voice OS For Your Computer</h2>
             <p>
-              Autonomous · Local-first · Cross-platform · Runs every model, every messenger, every workflow.
+              Open source · Your model · Asks before it acts · Mac, Windows and Linux.
             </p>
             <Link href="/download" className="btn-cta-final">
-              Download Free →
+              Get SayDone Free →
             </Link>
           </div>
         </div>
@@ -59,14 +59,14 @@ export function SiteFooter() {
               </span>
             </div>
             <p style={{ fontSize: "14px", lineHeight: 1.6, color: "var(--ink-2)", maxWidth: "300px" }}>
-              Open-source MIT voice operating layer for macOS, Windows, and Linux. 0 bytes telemetry.
+              Open-source MIT voice operating layer for macOS, Windows, and Linux. Open preview.
             </p>
           </div>
 
           <div className="foot-col">
             <div className="foot-col-title">Product</div>
             <ul>
-              <li><Link href="/download">Download (.dmg · .exe)</Link></li>
+              <li><Link href="/download">Download</Link></li>
               <li><Link href="/voices">10 Cosmic Voices</Link></li>
               <li><Link href="/docs">Docs &amp; Quick Start</Link></li>
               <li><Link href="/security">Security &amp; Safety Gate</Link></li>
@@ -79,9 +79,9 @@ export function SiteFooter() {
             <ul>
               <li><Link href="/use-cases/mac-voice-control">macOS Voice Control</Link></li>
               <li><Link href="/use-cases/windows-voice-control">Windows Voice Control</Link></li>
-              <li><Link href="/use-cases/phone-remote">Android (planned)</Link></li>
-              <li><Link href="/use-cases/messengers">Safe Messengers</Link></li>
-              <li><Link href="/use-cases/local-ollama-voice-ai">Offline Ollama AI</Link></li>
+              <li><Link href="/use-cases/phone-remote">Android (coming soon)</Link></li>
+              <li><Link href="/use-cases/messengers">Safe Messengers (coming soon)</Link></li>
+              <li><Link href="/use-cases/local-ollama-voice-ai">Local Ollama AI</Link></li>
             </ul>
           </div>
 

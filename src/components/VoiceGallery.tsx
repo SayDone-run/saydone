@@ -11,7 +11,7 @@ export function VoiceGallery() {
   return (
     <div>
       <p className="meta-quiet" style={{ margin: "0 0 20px" }}>
-        48 kHz studio mastered · {VOICE_LANG_NOTE}
+        {VOICE_LANG_NOTE}
       </p>
 
       <VoicePills />
@@ -20,7 +20,7 @@ export function VoiceGallery() {
         <span className="eyebrow">Character and tone control</span>
         <h2 className="section-h2">Switch character without switching models.</h2>
         <p className="section-sub">
-          Every cosmic voice — and your own voice clone — adapts instantly between Polite, Direct, and Unfiltered delivery.
+          Every reply can be Polite, Direct, or Unfiltered. Your own voice clone is coming soon.
         </p>
 
         <div className="pill-group" role="tablist" aria-label="Tone mode selector">

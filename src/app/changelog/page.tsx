@@ -7,7 +7,7 @@ import { GitHubIcon } from "@/components/Icons";
 export const metadata: Metadata = {
   title: "Changelog & Roadmap — SayDone",
   description:
-    "Track SayDone releases, v0.1 desktop milestones (macOS .dmg, Windows .exe), 10 cosmic voices, and the planned Android Phone Remote.",
+    "Track SayDone releases: the v0.1 open preview with Chrome control, Confirm Guard and sensitive-site blocking, and what is coming soon.",
   alternates: { canonical: `${SITE.url}/changelog` },
 };
 
@@ -19,7 +19,7 @@ export default function ChangelogPage() {
         <div className="wrap">
           <span className="eyebrow">Changelog and releases</span>
           <h1 className="page-title">Shipping in clean, verifiable stages.</h1>
-          <p className="page-lead">Every release is tagged on GitHub Releases with signed SHA-256 manifests.</p>
+          <p className="page-lead">Releases will be tagged on GitHub Releases with SHA-256 checksums. Public installers are coming soon.</p>
           <div style={{ marginTop: "24px" }}>
             <a href={SITE.releasesUrl} target="_blank" rel="noopener noreferrer" className="btn-white">
               <GitHubIcon size={16} /><span>GitHub Releases ↗</span>
@@ -32,20 +32,20 @@ export default function ChangelogPage() {
           <div className="faq-list">
             <article className="faq-item">
               <div>
-                <div className="meta-quiet">v0.1.0 preview, December 2026</div>
-                <h2 className="faq-q" style={{ marginTop: "8px" }}>Desktop Core, 10 Cosmic Voices &amp; Safety Gate</h2>
+                <div className="meta-quiet">v0.1.0 open preview, December 2026 · source on GitHub, installers coming soon</div>
+                <h2 className="faq-q" style={{ marginTop: "8px" }}>Chrome Control, Confirm Guard &amp; Sensitive-Site Blocking</h2>
               </div>
               <div className="faq-a">
-                <p>Initial public preview architecture for macOS (.dmg) and Windows (.exe): 4-tier background OS control (AXUIElement / UIA + CDP + Shell + Smart Vision), local Silero VAD with &lt;150ms full-duplex barge-in, 10 cosmic voices mastered at 48 kHz (Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Atlas, Kronos, Solon), Chat-Header Lock for 6 messengers, Hardware Safety Gate with Esc×2 Kill Switch, and multi-model support including local Ollama.</p>
+                <p>Desktop app for macOS, Windows and Linux: Chrome control through the page structure (open, read, click, type, scroll, tabs) in a separate persistent browser profile with a Clear data button; multi-step commands, tested end to end on Linux with the free Gemini tier; confirmation before send, delete or pay, with resume; blocking of banking, wallet, payment, password and 2FA pages and fields; opening and focusing apps, clipboard, notifications; listing, searching and organizing local files; spoken replies through the system voice, or 10 cosmic voices with your own OpenAI key; Polite, Direct and Unfiltered tone; support for Ollama, LM Studio, Groq, Gemini, OpenRouter, GitHub Models, OpenAI, Claude, xAI Grok and custom URLs.</p>
               </div>
             </article>
             <article className="faq-item">
               <div>
-                <div className="meta-quiet">v0.2.0, next milestone</div>
-                <h2 className="faq-q" style={{ marginTop: "8px" }}>Android Phone Remote &amp; Show Once Macros (planned)</h2>
+                <div className="meta-quiet">Coming soon</div>
+                <h2 className="faq-q" style={{ marginTop: "8px" }}>Native Apps, Screen Vision, Voice &amp; Installers</h2>
               </div>
               <div className="faq-a">
-                <p>Planned: end-to-end encrypted Android Phone Remote with QR pairing, Show Once semantic macro recording stored in local SQLite, local cron routines, and multi-region Screen Watcher triggers.</p>
+                <p>In progress: public installers for macOS, Windows and Linux with checksums; clicking and typing in native apps (Accessibility / UI Automation); Smart Screen Vision; messenger sending with Chat-Header Lock; interrupting by voice (Silero VAD); bundled offline speech recognition; wake word; double-Esc stop; Show Once macros; Screen Watcher; parallel tasks; scheduled routines; voice clone; Android app and Drive Mode.</p>
               </div>
             </article>
           </div>

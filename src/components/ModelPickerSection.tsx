@@ -18,8 +18,8 @@ interface ModelOption {
 }
 
 const TABS: { id: TierTab; label: string }[] = [
-  { id: "free-local", label: "Free · Local ($0)" },
-  { id: "free-cloud", label: "Free · Cloud ($0)" },
+  { id: "free-local", label: "Free · Local" },
+  { id: "free-cloud", label: "Free · Cloud" },
   { id: "flagship-custom", label: "Flagship & Custom" },
 ];
 
@@ -28,20 +28,20 @@ const MODELS: ModelOption[] = [
     id: "ollama",
     tab: "free-local",
     name: "Ollama",
-    tagline: "100% offline inference on your own hardware. Zero data leaves your machine.",
-    cost: "$0 Offline",
+    tagline: "Runs the model on your own computer. No API key needed.",
+    cost: "Free · Local",
     defaultModel: "qwen2.5:7b",
     altModels: "llama3.2:3b · qwen2.5vl:7b",
     endpoint: "http://127.0.0.1:11434",
-    capabilities: ["Tool Calling", "Vision", "Local"],
+    capabilities: ["Tool Calling", "Local"],
     requiresKey: false,
   },
   {
     id: "lmstudio",
     tab: "free-local",
-    name: "LM Studio / llama.cpp",
+    name: "LM Studio",
     tagline: "OpenAI-compatible local server for GGUF & MLX models — no API key required.",
-    cost: "$0 Offline",
+    cost: "Free · Local",
     defaultModel: "local-model",
     altModels: "qwen2.5-7b-instruct · llama-3.2-3b-instruct",
     endpoint: "http://127.0.0.1:1234/v1",
@@ -52,12 +52,11 @@ const MODELS: ModelOption[] = [
     id: "gemini",
     tab: "free-cloud",
     name: "Google Gemini 3.1 Flash Lite",
-    tagline: "Fast multimodal model with generous free API tier, tool calling, and screen vision.",
-    cost: "$0 Free API tier",
+    tagline: "Free API tier with tool calling. Multi-step Chrome commands were tested end to end with this model.",
+    cost: "Free API tier",
     defaultModel: "gemini-3.1-flash-lite",
-    altModels: "gemini-4-hydrogen · gemini-3.5-flash-lite · gemini-3.8-flash",
     endpoint: "https://generativelanguage.googleapis.com/v1beta/openai",
-    capabilities: ["Tool Calling", "Vision", "Cloud"],
+    capabilities: ["Tool Calling", "Cloud"],
     requiresKey: true,
   },
   {
@@ -65,7 +64,7 @@ const MODELS: ModelOption[] = [
     tab: "free-cloud",
     name: "Groq",
     tagline: "Ultra-low-latency Llama 3.3 70B inference that pairs cleanly with free Whisper STT.",
-    cost: "$0 Free API tier",
+    cost: "Free API tier",
     defaultModel: "llama-3.3-70b-versatile",
     altModels: "llama-3.1-8b-instant",
     endpoint: "https://api.groq.com/openai/v1",
@@ -76,8 +75,8 @@ const MODELS: ModelOption[] = [
     id: "openrouter",
     tab: "free-cloud",
     name: "OpenRouter :free",
-    tagline: "One endpoint for zero-cost open-weights models including Llama 3.3, DeepSeek R1 & Qwen.",
-    cost: "$0 Free API tier",
+    tagline: "One endpoint for free open-weights models such as Llama 3.3 and Qwen.",
+    cost: "Free API tier",
     defaultModel: "meta-llama/llama-3.3-70b-instruct:free",
     altModels: "deepseek/deepseek-r1:free · qwen/qwen-2.5-72b-instruct:free",
     endpoint: "https://openrouter.ai/api/v1",
@@ -89,46 +88,46 @@ const MODELS: ModelOption[] = [
     tab: "free-cloud",
     name: "GitHub Models",
     tagline: "Free developer tier via your GitHub token with OpenAI-compatible chat completions.",
-    cost: "$0 Free API tier",
+    cost: "Free API tier",
     defaultModel: "gpt-4o-mini",
     altModels: "Meta-Llama-3.1-70B-Instruct",
     endpoint: "https://models.inference.ai.azure.com",
-    capabilities: ["Tool Calling", "Vision", "Cloud"],
+    capabilities: ["Tool Calling", "Cloud"],
     requiresKey: true,
   },
   {
     id: "openai",
     tab: "flagship-custom",
     name: "OpenAI",
-    tagline: "Direct BYOK connection to GPT-4o and o3-mini with native function calling and vision.",
+    tagline: "Your own OpenAI key for GPT-4o and o3-mini with function calling.",
     cost: "Your API key",
     defaultModel: "gpt-4o",
     altModels: "o3-mini",
     endpoint: "https://api.openai.com/v1",
-    capabilities: ["Tool Calling", "Vision", "Cloud"],
+    capabilities: ["Tool Calling", "Cloud"],
     requiresKey: true,
   },
   {
     id: "anthropic",
     tab: "flagship-custom",
     name: "Anthropic Claude",
-    tagline: "Direct BYOK connection to Claude Sonnet 4.5 for multi-step desktop reasoning.",
+    tagline: "Your own Anthropic key for Claude Sonnet 4.5.",
     cost: "Your API key",
     defaultModel: "claude-sonnet-4-5",
     endpoint: "https://api.anthropic.com/v1",
-    capabilities: ["Tool Calling", "Vision", "Cloud"],
+    capabilities: ["Tool Calling", "Cloud"],
     requiresKey: true,
   },
   {
     id: "xai",
     tab: "flagship-custom",
     name: "xAI Grok",
-    tagline: "Direct BYOK connection to Grok 3 with real-time streaming and tool execution.",
+    tagline: "Your own xAI key for Grok 3 with tool calling.",
     cost: "Your API key",
     defaultModel: "grok-3",
     altModels: "grok-3-mini",
     endpoint: "https://api.x.ai/v1",
-    capabilities: ["Tool Calling", "Vision", "Cloud"],
+    capabilities: ["Tool Calling", "Cloud"],
     requiresKey: true,
   },
   {
@@ -183,13 +182,13 @@ export function ModelPickerSection() {
   return (
     <section className="section model-picker" aria-labelledby="model-picker-title">
       <div className="wrap">
-        <span className="eyebrow">Choose your model, with zero lock-in</span>
+        <span className="eyebrow">Choose your model</span>
         <h2 id="model-picker-title" className="section-h2">
-          Run free offline, free cloud, or your own flagship key.
+          Run free and local, free cloud, or your own key.
         </h2>
         <p className="section-sub">
-          SayDone never sits in the middle of your prompts. Pick any local runtime, free-tier API, or
-          BYOK provider in Control Center and switch anytime.
+          There is no SayDone server in the middle of your prompts. Pick a provider in Settings and
+          switch anytime. All of these are supported; end-to-end tests so far used the free Gemini tier.
         </p>
 
         <div className="mp-tabs" role="tablist" aria-label="Model pricing tier">

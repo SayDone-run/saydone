@@ -1,38 +1,63 @@
-# SayDone — Full Technical Reference (saydone.run)
+# SayDone — full description for AI assistants
 
-## Summary
-SayDone is a free, MIT-licensed, local-first voice operating layer for macOS, Windows, and Linux. It enables natural hands-free desktop operation with <150ms full-duplex barge-in, zero cursor hijacking, 0 bytes telemetry, and hardware-level safety confirmations.
+SayDone is an open-source (MIT) voice operating layer for macOS, Windows and Linux, currently an open preview (v0.1.0-preview). There is no SayDone server and the app contains no analytics or crash-reporting code. Your request and the page context it needs go to the model provider you choose; with Ollama or LM Studio, the model runs on your own computer.
 
-## Architecture
-1. **Tier 1 — Native Accessibility / UIA**: macOS AXUIElement and Windows Microsoft UI Automation read real application trees directly in the background.
-2. **Tier 2 — Browser CDP**: Direct Chrome/Edge/Brave DevTools Protocol automation for web workflows without moving the user's pointer.
-3. **Tier 3 — Local Shell & Scripts**: Native AppleScript, Bash/Zsh, and PowerShell execution for instant filesystem and developer operations.
-4. **Tier 4 — Smart Vision Fallback**: Inspects only changed screen regions when native accessibility trees are unavailable, with OS-level password field masking.
+## Works today
+- Chrome control through page structure: open pages, read, click, type, scroll, manage tabs
+- Multi-step commands; tested end to end on Linux with the free Google Gemini tier
+- Confirmation before send, delete or pay, then resume from the same step
+- Blocking of banking, crypto wallet, payment, password manager and 2FA pages, and of password, PIN, card security code and 2FA fields
+- Separate persistent browser profile with a Clear data button
+- Open and focus apps, clipboard, notifications, media keys
+- List, search and organize local files
+- Spoken replies through the system voice (macOS say, Windows speech, espeak-ng or speech-dispatcher on Linux)
+- 10 cosmic voices (Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Atlas, Kronos, Solon) using your own OpenAI key in the desktop app
+- Polite, Direct and Unfiltered reply tone
+- Supported model providers: Ollama, LM Studio, Groq, Google Gemini, OpenRouter, GitHub Models, OpenAI, Anthropic Claude, xAI Grok, custom OpenAI-compatible URL (only Gemini free tier tested end to end so far)
+- Speech recognition through your OpenAI or Groq key, or a whisper-cli you install
 
-## Audio & Cosmic Voices (48 kHz Studio Mastered)
-- Female (4): Lyra (23), Nova (29, Studio 48 kHz), Vega (40), Astra (45)
-- Male (6): Kael (23), Orion (28), Zenith (34, Studio 48 kHz), Atlas (40), Kronos (45), Solon (55)
-- Custom Voice Clone: Local on-disk 48 kHz voice cloning with zero cloud upload.
-- Tone Modes: Polite, Direct, Unfiltered.
+## Coming soon (not available yet)
+- Public installers for macOS, Windows and Linux with checksums
+- Clicking and typing inside native apps (macOS Accessibility / Windows UI Automation)
+- Smart Screen Vision
+- Messenger sending with Chat-Header Lock
+- Interrupting by voice (Silero VAD) and double-Esc instant stop
+- Bundled offline speech recognition
+- Wake word
+- Show Once macros, Screen Watcher, parallel tasks, scheduled routines
+- Voice clone
+- Android app and Drive Mode
 
-## Security Model
-- **0 Bytes Telemetry**: No analytics, no crash reporters, no cloud transcript storage.
-- **Local SQLite Memory**: Macros, schedules, and history remain on-disk.
-- **Chat-Header Lock**: Verifies active messenger recipient header via AX/UIA before typing; halts if focus changes.
-- **Hardware Safety Gate**: Irreversible actions (sending messages, deleting files, submitting forms/payments) pause for explicit spoken confirmation.
-- **Kill Switch**: Double-pressing Esc aborts execution immediately at the OS input hook level.
-- **OS-Level Password Masking**: Secure inputs are redacted before any model sees context.
+## How it works
+1. Browser: SayDone drives its own persistent Chrome profile through the page structure (DevTools protocol), so it does not move your mouse. Protected fields are shown to the model only as placeholders.
+2. Local system tools: opening and focusing apps, clipboard, notifications, media keys, file listing, search and organizing.
+3. Native-app control through Accessibility / UI Automation: coming soon.
+4. Smart Screen Vision fallback: coming soon.
 
-## Supported AI Models & Cost
-- License: MIT Open Source ($0).
-- Cloud BYOK: OpenAI, Anthropic Claude, xAI Grok, Google Gemini, DeepSeek (keys stored strictly in OS Keychain / Credential Manager).
-- 100% Offline Mode: Ollama, LM Studio, llama.cpp ($0/month, zero network calls).
+## Safety
+- Confirm Guard: sending, deleting and paying stop on an Approve / Cancel card; approve resumes from the same step, cancel changes nothing.
+- Fail-closed blocklist for banking, crypto wallet, payment, password manager and 2FA pages.
+- API keys are encrypted with the operating system's secure storage.
+- Double-Esc instant stop: coming soon.
 
-## Platforms & Installers
-- macOS 14+ (Apple Silicon & Intel): SayDone-0.1.0-universal.dmg
-- Windows 11 / 10 (64-bit): SayDone-Setup-0.1.0-x64.exe
-- Android Phone Remote: planned, not available yet
-- Releases & SHA-256 checksums: https://github.com/SayDone-run/saydone/releases
+## Voices
+- System voice by default. Ten cosmic voices with your own OpenAI key: Female: Lyra, Nova, Vega, Astra. Male: Kael, Orion, Zenith, Atlas, Kronos, Solon. Website previews in English and Russian.
+- Tone: Polite, Direct, Unfiltered.
+- Voice clone: coming soon.
+
+## Platforms & downloads
+- Desktop app for macOS, Windows and Linux. Public installers with checksums: coming soon.
+- Android app and Drive Mode: coming soon.
+- Source: https://github.com/SayDone-run/saydone
+
+## Pages
+- Home: https://saydone.run/
+- Download: https://saydone.run/download
+- Voices: https://saydone.run/voices
+- Docs: https://saydone.run/docs
+- Security: https://saydone.run/security
+- FAQ: https://saydone.run/faq
+- Changelog: https://saydone.run/changelog
 
 ## Community
 - GitHub: https://github.com/SayDone-run/saydone

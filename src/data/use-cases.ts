@@ -1,13 +1,17 @@
+import type { FeatureId } from "./features";
+
 export interface UseCasePage {
   slug: string;
   title: string;
   metaTitle: string;
   metaDescription: string;
   eyebrow: string;
+  /** When set, the whole page describes a feature that may not be available yet. */
+  feature?: FeatureId;
   headline: string;
   lead: string;
-  highlights: { title: string; body: string }[];
-  workflow: { step: string; command: string; result: string }[];
+  highlights: { title: string; body: string; soon?: FeatureId }[];
+  workflow: { step: string; command: string; result: string; soon?: FeatureId }[];
   specs: { label: string; value: string }[];
 }
 
@@ -15,236 +19,232 @@ export const USE_CASES: Record<string, UseCasePage> = {
   "mac-voice-control": {
     slug: "mac-voice-control",
     title: "Voice Control for macOS",
-    metaTitle: "macOS Voice Control & Background AI Agent — SayDone",
+    metaTitle: "macOS Voice Control & AI Agent — SayDone",
     metaDescription:
-      "Control macOS hands-free without losing your mouse cursor. SayDone uses native Apple Accessibility API, <150ms barge-in, and local Ollama or cloud models.",
+      "Control Chrome, apps and files on your Mac by voice. SayDone works through the page structure, asks before sending, deleting or paying, and supports local Ollama or your own model key.",
     eyebrow: "Use case for macOS",
-    headline: "Native voice control for Mac that never hijacks your cursor.",
-    lead: "Built directly on macOS Accessibility (AXUIElement), AppleScript, Shell, and Browser CDP. Keep working in Figma or Xcode while SayDone operates Mail, Finder, Slack, and Chrome in the background.",
+    headline: "Voice control for Mac that asks before it acts.",
+    lead: "SayDone controls Chrome through the page structure in its own browser profile, opens and focuses apps, works with your files and answers out loud. Clicking inside native Mac apps through Accessibility is coming soon.",
     highlights: [
       {
-        title: "AXUIElement Background Layer",
-        body: "Reads native macOS menus, buttons, and text fields directly from the accessibility tree instead of blindly clicking screenshots.",
+        title: "Chrome Without Your Mouse",
+        body: "Opens pages, reads them, clicks, types, scrolls and manages tabs through the page structure, in a separate Chrome profile you can clear anytime.",
       },
       {
-        title: "Apple Silicon Native Speed",
-        body: "Silero VAD, acoustic echo cancellation, and local Ollama models run natively on M1–M4 hardware with <150ms barge-in latency.",
+        title: "Native Mac Apps",
+        body: "Opening and focusing apps works today. Clicking and typing inside native apps through the macOS Accessibility API is planned.",
+        soon: "nativeAppControl",
       },
       {
-        title: "OS-Level Password Masking",
-        body: "Secure text inputs (AXSecureTextField) are stripped before any model or vision fallback ever sees the screen.",
+        title: "Protected Fields & Sites",
+        body: "Refuses password, PIN, card security code and 2FA fields, and blocks banking, wallet, payment and password manager sites.",
       },
     ],
     workflow: [
       {
         step: "01",
-        command: "“Export the latest invoice from Mail to Finance and rename it Q4-2026.pdf.”",
-        result: "Reads Mail attachment via Accessibility + filesystem move without stealing focus.",
+        command: "“Sort my Downloads folder.”",
+        result: "Moves files into folders by type and tells you what it did.",
       },
       {
         step: "02",
-        command: "“Watch my Xcode build and tell me out loud if it fails.”",
-        result: "Screen Watcher monitors the build bar silently and speaks only on completion or error.",
+        command: "“Open the pricing page and fill in the contact form.”",
+        result: "Fills the form in Chrome, then stops on a confirmation card before sending.",
       },
       {
         step: "03",
-        command: "“Stop — switch to Direct mode and run my Deploy Preview macro.”",
-        result: "Interrupts mid-sentence in <150ms and triggers your local Show Once macro.",
+        command: "“Watch my build and tell me out loud if it fails.”",
+        result: "Planned Screen Watcher: speaks only on completion or error.",
+        soon: "screenWatcher",
       },
     ],
     specs: [
-      { label: "Platform", value: "macOS 14+ (Apple Silicon & Intel)" },
-      { label: "Installer", value: "Signed .dmg + SHA-256" },
-      { label: "OS Driver", value: "AXUIElement + CDP + Shell + Vision" },
-      { label: "Kill Switch", value: "Hardware Esc × 2" },
+      { label: "Platform", value: "macOS (Apple Silicon & Intel)" },
+      { label: "Installer", value: "Coming soon" },
+      { label: "Works in", value: "Chrome, apps, files" },
+      { label: "Confirm", value: "Before send, delete or pay" },
     ],
   },
   "windows-voice-control": {
     slug: "windows-voice-control",
     title: "Voice Control for Windows",
-    metaTitle: "Windows Voice Control & Background AI OS Layer — SayDone",
+    metaTitle: "Windows Voice Control & AI Agent — SayDone",
     metaDescription:
-      "Full-duplex voice control for Windows 11 and 10 via native UI Automation (UIA), PowerShell, and Browser CDP. Faster and deeper than built-in Windows Voice Access.",
+      "Voice control for Windows 10 and 11: SayDone controls Chrome through the page structure, opens apps, organizes files and asks before sending, deleting or paying.",
     eyebrow: "Use case for Windows",
-    headline: "Full-duplex voice automation for Windows 11 & 10.",
-    lead: "While most AI voice tools are Mac-only, SayDone ships first-class Windows support powered by Microsoft UI Automation (UIA), PowerShell, and Chrome/Edge CDP — with background multi-tasking and zero telemetry.",
+    headline: "Voice automation for Windows 11 & 10.",
+    lead: "SayDone controls Chrome through the page structure, opens and focuses apps with PowerShell, works with your files and answers through the Windows system voice. Clicking inside native apps through UI Automation is coming soon.",
     highlights: [
       {
-        title: "Native Microsoft UIA Tree",
-        body: "Targets real Win32, WPF, UWP, and Electron controls reliably across multi-monitor setups without cursor hijacking.",
+        title: "Chrome Without Your Mouse",
+        body: "Opens pages, reads them, clicks, types, scrolls and manages tabs through the page structure, in a separate Chrome profile you can clear anytime.",
       },
       {
-        title: "Parallel Background Tasks",
-        body: "Run file sorting, browser downloads, and terminal builds simultaneously while you stay in your active window.",
+        title: "Native Windows Apps",
+        body: "Opening and focusing apps works today. Clicking and typing inside Win32, WPF and UWP apps through Microsoft UI Automation is planned.",
+        soon: "nativeAppControl",
       },
       {
-        title: "Offline GPU Acceleration",
-        body: "Pair with local Ollama or LM Studio on NVIDIA CUDA or DirectML for $0 private voice operation.",
+        title: "Asks Before It Acts",
+        body: "Before sending, deleting or paying, SayDone shows an Approve / Cancel card and continues from the same step after you approve.",
       },
     ],
     workflow: [
       {
         step: "01",
-        command: "“Open the Q4 sheet in Excel, filter unpaid invoices, and summarize totals.”",
-        result: "Inspects workbook via UIA / script layer and reads totals aloud in Zenith 48 kHz voice.",
+        command: "“Group my Chrome tabs.”",
+        result: "Groups your open tabs by topic in SayDone's browser profile.",
       },
       {
         step: "02",
-        command: "“Notify me when the Docker build finishes or throws a red error.”",
-        result: "Screen Watcher tracks the terminal pane in the background without polling cloud APIs.",
+        command: "“Find the invoice PDF from last week.”",
+        result: "Searches your local folders and reads back what it found.",
       },
       {
         step: "03",
-        command: "“Send the exported PDF to Anna on WhatsApp.”",
-        result: "Verifies Chat-Header Lock on Anna, reads the message aloud, and waits for spoken confirm.",
+        command: "“Click Export in the Settings window.”",
+        result: "Planned native-app control through UI Automation.",
+        soon: "nativeAppControl",
       },
     ],
     specs: [
-      { label: "Platform", value: "Windows 11 / 10 (64-bit)" },
-      { label: "Installer", value: "Native .exe + SHA-256" },
-      { label: "OS Driver", value: "UI Automation + PowerShell + CDP" },
-      { label: "Telemetry", value: "0 bytes" },
+      { label: "Platform", value: "Windows 10 / 11 (x64)" },
+      { label: "Installer", value: "Coming soon" },
+      { label: "Works in", value: "Chrome, apps, files" },
+      { label: "Confirm", value: "Before send, delete or pay" },
     ],
   },
   "phone-remote": {
     slug: "phone-remote",
-    title: "Control Your Computer From Android (Planned)",
-    metaTitle: "Android Phone Remote (Planned) — Voice Control for Your Mac or PC | SayDone",
+    title: "Android App",
+    metaTitle: "SayDone for Android (Coming Soon)",
     metaDescription:
-      "A planned Android app for SayDone: speak into your phone, and your computer runs the command over an end-to-end encrypted connection and replies by voice. Not available yet.",
-    eyebrow: "Planned: Android Phone Remote",
-    headline: "Your desktop, one voice command away from your Android phone.",
-    lead: "This is planned and not available yet. The idea: step away from your desk, speak into the SayDone Android app, and your Mac or Windows machine runs the command over an end-to-end encrypted connection and replies aloud.",
+      "A SayDone Android app that sends your voice commands to SayDone on your computer, with Drive Mode, is planned. It is not available yet.",
+    eyebrow: "Use case for Android",
+    feature: "android",
+    headline: "Your computer, from your pocket.",
+    lead: "Planned: an Android app that sends your voice commands to SayDone on your computer and plays back the spoken answer, plus a hands-free Drive Mode. It is not available yet.",
     highlights: [
       {
-        title: "End-to-End Encrypted Bridge",
-        body: "Commands, voice audio, and status replies are encrypted between your phone and your own computer. Zero cloud storage of transcripts.",
+        title: "Voice From Your Phone",
+        body: "Speak a task on your phone; your computer does the work and answers out loud.",
+        soon: "android",
       },
       {
-        title: "Instant QR Pairing",
-        body: "Scan one QR code inside the desktop app to link your Android phone.",
+        title: "Drive Mode",
+        body: "A hands-free mode for the car with short spoken answers.",
+        soon: "android",
       },
       {
-        title: "Same Safety Gate on Mobile",
-        body: "Irreversible actions still pause for spoken confirmation — even when triggered from miles away.",
+        title: "Same Confirmations",
+        body: "Anything that sends, deletes or pays will still wait for your approval.",
+        soon: "android",
       },
     ],
     workflow: [
       {
         step: "01",
-        command: "“Check if the client emailed the signed contract and save it to Legal.”",
-        result: "Desktop checks Mail, saves attachment locally, and replies to your phone in Nova voice.",
+        command: "“Read me the latest messages from my team.”",
+        result: "Planned: your computer reads them and replies by voice on the phone.",
+        soon: "android",
       },
       {
         step: "02",
-        command: "“Run my Morning Deploy macro and tell me the preview URL.”",
-        result: "Executes local workflow on your workstation and reads back the result.",
-      },
-      {
-        step: "03",
-        command: "“Pause everything.”",
-        result: "Immediately triggers the remote Safety Gate abort.",
+        command: "“Find a coffee place on my route.”",
+        result: "Planned Drive Mode: a short spoken answer.",
+        soon: "android",
       },
     ],
     specs: [
-      { label: "Status", value: "Planned, not available yet" },
       { label: "Platform", value: "Android" },
-      { label: "Transport", value: "End-to-End Encrypted Relay" },
-      { label: "Pairing", value: "QR code" },
+      { label: "Status", value: "Coming soon" },
     ],
   },
   messengers: {
     slug: "messengers",
-    title: "Safe Voice Control for Messengers",
-    metaTitle: "Voice Control for Telegram, WhatsApp, Slack & Viber — SayDone",
+    title: "Safe Messengers",
+    metaTitle: "Voice Messaging with Chat-Header Lock (Coming Soon) — SayDone",
     metaDescription:
-      "Dictate, attach files, and reply across Telegram, WhatsApp, Viber, iMessage, Slack, and Discord with Chat-Header Lock and spoken confirmation before sending.",
+      "Planned: send messages in Telegram, WhatsApp, Viber, Slack and Discord by voice, locked to the verified chat and confirmed before sending. Not available yet.",
     eyebrow: "Use case for messengers",
-    headline: "Hands-free messaging that can never send to the wrong chat.",
-    lead: "Sending a message to the wrong person is the #1 fear with voice automation. SayDone solves it structurally with Chat-Header Lock and a mandatory spoken read-back at the Safety Gate.",
+    feature: "messengers",
+    headline: "The right chat, every time.",
+    lead: "Planned: SayDone will draft messages by voice, lock to the verified chat header before typing, and wait for your approval before sending. Messenger sending is not available yet.",
     highlights: [
       {
         title: "Chat-Header Lock",
-        body: "Before typing a single character, SayDone verifies the active chat header via the OS Accessibility tree. If focus shifts or a notification pops up, typing halts immediately.",
+        body: "Reads the active chat title and stops if the recipient or focus changes.",
+        soon: "messengers",
       },
       {
-        title: "Spoken Draft Read-Back",
-        body: "SayDone reads back the recipient, attachment name, and message text aloud. Nothing leaves your computer until you say Confirm.",
+        title: "Confirm Before Sending",
+        body: "The same Approve / Cancel card that protects browser actions today.",
       },
       {
-        title: "6 Major Messengers",
-        body: "Works cleanly across Telegram, WhatsApp, Viber, iMessage, Slack, and Discord desktop apps.",
+        title: "Works With Your Apps",
+        body: "Telegram, WhatsApp, Viber, Slack and Discord desktop apps.",
+        soon: "messengers",
       },
     ],
     workflow: [
       {
         step: "01",
-        command: "“Reply to Alex in Telegram with Q4.pdf and say we are ready for Friday.”",
-        result: "Opens Alex, verifies header == 'Alex', attaches Q4.pdf, drafts message.",
+        command: "“Tell Alex in Telegram I'm running ten minutes late.”",
+        result: "Planned: drafts the message in Alex's chat and asks you to confirm.",
+        soon: "messengers",
       },
       {
         step: "02",
-        command: "SayDone reads back: “Telegram locked to Alex. Q4.pdf attached. Confirm send?”",
-        result: "Holds at the Hardware Safety Gate.",
-      },
-      {
-        step: "03",
-        command: "“Confirm” (or press Esc × 2 to cancel).",
-        result: "Sends immediately and logs locally in your private SQLite history.",
+        command: "“Confirm.”",
+        result: "Planned: sends only after the chat header is verified again.",
+        soon: "messengers",
       },
     ],
     specs: [
-      { label: "Supported Apps", value: "Telegram, WhatsApp, Viber, iMessage, Slack, Discord" },
-      { label: "Recipient Guard", value: "Chat-Header Lock (AX / UIA)" },
-      { label: "Send Gate", value: "Mandatory Spoken Confirm" },
-      { label: "Abort", value: "Esc × 2 or Cancel" },
+      { label: "Status", value: "Coming soon" },
+      { label: "Confirm", value: "Before every send" },
     ],
   },
   "local-ollama-voice-ai": {
     slug: "local-ollama-voice-ai",
-    title: "100% Offline Local Voice AI with Ollama",
-    metaTitle: "Offline Local Voice AI Agent with Ollama ($0/mo) — SayDone",
+    title: "Local Ollama Voice AI",
+    metaTitle: "Local Voice AI with Ollama & LM Studio — SayDone",
     metaDescription:
-      "Run a full desktop voice assistant completely offline at $0/month. Pair SayDone with Ollama or LM Studio, local Silero VAD, and private on-disk SQLite memory.",
-    eyebrow: "Use case for local offline AI",
-    headline: "100% offline voice operating layer. $0 per month.",
-    lead: "No API subscriptions, no cloud transcripts, no vendor lock-in. Connect SayDone to Ollama or LM Studio on localhost and keep every spoken word, screen inspection, and macro inside your own machine.",
+      "Run SayDone with a model on your own computer through Ollama or LM Studio, with no API key. Free, open source and MIT licensed.",
+    eyebrow: "Use case for local models",
+    headline: "Your model, on your own computer.",
+    lead: "SayDone supports Ollama and LM Studio as model providers, so the model runs on your computer with no API key. Speech recognition currently uses your OpenAI or Groq key or a whisper-cli you install; bundled offline speech recognition is coming soon.",
     highlights: [
       {
-        title: "Zero Cloud Dependency",
-        body: "Silero VAD, Whisper/local STT, Ollama LLM reasoning, and local 48 kHz TTS run end-to-end on your Mac or PC without internet access.",
+        title: "Ollama & LM Studio",
+        body: "Built-in presets for Ollama (http://127.0.0.1:11434) and LM Studio (http://127.0.0.1:1234/v1), plus any OpenAI-compatible custom URL. Supported; our end-to-end tests so far used the free Gemini tier.",
       },
       {
-        title: "Private SQLite Memory",
-        body: "Your voice macros, cron routines, and preferences live in a single local SQLite database you own and can inspect anytime.",
+        title: "System Voice Replies",
+        body: "Replies are spoken through your computer's system voice, with no cloud speech service needed.",
       },
       {
-        title: "Hybrid When You Want It",
-        body: "Route routine desktop commands to local Ollama ($0) and switch to Claude, OpenAI, Grok, or Gemini for heavy reasoning with one setting.",
+        title: "Bundled Offline Speech Recognition",
+        body: "Speech recognition built into the app, with no key and no internet.",
+        soon: "offlineSpeech",
       },
     ],
     workflow: [
       {
         step: "01",
-        command: "Install Ollama and pull your preferred local model (e.g. llama3.3 or qwen2.5).",
-        result: "SayDone auto-detects http://localhost:11434 in one click.",
+        command: "Install Ollama and pull a model such as qwen2.5:7b.",
+        result: "Select Ollama in SayDone Settings.",
       },
       {
         step: "02",
-        command: "Enable Offline Mode in SayDone Settings.",
-        result: "All outbound network requests are disabled; 0 bytes leave localhost.",
-      },
-      {
-        step: "03",
-        command: "Speak naturally with <150ms barge-in and local cosmic voices.",
-        result: "Private, instant desktop voice control at $0 recurring cost.",
+        command: "“Summarise this page.”",
+        result: "The model runs on your computer; SayDone reads the answer aloud with the system voice.",
       },
     ],
     specs: [
-      { label: "Local Runtimes", value: "Ollama, LM Studio, llama.cpp" },
-      { label: "Recurring Cost", value: "$0 / month" },
-      { label: "Memory Store", value: "Local on-disk SQLite" },
-      { label: "License", value: "MIT Open Source" },
+      { label: "Cost", value: "Free" },
+      { label: "Providers", value: "Ollama · LM Studio · custom URL" },
+      { label: "API key", value: "Not needed" },
     ],
   },
 };

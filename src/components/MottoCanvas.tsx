@@ -40,7 +40,7 @@ function buildDots(): Dot[] {
   octx.font = "700 52px 'Inter Tight', 'Helvetica Neue', sans-serif";
   octx.textAlign = "center";
   octx.textBaseline = "middle";
-  octx.fillText("0.15", gw * 0.5, gh * 0.53);
+  octx.fillText("0.1", gw * 0.5, gh * 0.53);
   const data = octx.getImageData(0, 0, gw, gh).data;
   const on = (x: number, y: number) => x >= 0 && y >= 0 && x < gw && y < gh && data[(y * gw + x) * 4] > 120;
 
@@ -176,7 +176,7 @@ export function MottoCanvas() {
       width={LW}
       height={LH}
       className="motto-canvas"
-      aria-label="0.15 second barge-in latency 3D halftone visualization"
+      aria-label="SayDone 3D halftone dot visualization"
     />
   );
 }

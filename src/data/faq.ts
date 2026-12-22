@@ -1,3 +1,5 @@
+import { SOON_TEXT, withStatus } from "./features";
+
 export interface FaqItem {
   q: string;
   a: string;
@@ -8,51 +10,51 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     category: "General",
     q: "What is SayDone?",
-    a: "SayDone is an open-source (MIT) voice operating layer for macOS, Windows, and Linux. It lets you control desktop apps, messengers, browsers, and workflows by voice in the background without stealing your mouse cursor, with <150ms full-duplex barge-in.",
+    a: "SayDone is an open-source (MIT) voice assistant for macOS, Windows and Linux, currently an open preview. Today it controls Chrome through the page structure (open, read, click, type, scroll, tabs), runs multi-step commands, opens and focuses apps, uses the clipboard and notifications, lists, searches and organizes local files, and answers out loud.",
   },
   {
     category: "General",
-    q: "How is SayDone different from built-in Apple Voice Control or Windows Voice Access?",
-    a: "Instead of simple dictation or click-by-voice overlays, SayDone runs natively on macOS, Windows, and Linux, with an Android app planned. It uses a 4-tier background OS control stack (Accessibility/UIA + Browser CDP + Shell + Smart Vision fallback), supports parallel tasks, Screen Watcher alerts, Show Once voice macros, Chat-Header Lock for messengers, 10 cosmic voices + voice cloning, and works with any AI model including 100% offline Ollama.",
+    q: "What does SayDone not do yet?",
+    a: `Clicking and typing inside native apps, Smart Screen Vision, sending in messengers, interrupting by voice, a wake word, bundled offline speech recognition, Show Once macros, Screen Watcher, parallel tasks, scheduled routines, voice cloning, the Android app and public installers. These are marked "${SOON_TEXT}" across this site.`,
   },
   {
     category: "General",
-    q: "Does SayDone steal my mouse cursor while working?",
-    a: "No. SayDone prioritizes native OS Accessibility APIs (AXUIElement on macOS, UI Automation on Windows), Browser CDP, and local shell scripts so it operates quietly in the background while you keep typing or designing.",
+    q: "Does SayDone take over my mouse cursor?",
+    a: "In Chrome, no: SayDone works through the browser's page structure in its own browser profile, not by moving your mouse. Control of native apps through Accessibility and UI Automation is coming soon.",
   },
   {
     category: "General",
-    q: "What is <150ms barge-in?",
-    a: "Full-duplex barge-in means you can interrupt SayDone mid-sentence without pressing a hotkey. Local Silero VAD and acoustic echo cancellation detect your voice in under 150 milliseconds and immediately yield.",
+    q: "How do I stop it?",
+    a: `Press Cancel on a confirmation card, and nothing is sent or changed. ${withStatus("killSwitch", "A double-Esc instant stop")} and ${withStatus("bargeIn", "interrupting by voice").toLowerCase()} are planned.`,
   },
   {
     category: "Security & Privacy",
-    q: "Does SayDone send telemetry or record my screen to the cloud?",
-    a: "No. SayDone collects 0 bytes of telemetry. Your macros, history, and settings are stored in local on-disk SQLite. When using local Ollama mode, zero bytes leave your computer.",
+    q: "Does SayDone send telemetry?",
+    a: "The app contains no analytics or crash-reporting code, and there is no SayDone server. Your request and the page context needed for it go to the model provider you choose. With a local Ollama or LM Studio model, the model runs on your computer.",
   },
   {
     category: "Security & Privacy",
-    q: "How does SayDone prevent sending a message to the wrong person?",
-    a: "SayDone enforces Chat-Header Lock: it verifies the active recipient header directly from the OS Accessibility tree before typing, reads back the recipient, attachment, and text aloud, and pauses at the Hardware Safety Gate until you explicitly confirm. Double-pressing Esc aborts immediately.",
+    q: "Will it send, delete or pay without asking?",
+    a: "No. Before sending, deleting or paying, SayDone stops and shows a confirmation card. If you approve, it continues from the same step; if you cancel, nothing is sent or changed.",
   },
   {
     category: "Security & Privacy",
     q: "Can SayDone see my passwords?",
-    a: "No. Password fields are masked at the OS level before any context or vision fallback is inspected, and API keys are stored only in your local system keychain.",
+    a: "SayDone refuses to read, click or type into password, PIN, card security code and 2FA fields, and blocks banking, crypto wallet, payment and password manager sites. API keys are encrypted with your operating system's secure storage.",
   },
   {
     category: "Models & Cost",
     q: "Is SayDone free? Which AI models are supported?",
-    a: "SayDone itself is 100% free and MIT open source. You bring your own API key (OpenAI, Anthropic Claude, xAI Grok, Google Gemini, DeepSeek) or run completely offline at $0/month using Ollama or LM Studio.",
+    a: "SayDone is free and MIT open source. It supports Ollama and LM Studio on your computer, free cloud tiers (Groq, Google Gemini, OpenRouter, GitHub Models), your own OpenAI, Anthropic Claude or xAI Grok key, or any compatible custom URL. Multi-step commands were tested with the Google Gemini free tier; the other providers are supported but not yet tested end to end.",
   },
   {
     category: "Voices & Platforms",
     q: "What voices come with SayDone?",
-    a: "SayDone includes 10 original next-generation cosmic voices — Lyra, Nova, Vega, Astra (female) and Kael, Orion, Zenith, Atlas, Kronos, Solon (male) — plus local 48 kHz custom voice cloning and a character switch between Polite, Direct, and Unfiltered modes.",
+    a: `Without extra setup, SayDone answers through your computer's system voice. The ten cosmic voices (Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Atlas, Kronos, Solon) use your own OpenAI key in the desktop app. Polite, Direct and Unfiltered tones are available. ${withStatus("voiceClone", "Your own voice clone")}.`,
   },
   {
     category: "Voices & Platforms",
     q: "Is there a phone app?",
-    a: "Not yet. An Android app is planned: you would pair it with your computer by QR code, and voice commands would travel over an end-to-end encrypted connection, run on your computer, and come back as a spoken reply.",
+    a: `Not yet. An Android app is planned (${SOON_TEXT}).`,
   },
 ];

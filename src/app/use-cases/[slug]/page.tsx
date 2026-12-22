@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Soon } from "@/components/Soon";
 import { notFound } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -52,11 +53,11 @@ export default async function UseCaseRoute({
 
       <section className="page-hero">
         <div className="wrap">
-          <span className="eyebrow">{data.eyebrow}</span>
+          <span className="eyebrow">{data.eyebrow}{data.feature && <Soon id={data.feature} />}</span>
           <h1 className="page-title">{data.headline}</h1>
           <p className="page-lead">{data.lead}</p>
           <div style={{ marginTop: "28px", display: "flex", gap: "14px", flexWrap: "wrap" }}>
-            <Link href="/download" className="btn-white">Download Free ↗</Link>
+            <Link href="/download" className="btn-white">Get SayDone Free ↗</Link>
             <Link href="/docs" className="btn-ghost">Quick Start Docs →</Link>
           </div>
         </div>
@@ -68,7 +69,7 @@ export default async function UseCaseRoute({
             {data.highlights.map((h) => (
               <article key={h.title} className="panel">
                 <div>
-                  <h2 className="panel-title">{h.title}</h2>
+                  <h2 className="panel-title">{h.title}{h.soon && <Soon id={h.soon} />}</h2>
                   <p className="panel-body">{h.body}</p>
                 </div>
               </article>
@@ -86,7 +87,7 @@ export default async function UseCaseRoute({
               <article key={w.step} className="faq-item">
                 <div>
                   <div className="meta-quiet">Step {w.step}</div>
-                  <h3 className="faq-q" style={{ marginTop: "8px" }}>{w.command}</h3>
+                  <h3 className="faq-q" style={{ marginTop: "8px" }}>{w.command}{w.soon && <Soon id={w.soon} />}</h3>
                 </div>
                 <div className="faq-a">
                   <p>{w.result}</p>

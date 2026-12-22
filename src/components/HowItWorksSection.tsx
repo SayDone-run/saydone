@@ -8,27 +8,27 @@ interface StepItem {
 const STEPS: StepItem[] = [
   {
     num: "01",
-    title: "Download free",
-    desc: "Grab .dmg (Mac) or .exe (Windows). Open source, MIT licensed.",
-    tag: "MIT · $0 Forever",
+    title: "Get it free",
+    desc: "Open source under MIT. Public installers for Mac, Windows and Linux are coming soon; the code is on GitHub today.",
+    tag: "MIT · Free",
   },
   {
     num: "02",
     title: "Pick model & voice",
-    desc: "Plug in your own API key (Grok, OpenAI, Claude) or run 100% offline with Ollama. Choose from 10 studio cosmic voices & tone mode.",
+    desc: "Use a local Ollama or LM Studio model, a free cloud tier like Gemini, or your own key. Pick a reply tone: Polite, Direct or Unfiltered.",
     tag: "Bring your own key or local Ollama",
   },
   {
     num: "03",
     title: "Speak naturally",
-    desc: "Talk over any app, browser, or folder — interrupt mid-sentence in under 150ms. Native OS APIs + Smart Screen Vision handle the clicks.",
-    tag: "<150ms Barge-in",
+    desc: "Ask for a task in Chrome, your apps or your files. SayDone works step by step and answers out loud. Native-app clicks and screen vision are coming soon.",
+    tag: "Chrome · Apps · Files",
   },
   {
     num: "04",
     title: "Approve on Confirm",
-    desc: "Before sending any message, deleting files, or submitting a form, SayDone pauses on a clear Confirm card. Nothing leaves without your nod.",
-    tag: "Esc × 2 Instant Kill",
+    desc: "Before sending, deleting or paying, SayDone pauses on a clear Confirm card and continues only after you approve.",
+    tag: "Approve or Cancel",
   },
 ];
 
@@ -39,11 +39,11 @@ export function HowItWorksSection() {
         <div className="hiw-head">
           <span className="eyebrow">How it works</span>
           <h2 id="hiw-heading" className="hiw-title">
-            From download to hands-free in 60 seconds.
+            From setup to hands-free.
           </h2>
           <p className="hiw-sub">
-            No cloud account, no subscription wall, no telemetry. Install once and
-            run your computer by voice.
+            No SayDone account, no subscription, no analytics code. Run your
+            computer by voice.
           </p>
         </div>
 

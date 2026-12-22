@@ -6,9 +6,9 @@ import { VoiceGallery } from "@/components/VoiceGallery";
 import { SITE } from "@/data/site";
 
 export const metadata: Metadata = {
-  title: "10 Next-Gen Cosmic Voices & Custom 48 kHz Voice Clone",
+  title: "10 Cosmic Voices & Tone Control",
   description:
-    "Audition all 10 original SayDone cosmic voices (Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Atlas, Kronos, Solon) mastered at 48 kHz, plus Polite/Direct/Unfiltered tone control and local voice cloning.",
+    "Audition all 10 original SayDone cosmic voices (Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Atlas, Kronos, Solon) plus Polite/Direct/Unfiltered tone control. In the app they use your own OpenAI key; voice cloning is coming soon.",
   alternates: { canonical: `${SITE.url}/voices` },
 };
 
@@ -22,9 +22,9 @@ export default function VoicesPage() {
           <span className="eyebrow">Audio architecture with 10 cosmic voices</span>
           <h1 className="page-title">Voices engineered from scratch.</h1>
           <p className="page-lead">
-            Ten original next-generation cosmic voices — 4 female, 6 male —
-            mastered to 48 kHz studio clarity. Zero robotic artifacts, instant
-            character switching, and local custom voice cloning.
+            Ten cosmic voices, 4 female and 6 male, with Polite, Direct and
+            Unfiltered tone. In the desktop app they use your own OpenAI key;
+            without a key, SayDone answers through your system voice.
           </p>
         </div>
       </section>
@@ -40,30 +40,29 @@ export default function VoicesPage() {
           <div className="grid-2">
             <article className="panel">
               <div>
-                <span className="eyebrow">Custom voice clone</span>
-                <h2 className="panel-title">Your Own Voice, Mastered at 48 kHz</h2>
+                <span className="eyebrow">Custom voice clone · Coming soon</span>
+                <h2 className="panel-title">Your Own Voice</h2>
                 <p className="panel-body">
-                  Record a 20-second sample locally on your Mac or PC. SayDone builds
-                  a private voice profile on-disk using open-source neural speech
-                  restoration and studio mastering — your voice print never leaves
-                  your machine.
+                  Planned: record a short sample on your computer and SayDone will
+                  build a private voice profile stored on your disk. Not available
+                  yet.
                 </p>
               </div>
-              <div className="meta-quiet">Stored locally on disk, never uploaded</div>
+              <div className="meta-quiet">Coming soon</div>
             </article>
 
             <article className="panel">
               <div>
-                <span className="eyebrow">Full-duplex audio</span>
-                <h2 className="panel-title">Barge-In Under 150 Milliseconds</h2>
+                <span className="eyebrow">Interrupt by voice · Coming soon</span>
+                <h2 className="panel-title">Talk Over SayDone</h2>
                 <p className="panel-body">
-                  Acoustic echo cancellation separates SayDone&apos;s speaker output
-                  from your microphone in real time. Speak over any voice mid-sentence
-                  and playback stops instantaneously.
+                  Planned: start speaking while SayDone is talking and it stops to
+                  listen, using local voice activity detection. Today, replies play
+                  to the end.
                 </p>
               </div>
               <Link href="/docs" className="btn-ghost" style={{ width: "fit-content" }}>
-                Configure Audio &amp; Voices →
+                Voice setup in Docs →
               </Link>
             </article>
           </div>

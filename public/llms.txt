@@ -1,38 +1,43 @@
-# SayDone (saydone.run)
+# SayDone
 
-> Open-source (MIT) voice operating layer for macOS, Windows, and Linux.
+> SayDone is an open-source (MIT) voice operating layer for macOS, Windows and Linux, in open preview (v0.1). It controls Chrome step by step through the page structure, opens apps, works with local files, answers out loud, and asks before anything is sent, deleted or paid. Public installers are coming soon; the source code is on GitHub.
 
-SayDone lets users control desktop applications, browsers, terminals, and messengers by voice in the background without hijacking the mouse cursor.
+## Works today
+- Chrome control through page structure: open pages, read, click, type, scroll, manage tabs
+- Multi-step commands; tested end to end on Linux with the free Google Gemini tier
+- Confirmation before send, delete or pay, then resume from the same step
+- Blocking of banking, crypto wallet, payment, password manager and 2FA pages, and of password, PIN, card security code and 2FA fields
+- Separate persistent browser profile with a Clear data button
+- Open and focus apps, clipboard, notifications, media keys
+- List, search and organize local files
+- Spoken replies through the system voice (macOS say, Windows speech, espeak-ng or speech-dispatcher on Linux)
+- 10 cosmic voices (Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Atlas, Kronos, Solon) using your own OpenAI key in the desktop app
+- Polite, Direct and Unfiltered reply tone
+- Supported model providers: Ollama, LM Studio, Groq, Google Gemini, OpenRouter, GitHub Models, OpenAI, Anthropic Claude, xAI Grok, custom OpenAI-compatible URL (only Gemini free tier tested end to end so far)
+- Speech recognition through your OpenAI or Groq key, or a whisper-cli you install
 
-## Core Capabilities
-- **4-Tier Background OS Control**: Native macOS Accessibility API (AXUIElement) + Windows UI Automation (UIA) + Browser CDP + Shell/Scripts + Smart Vision fallback.
-- **Full-Duplex <150ms Barge-In**: Local Silero VAD + acoustic echo cancellation; interrupt mid-sentence naturally without push-to-talk.
-- **Cross-Platform**: macOS (.dmg), Windows (.exe); an Android Phone Remote is planned.
-- **Safe Native Messengers**: Telegram, WhatsApp, Viber, iMessage, Slack, Discord with Chat-Header Lock and mandatory spoken confirmation before sending.
-- **Parallel Multi-Tasking & Screen Watcher**: Run multiple background workflows simultaneously and receive spoken alerts when builds finish, messages arrive, or charts trigger.
-- **Show Once Macros & Local Cron**: Record any click/app sequence once and replay by voice or schedule from local SQLite.
-- **10 Next-Gen Cosmic Voices + Clone**: Female (Lyra, Nova, Vega, Astra) and Male (Kael, Orion, Zenith, Atlas, Kronos, Solon) mastered at 48 kHz, plus local custom voice cloning and Polite / Direct / Unfiltered tone switching.
-- **Any AI Model ($0 Offline Ready)**: OpenAI, Anthropic Claude, xAI Grok, Google Gemini, DeepSeek, or 100% offline Ollama / LM Studio.
-- **Security & Privacy**: 0 bytes telemetry, OS-level password masking, Hardware Safety Gate with Esc×2 Kill Switch, MIT License.
+## Coming soon
+- Public installers for macOS, Windows and Linux with checksums
+- Clicking and typing inside native apps (macOS Accessibility / Windows UI Automation)
+- Smart Screen Vision
+- Messenger sending with Chat-Header Lock
+- Interrupting by voice (Silero VAD) and double-Esc instant stop
+- Bundled offline speech recognition
+- Wake word
+- Show Once macros, Screen Watcher, parallel tasks, scheduled routines
+- Voice clone
+- Android app and Drive Mode
 
-## Key Pages
+## Pages
 - Home: https://saydone.run/
 - Download: https://saydone.run/download
-- 10 Cosmic Voices (Audio Demos): https://saydone.run/voices
-- Docs & Quick Start: https://saydone.run/docs
-- Security & Safety Gate: https://saydone.run/security
+- Voices: https://saydone.run/voices
+- Docs: https://saydone.run/docs
+- Security: https://saydone.run/security
 - FAQ: https://saydone.run/faq
 - Changelog: https://saydone.run/changelog
-- macOS Voice Control: https://saydone.run/use-cases/mac-voice-control
-- Windows Voice Control: https://saydone.run/use-cases/windows-voice-control
-- Android Phone Remote (planned): https://saydone.run/use-cases/phone-remote
-- Safe Messengers: https://saydone.run/use-cases/messengers
-- Offline Local Ollama AI: https://saydone.run/use-cases/local-ollama-voice-ai
-- Full AI Index: https://saydone.run/llms-full.txt
-- GitHub Repository: https://github.com/SayDone-run/saydone
+- Full details: https://saydone.run/llms-full.txt
 
-## Community
+## Links
 - GitHub: https://github.com/SayDone-run/saydone
-- X (Twitter): https://x.com/SayDoneRun
-- Reddit: https://www.reddit.com/user/saydonerun/
-- Hacker News: https://news.ycombinator.com/user?id=saydonerun
+- License: MIT

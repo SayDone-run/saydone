@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SOON_TEXT } from "@/data/features";
 import { OrbitCoreCanvas } from "./OrbitCoreCanvas";
 
 type DemoId = "messengers" | "computer" | "drive";
@@ -30,8 +31,8 @@ export function LiveDemosSection() {
               See SayDone in action.
             </h2>
             <p className="demos-sub">
-              Real workflows executed quietly across messengers and your whole computer,
-              with Confirm Guard before anything leaves.
+              Browser and file workflows work today, with Confirm Guard before anything
+              is sent. Demos marked as concept show features that are coming soon.
             </p>
           </div>
 
@@ -107,15 +108,15 @@ export function LiveDemosSection() {
             </div>
 
             <div className="demo-body">
-              <div className="demo-kicker">Messengers with confirmation</div>
+              <div className="demo-kicker">Messengers with confirmation · Concept demo, {SOON_TEXT.toLowerCase()}</div>
               <h3 className="demo-card-title">Drafts fast. Waits for your nod.</h3>
               <p className="demo-card-desc">
-                Voice drafts your Telegram, WhatsApp, or Slack reply and locks to the
-                verified chat header — pausing on Confirm before a single word sends.
+                Planned: voice drafts your Telegram, WhatsApp or Slack reply, locks to the
+                verified chat header and pauses on Confirm before anything sends.
               </p>
               <div className="demo-pills">
                 <span className="demo-pill">Chat-Header Lock</span>
-                <span className="demo-pill">Hardware Confirm</span>
+                <span className="demo-pill">Confirm</span>
               </div>
             </div>
           </article>
@@ -202,12 +203,12 @@ export function LiveDemosSection() {
               <div className="demo-kicker">Your whole computer</div>
               <h3 className="demo-card-title">Browsers, folders &amp; every app.</h3>
               <p className="demo-card-desc">
-                Clears 47 tabs down to 3 pinned and sorts messy Downloads into clean
-                folders in the background — without hijacking your cursor.
+                Groups your open Chrome tabs and sorts a messy Downloads folder into
+                clean folders, without moving your mouse.
               </p>
               <div className="demo-pills">
                 <span className="demo-pill">Browser CDP</span>
-                <span className="demo-pill">AX / UIA + Vision</span>
+                <span className="demo-pill">Local files</span>
               </div>
             </div>
           </article>
@@ -276,15 +277,15 @@ export function LiveDemosSection() {
             </div>
 
             <div className="demo-body">
-              <div className="demo-kicker">Android and drive mode · planned</div>
+              <div className="demo-kicker">Android and Drive Mode · Concept demo, {SOON_TEXT.toLowerCase()}</div>
               <h3 className="demo-card-title">Hands-free in your pocket &amp; car.</h3>
               <p className="demo-card-desc">
                 Planned for Android: speak through your car mic for place search and
                 route handoff to Google Maps, Waze, or your Tesla screen.
               </p>
               <div className="demo-pills">
-                <span className="demo-pill">Android Full Agent</span>
-                <span className="demo-pill">Planned</span>
+                <span className="demo-pill">Android</span>
+                <span className="demo-pill">Drive Mode</span>
               </div>
             </div>
           </article>

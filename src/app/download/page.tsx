@@ -3,22 +3,41 @@ import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SITE } from "@/data/site";
+import { isAvailable, SOON_TEXT } from "@/data/features";
 import { AppleIcon, GitHubIcon, PhoneIcon, ShieldIcon, WindowsIcon } from "@/components/Icons";
 
 export const metadata: Metadata = {
-  title: "Download SayDone — macOS & Windows",
+  title: "Download SayDone — macOS, Windows & Linux",
   description:
-    "Download SayDone free under the MIT License for macOS (.dmg) and Windows (.exe), with an Android app planned. Verified SHA-256 releases.",
+    "SayDone is free and open source under the MIT License. Public installers for macOS, Windows and Linux are coming soon; the source code is on GitHub today.",
   alternates: { canonical: `${SITE.url}/download` },
 };
 
-const SHA_SNIPPET = [
-  "# macOS verification",
-  "shasum -a 256 SayDone-0.1.0-universal.dmg",
-  "",
-  "# Windows PowerShell verification",
-  "Get-FileHash .\\SayDone-Setup-0.1.0-x64.exe -Algorithm SHA256",
-].join("\n");
+const installersReady = isAvailable("installers");
+
+const PLATFORMS = [
+  {
+    key: "mac",
+    icon: <AppleIcon size={20} />,
+    title: "macOS",
+    body: "Desktop app for Apple Silicon and Intel Macs. Controls Chrome, opens and focuses apps, works with local files and speaks replies through the macOS system voice.",
+    requirement: "macOS (minimum version confirmed at release)",
+  },
+  {
+    key: "win",
+    icon: <WindowsIcon size={18} />,
+    title: "Windows",
+    body: "Desktop app for 64-bit Windows. Controls Chrome, opens and focuses apps, works with local files and speaks replies through the Windows system voice.",
+    requirement: "Windows 10 or 11, 64-bit",
+  },
+  {
+    key: "linux",
+    icon: null,
+    title: "Linux",
+    body: "Desktop app for Linux. Our model and browser tests run here first. Replies are spoken through espeak-ng or speech-dispatcher when installed.",
+    requirement: "64-bit Linux desktop",
+  },
+] as const;
 
 export default function DownloadPage() {
   return (
@@ -30,15 +49,17 @@ export default function DownloadPage() {
           <span className="eyebrow">Download, open source under MIT</span>
           <h1 className="page-title">Install on your computer.</h1>
           <p className="page-lead">
-            Free, open source, and local-first. Every desktop installer is published on GitHub Releases with verifiable SHA-256 checksums.
+            Free and open source. {installersReady
+              ? "Desktop installers are published on GitHub Releases."
+              : "Public installers are coming soon. Until then, the full source code is on GitHub and you can follow releases there."}
           </p>
           <div style={{ marginTop: "28px", display: "flex", gap: "14px", flexWrap: "wrap" }}>
-            <a href={SITE.releasesUrl} target="_blank" rel="noopener noreferrer" className="btn-white">
+            <a href={installersReady ? SITE.releasesUrl : SITE.githubUrl} target="_blank" rel="noopener noreferrer" className="btn-white">
               <GitHubIcon size={16} />
-              <span>View GitHub Releases ↗</span>
+              <span>{installersReady ? "View GitHub Releases ↗" : "Source code on GitHub ↗"}</span>
             </a>
             <Link href="/docs" className="btn-ghost">
-              1-Minute Quick Start →
+              Quick start →
             </Link>
           </div>
         </div>
@@ -47,58 +68,43 @@ export default function DownloadPage() {
       <section className="section">
         <div className="wrap">
           <div className="grid-2">
-            <article className="panel">
-              <div>
-                <h2 className="panel-title"><AppleIcon size={20} /><span>macOS (.dmg)</span></h2>
-                <p className="panel-body">
-                  Native Universal build for Apple Silicon (M1–M4) and Intel Macs.
-                  Uses Apple Accessibility API (AXUIElement), local Silero VAD, and
-                  optional native Ollama acceleration.
-                </p>
-                <div className="spec-list" style={{ marginTop: "20px" }}>
-                  <div className="spec-row"><span className="spec-label">Requirement</span><span className="meta-quiet">macOS 14 Sonoma or newer</span></div>
-                  <div className="spec-row"><span className="spec-label">Package</span><span className="meta-quiet">SayDone-0.1.0-universal.dmg</span></div>
+            {PLATFORMS.map((p) => (
+              <article className="panel" key={p.key}>
+                <div>
+                  <h2 className="panel-title">{p.icon}<span>{p.title}</span></h2>
+                  <p className="panel-body">{p.body}</p>
+                  <div className="spec-list" style={{ marginTop: "20px" }}>
+                    <div className="spec-row"><span className="spec-label">Requirement</span><span className="meta-quiet">{p.requirement}</span></div>
+                    <div className="spec-row"><span className="spec-label">Installer</span><span className="meta-quiet">{installersReady ? "On GitHub Releases" : SOON_TEXT}</span></div>
+                  </div>
                 </div>
-              </div>
-              <a href={SITE.releasesUrl} target="_blank" rel="noopener noreferrer" className="btn-white" style={{ width: "fit-content" }}>
-                Download macOS .dmg ↗
-              </a>
-            </article>
+                {installersReady ? (
+                  <a href={SITE.releasesUrl} target="_blank" rel="noopener noreferrer" className="btn-white" style={{ width: "fit-content" }}>
+                    Download for {p.title} ↗
+                  </a>
+                ) : (
+                  <div style={{ display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap" }}>
+                    <span className="meta-quiet">{SOON_TEXT}</span>
+                    <a href={SITE.githubUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost" style={{ width: "fit-content" }}>
+                      <GitHubIcon size={14} /><span>Follow on GitHub ↗</span>
+                    </a>
+                  </div>
+                )}
+              </article>
+            ))}
 
             <article className="panel">
               <div>
-                <h2 className="panel-title"><WindowsIcon size={18} /><span>Windows (.exe)</span></h2>
+                <h2 className="panel-title"><PhoneIcon size={19} /><span>Android</span></h2>
                 <p className="panel-body">
-                  Native 64-bit Windows installer powered by Microsoft UI Automation
-                  (UIA), PowerShell, and Browser CDP. Supports CUDA / DirectML for
-                  local Ollama models.
+                  An Android app that sends your voice commands to SayDone on your
+                  computer is planned. It is not available yet.
                 </p>
                 <div className="spec-list" style={{ marginTop: "20px" }}>
-                  <div className="spec-row"><span className="spec-label">Requirement</span><span className="meta-quiet">Windows 11 or Windows 10 (x64)</span></div>
-                  <div className="spec-row"><span className="spec-label">Package</span><span className="meta-quiet">SayDone-Setup-0.1.0-x64.exe</span></div>
+                  <div className="spec-row"><span className="spec-label">Status</span><span className="meta-quiet">{SOON_TEXT}</span></div>
                 </div>
               </div>
-              <a href={SITE.releasesUrl} target="_blank" rel="noopener noreferrer" className="btn-white" style={{ width: "fit-content" }}>
-                Download Windows .exe ↗
-              </a>
-            </article>
-
-            <article className="panel">
-              <div>
-                <h2 className="panel-title"><PhoneIcon size={19} /><span>Android (planned)</span></h2>
-                <p className="panel-body">
-                  Planned Android client with hardware button wake, background
-                  Bluetooth headset audio routing, and direct E2EE pairing to your
-                  desktop SayDone instance.
-                </p>
-                <div className="spec-list" style={{ marginTop: "20px" }}>
-                  <div className="spec-row"><span className="spec-label">Requirement</span><span className="meta-quiet">Android 10+ (arm64-v8a)</span></div>
-                  <div className="spec-row"><span className="spec-label">Status</span><span className="meta-quiet">Planned, not available yet</span></div>
-                </div>
-              </div>
-              <span className="btn-ghost" aria-disabled="true" style={{ width: "fit-content", cursor: "default" }}>
-                Coming later
-              </span>
+              <span className="meta-quiet">{SOON_TEXT}</span>
             </article>
           </div>
         </div>
@@ -107,15 +113,15 @@ export default function DownloadPage() {
       <section className="section">
         <div className="wrap">
           <span className="eyebrow">Build integrity</span>
-          <h2 className="section-h2">Verify every installer with SHA-256.</h2>
+          <h2 className="section-h2">Checksums with every installer.</h2>
           <p className="section-sub">
-            Every release on GitHub includes a signed SHA256SUMS.txt manifest next to
-            the binaries so you can verify file integrity before installing.
+            {installersReady
+              ? "Each release on GitHub lists SHA-256 checksums next to the files so you can verify them before installing."
+              : "When installers are published, each release on GitHub will list SHA-256 checksums next to the files so you can verify them before installing. Coming soon."}
           </p>
-          <pre className="code-block">{SHA_SNIPPET}</pre>
           <div style={{ marginTop: "24px", display: "flex", alignItems: "center", gap: "10px" }}>
             <ShieldIcon size={16} />
-            <span className="meta-quiet">100% auditable source · MIT License · Zero telemetry</span>
+            <span className="meta-quiet">Open source · MIT License · No analytics code in the app</span>
           </div>
         </div>
       </section>

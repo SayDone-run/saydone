@@ -10,6 +10,7 @@ import { OrbitField } from "@/components/OrbitField";
 import { HowItWorksSection } from "@/components/HowItWorksSection";
 import { TierGlassBand } from "@/components/GlassArtSection";
 import { SITE } from "@/data/site";
+import { Soon } from "@/components/Soon";
 import { VoicePills } from "@/components/VoicePills";
 import { COSMIC_VOICES } from "@/data/voices";
 import { AppleIcon, GitHubIcon, ShieldIcon, WindowsIcon } from "@/components/Icons";
@@ -24,11 +25,11 @@ export default function HomePage() {
         <div className="wrap hero-top">
           <h1 className="hero-title">SayDone</h1>
           <p className="hero-sub">
-            Voice operating layer for Mac, Windows &amp; Phone.
+            Voice operating layer for Mac, Windows &amp; Linux.
           </p>
           <div className="hero-actions">
             <Link href="/download" className="btn-white">
-              Download Free ↗
+              Get SayDone Free ↗
             </Link>
             <a
               href={SITE.githubUrl}
@@ -44,7 +45,8 @@ export default function HomePage() {
             <span className="meta-quiet hero-meta" style={{ flexWrap: "wrap", justifyContent: "center", gap: "10px 16px" }}>
               <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", whiteSpace: "nowrap" }}><AppleIcon size={13} /> macOS</span>
               <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", whiteSpace: "nowrap" }}><WindowsIcon size={12} /> Windows</span>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", whiteSpace: "nowrap" }}><ShieldIcon size={13} /> 0 bytes telemetry</span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", whiteSpace: "nowrap" }}>Linux</span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", whiteSpace: "nowrap" }}><ShieldIcon size={13} /> No analytics code</span>
             </span>
           </div>
         </div>
@@ -66,7 +68,7 @@ export default function HomePage() {
               <span style={{ height: "13px", opacity: 0.85 }} />
             </div>
             <span className="voice-cmd">
-              &ldquo;Reply to Alex in Telegram with Q4.pdf&rdquo;
+              &ldquo;Fill in the contact form and send it&rdquo;
             </span>
             <Link href="/security" className="voice-confirm">
               Confirm
@@ -75,7 +77,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ACT 2: MONUMENTAL 3D HALFTONE DOT-MATRIX (0.15) */}
+      {/* ACT 2: MONUMENTAL 3D HALFTONE DOT-MATRIX (v0.1) */}
       <section id="engine" className="dot-band">
         <div className="wrap dot-layout">
           <div className="dot-canvas-wrap">
@@ -84,31 +86,31 @@ export default function HomePage() {
 
           <div>
             <h2 className="editorial-statement">
-              <em>Interrupt</em> mid-sentence. Never wait for a prompt.
+              Say it. <em>Approve</em> it. Done.
             </h2>
             <p className="editorial-body">
-              Local Silero VAD with acoustic echo cancellation pairs with our 4-tier
-              background OS stack (Accessibility, UI Automation, Browser CDP, Shell &amp;
-              Smart Vision) so SayDone acts quietly without stealing your cursor — and
-              stops the instant you speak.
+              SayDone reads web pages by their structure, so in Chrome it clicks,
+              types and scrolls without moving your mouse, and it stops for your
+              approval before anything is sent, deleted or paid. Native-app control,
+              Smart Screen Vision and interrupting by voice are coming soon.
             </p>
 
             <div className="spec-list">
               <div className="spec-row">
-                <span className="spec-val">&lt;150ms</span>
-                <span className="spec-label">Full-duplex barge-in</span>
+                <span className="spec-val">Chrome</span>
+                <span className="spec-label">Open, read, click, type, scroll, tabs</span>
               </div>
               <div className="spec-row">
-                <span className="spec-val">11 + Yours</span>
-                <span className="spec-label">Cosmic voices &amp; 48 kHz clone</span>
+                <span className="spec-val">Voices</span>
+                <span className="spec-label">10 cosmic (your OpenAI key) or system voice</span>
               </div>
               <div className="spec-row">
-                <span className="spec-val">4-Tier OS</span>
-                <span className="spec-label">Zero cursor hijacking</span>
+                <span className="spec-val">Confirm</span>
+                <span className="spec-label">Before send, delete or pay</span>
               </div>
               <div className="spec-row">
-                <span className="spec-val">0 bytes</span>
-                <span className="spec-label">Cloud telemetry</span>
+                <span className="spec-val">No server</span>
+                <span className="spec-label">No analytics code, no SayDone cloud</span>
               </div>
             </div>
           </div>
@@ -125,26 +127,26 @@ export default function HomePage() {
           <div className="bento-slabs">
             <Link href="/use-cases/phone-remote" className="slab s-7">
               <div>
-                <h3 className="slab-title">Mac · Windows · Android (planned)</h3>
+                <h3 className="slab-title">Mac · Windows · Linux</h3>
                 <p className="slab-desc">
-                  Native control across macOS (.dmg) and Windows (.exe), with an
-                  Android app planned. Your computer executes locally and reports
-                  back by voice.
+                  One desktop app for macOS, Windows and Linux. Your computer does
+                  the work and reports back by voice. Public installers and an
+                  Android app are coming soon.
                 </p>
               </div>
               <div className="slab-foot">
-                <span>macOS .dmg · Windows .exe · Android planned</span>
+                <span>Installers <Soon id="installers" prefix="" /></span>
                 <span>Explore →</span>
               </div>
             </Link>
 
             <Link href="/voices" className="slab s-5">
               <div>
-                <h3 className="slab-title">10 Cosmic Voices + Your Clone</h3>
+                <h3 className="slab-title">10 Cosmic Voices</h3>
                 <p className="slab-desc">
-                  Studio-mastered 48 kHz voices — Lyra, Nova, Vega, Astra, Kael,
-                  Orion, Zenith, Atlas, Kronos, Solon — plus Polite, Direct,
-                  or Unfiltered tone control.
+                  Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Atlas, Kronos and
+                  Solon with your own OpenAI key, or your system voice with no key.
+                  Polite, Direct or Unfiltered tone. Voice clone coming soon.
                 </p>
               </div>
               <div className="slab-foot">
@@ -155,47 +157,46 @@ export default function HomePage() {
 
             <Link href="/use-cases/messengers" className="slab s-5">
               <div>
-                <h3 className="slab-title">Messengers, Safely</h3>
+                <h3 className="slab-title">Messengers, Safely<Soon id="messengers" /></h3>
                 <p className="slab-desc">
-                  WhatsApp, Telegram, Viber, iMessage, Slack, and Discord. Locked to
-                  the verified Chat-Header before typing and read aloud at the
-                  Hardware Safety Gate before sending.
+                  Planned for WhatsApp, Telegram, Viber, Slack and Discord: lock to
+                  the verified chat header before typing and confirm before
+                  sending. Not available yet.
                 </p>
               </div>
               <div className="slab-foot">
-                <span>Chat-Header Lock · Esc × 2 Kill</span>
+                <span>Chat-Header Lock<Soon id="messengers" /></span>
                 <span>Security →</span>
               </div>
             </Link>
 
             <Link href="/docs" className="slab s-7">
               <div>
-                <h3 className="slab-title">Parallel Tasks, Screen Watcher &amp; Show Once</h3>
+                <h3 className="slab-title">Parallel Tasks, Screen Watcher &amp; Show Once<Soon id="screenWatcher" /></h3>
                 <p className="slab-desc">
-                  Run multiple background workflows simultaneously. Tell SayDone
-                  &ldquo;Notify me out loud when the build finishes or Alex replies,&rdquo;
-                  or record any click sequence once to turn it into a voice macro or
-                  local SQLite cron routine.
+                  Planned: run several tasks at once, say &ldquo;Tell me when the
+                  build finishes,&rdquo; or show a click sequence once and replay it
+                  by voice or on a schedule. Not available yet.
                 </p>
               </div>
               <div className="slab-foot">
-                <span>Screen Watcher · Show Once Macros · Local Cron</span>
+                <span>Screen Watcher · Show Once · Schedules<Soon id="showOnce" /></span>
                 <span>Read Docs →</span>
               </div>
             </Link>
 
             <Link href="/use-cases/local-ollama-voice-ai" className="slab s-7">
               <div>
-                <h3 className="slab-title">Any Model. Even $0 Local Offline.</h3>
+                <h3 className="slab-title">Your Model. Even Free and Local.</h3>
                 <p className="slab-desc">
-                  Bring OpenAI, Anthropic Claude, xAI Grok, Google Gemini, or
-                  DeepSeek — or run 100% offline at $0/month on your own hardware with
-                  Ollama or LM Studio and private on-disk SQLite memory.
+                  Supports Ollama and LM Studio on your computer, free tiers from
+                  Gemini, Groq, OpenRouter and GitHub Models, or your own OpenAI,
+                  Claude or xAI Grok key. Tested end to end with the free Gemini tier.
                 </p>
               </div>
               <div className="slab-foot">
-                <span>OpenAI · Claude · Grok · Gemini · DeepSeek · Ollama</span>
-                <span>Offline Mode →</span>
+                <span>Ollama · LM Studio · Gemini · Groq · OpenAI · Claude · Grok</span>
+                <span>Local models →</span>
               </div>
             </Link>
 
@@ -203,13 +204,13 @@ export default function HomePage() {
               <div>
                 <h3 className="slab-title">4-Tier Native OS Layer.</h3>
                 <p className="slab-desc">
-                  Accessibility and UI Automation first, then background browser CDP,
-                  local shell, and Smart Vision only as a fallback — so SayDone acts
-                  fast on macOS and Windows without ever taking your cursor.
+                  Browser page structure and local system tools work today.
+                  Accessibility / UI Automation for native apps and Smart Vision as
+                  a fallback are coming soon.
                 </p>
               </div>
               <div className="slab-foot">
-                <span>Accessibility, browser, shell and vision</span>
+                <span>Browser and shell today · native apps soon</span>
                 <span>Architecture →</span>
               </div>
             </Link>
@@ -253,25 +254,24 @@ export default function HomePage() {
             <div className="flow-col">
               <h3>Speak</h3>
               <p>
-                Talk hands-free on your desktop. Local Silero VAD
-                with echo cancellation lets you cut in mid-sentence in under 150ms
-                without touching a key.
+                Say what you need on your desktop and hear the answer out loud.
+                Interrupting by voice and a wake word are coming soon.
               </p>
             </div>
             <div className="flow-col">
               <h3>Operate</h3>
               <p>
-                Uses native Accessibility trees (macOS AX / Windows UIA), Browser CDP,
-                and local Shell first — acting quietly in parallel background threads
-                without stealing your mouse.
+                Works in Chrome through the page structure, opens and focuses apps,
+                and lists, searches and organizes your files. Native-app clicks are
+                coming soon.
               </p>
             </div>
             <div className="flow-col">
               <h3>Verify</h3>
               <p>
-                Masks passwords at the OS level and pauses at the Hardware Safety Gate
-                before sending messages, deleting files, or touching payments. One word
-                confirms; double-Esc aborts.
+                Refuses password, PIN and 2FA fields, blocks banking and wallet
+                sites, and pauses for your approval before sending, deleting or
+                paying. Cancel means nothing changes.
               </p>
             </div>
           </div>

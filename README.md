@@ -1,22 +1,52 @@
 # SayDone (`saydone.run`)
 
-> **Voice operating layer for Mac, Windows & Linux.**  
-> MIT Open Source · Full-duplex `<150ms` barge-in · 4-tier background OS control · 10 Cosmic Voices · 0 bytes telemetry.
+> **Voice operating layer for Mac, Windows & Linux.**
+> MIT open source · Open preview · Chrome control with Confirm Guard · Sensitive-site blocking · Your choice of model.
 
 **Live:** https://saydone.run · **Created by:** Viacheslav · **License:** MIT · **Deploy:** GitHub Pages (static export via `.github/workflows/deploy-pages.yml`)
 
-## Website Architecture
-This repository contains the official multi-page SEO + AEO/GEO website for **SayDone** (`https://saydone.run`), built with Next.js App Router (static SSG):
+## Works today
+- Chrome control through page structure: open pages, read, click, type, scroll, manage tabs
+- Multi-step commands; tested end to end on Linux with the free Google Gemini tier
+- Confirmation before send, delete or pay, then resume from the same step
+- Blocking of banking, crypto wallet, payment, password manager and 2FA pages, and of password, PIN, card security code and 2FA fields
+- Separate persistent browser profile with a Clear data button
+- Open and focus apps, clipboard, notifications, media keys
+- List, search and organize local files
+- Spoken replies through the system voice (macOS say, Windows speech, espeak-ng or speech-dispatcher on Linux)
+- 10 cosmic voices (Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Atlas, Kronos, Solon) using your own OpenAI key in the desktop app
+- Polite, Direct and Unfiltered reply tone
+- Supported model providers: Ollama, LM Studio, Groq, Google Gemini, OpenRouter, GitHub Models, OpenAI, Anthropic Claude, xAI Grok, custom OpenAI-compatible URL (only Gemini free tier tested end to end so far)
+- Speech recognition through your OpenAI or Groq key, or a whisper-cli you install
 
-- `/` — Studio v3 monumental landing page
-- `/download` — macOS `.dmg`, Windows `.exe`, planned Android, SHA-256 verification
-- `/voices` — Interactive audio gallery of all 10 cosmic voices (`Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Atlas, Kronos, Solon`) with real 48 kHz MP3 demos & Tone control (`Polite / Direct / Unfiltered`)
-- `/docs` — 1-minute Quick Start, model setup (OpenAI, Claude, Grok, Gemini, DeepSeek, Ollama), Show Once macros, Screen Watcher
-- `/security` — Zero-telemetry architecture, Chat-Header Lock, OS-level password masking, Hardware Safety Gate (`Esc × 2`)
-- `/faq` — Direct Q&A with `FAQPage` JSON-LD
-- `/changelog` — Release roadmap
+## Coming soon
+- Public installers for macOS, Windows and Linux with checksums
+- Clicking and typing inside native apps (macOS Accessibility / Windows UI Automation)
+- Smart Screen Vision
+- Messenger sending with Chat-Header Lock
+- Interrupting by voice (Silero VAD) and double-Esc instant stop
+- Bundled offline speech recognition
+- Wake word
+- Show Once macros, Screen Watcher, parallel tasks, scheduled routines
+- Voice clone
+- Android app and Drive Mode
+
+## Feature status on the website
+All "Coming soon" labels, download buttons and status lists read from one file: `src/data/features.ts`.
+To launch a feature, change its `status` from `"soon"` to `"available"` there. Plain-text files (`public/llms.txt`, `public/llms-full.txt`, this README) list the same status by hand and should be updated at the same time.
+
+## Website Architecture
+Next.js App Router, static export:
+
+- `/` — landing page
+- `/download` — macOS, Windows, Linux (public installers coming soon), Android coming soon
+- `/voices` — the 10 cosmic voices (Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Atlas, Kronos, Solon) with MP3 previews and Polite / Direct / Unfiltered tone
+- `/docs` — Quick Start, model setup, feature status
+- `/security` — Confirm Guard, sensitive-site and protected-field blocking, separate browser profile, no analytics code
+- `/faq` — Q&A with `FAQPage` JSON-LD
+- `/changelog` — releases and what is coming soon
 - `/use-cases/*` — `mac-voice-control`, `windows-voice-control`, `phone-remote`, `messengers`, `local-ollama-voice-ai`
-- SEO & AI Indexing: `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/llms-full.txt`, Schema.org JSON-LD
+- SEO & AI indexing: `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/llms-full.txt`, Schema.org JSON-LD
 
 ## Local Development
 
@@ -29,7 +59,6 @@ npm run dev
 
 ```bash
 npm run build
-npm run start
 ```
 
 ## License

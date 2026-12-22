@@ -1,13 +1,13 @@
 import Link from "next/link";
 
 const ITEMS: { q: string; a: string }[] = [
-  { q: "Do I need an API key?", a: "Bring your own key (BYOK) — OpenAI, Grok, Claude, Gemini, or DeepSeek. Or run 100% locally and free with Ollama / LM Studio, no key at all." },
-  { q: "What leaves my computer?", a: "Zero telemetry and no SayDone cloud servers. Only the specific prompt and context you ask to process goes directly to the AI provider you configured — or nothing leaves at all with local Ollama." },
-  { q: "Will it take over my mouse?", a: "No. SayDone works in the background through native OS APIs, Accessibility / UIA, browser CDP, and the local shell — without hijacking your cursor." },
-  { q: "How do I stop it?", a: "Speak to interrupt (under 150 ms), press Esc twice for the Hardware Safety Gate, or click Cancel on the HUD." },
-  { q: "Will it send, delete, or buy things without asking?", a: "Never. Confirm Guard pauses every destructive or outgoing action on a clear Approve / Cancel card, and banking, wallet, and 2FA apps are blocked by default." },
-  { q: "Which platforms does SayDone support?", a: "v0.1: macOS (.dmg), Windows (.exe), Linux (.AppImage / .deb). Planned: Drive Mode and an Android app." },
-  { q: "How do I install it?", a: "Download the free MIT open-source installer from /download or GitHub Releases — no account or login required." },
+  { q: "Do I need an API key?", a: "Not necessarily. SayDone supports Ollama and LM Studio on your computer and free cloud tiers such as Google Gemini and Groq, or your own OpenAI, Claude or xAI Grok key. Multi-step commands were tested with the free Gemini tier." },
+  { q: "What leaves my computer?", a: "There is no SayDone server and no analytics code in the app. Your request and the page context it needs go straight to the model provider you choose. With Ollama or LM Studio the model runs on your computer." },
+  { q: "Will it take over my mouse?", a: "In Chrome, no: SayDone works through the page structure in its own browser profile instead of moving your mouse. Control of native apps is coming soon." },
+  { q: "How do I stop it?", a: "Click Cancel on the confirmation card and nothing is sent or changed. Interrupting by voice and a double-Esc stop are coming soon." },
+  { q: "Will it send, delete, or buy things without asking?", a: "No. SayDone stops before sending, deleting or paying and shows an Approve / Cancel card, then continues from the same step. Banking, wallet, payment, password and 2FA pages are blocked." },
+  { q: "Which platforms does SayDone support?", a: "The desktop app is built for macOS, Windows and Linux; our end-to-end tests run on Linux and macOS first. The Android app and Drive Mode are coming soon." },
+  { q: "How do I install it?", a: "Public installers are coming soon. The source code is on GitHub today, with no account or login required." },
 ];
 
 export function HomeFaqSection() {

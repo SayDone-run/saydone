@@ -8,7 +8,7 @@ import { SITE } from "@/data/site";
 export const metadata: Metadata = {
   title: "FAQ — SayDone Voice Operating Layer",
   description:
-    "Direct answers to common questions about SayDone: macOS & Windows background OS control, <150ms barge-in, 10 cosmic voices, offline Ollama mode, Chat-Header Lock, and MIT licensing.",
+    "Direct answers about SayDone: what works today, what is coming soon, Chrome control, confirmations, supported models, voices, privacy and MIT licensing.",
   alternates: { canonical: `${SITE.url}/faq` },
 };
 
@@ -34,7 +34,7 @@ export default function FaqPage() {
       <section className="page-hero">
         <div className="wrap">
           <span className="eyebrow">Frequently asked questions</span>
-          <h1 className="page-title">Direct answers. Zero marketing filler.</h1>
+          <h1 className="page-title">Direct answers.</h1>
           <p className="page-lead">
             Everything you need to know about how SayDone operates on macOS,
             Windows, and Linux — and how it protects your privacy.
