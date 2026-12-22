@@ -2022,5 +2022,5 @@ a.slab:hover {
 .orbit-state.is-active { border-color: transparent; background: linear-gradient(rgba(16,16,19,1),rgba(16,16,19,1)) padding-box, linear-gradient(135deg, rgba(255,255,255,0.4), rgba(255,255,255,0.06) 50%, rgba(255,255,255,0.3)) border-box; }
 @keyframes sd-mono-pulse { 50% { opacity: .55; } }
 .hiw-band, .demos-band { position: relative; isolation: isolate; }
-.hiw-band::before, .demos-band::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(700px 360px at 50% 30%, rgba(232,236,242,0.07), transparent 70%), radial-gradient(1px 1px at 50% 50%, rgba(255,255,255,0.10) 1px, transparent 1.5px) 0 0/18px 18px; }
+.hiw-band::before, .demos-band::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(700px 360px at 50% 30%, rgba(232,236,242,0.07), transparent 70%), radial-gradient(0.55px 0.55px at 50% 50%, rgba(255,255,255,0.085) 0.5px, transparent 0.85px) 0 0/10px 10px; }
 @media (prefers-reduced-motion: reduce) { .orbit-dot { animation: none !important; } }
