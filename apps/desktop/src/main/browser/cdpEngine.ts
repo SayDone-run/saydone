@@ -975,6 +975,57 @@ export class CdpBrowserEngine {
     return url;
   }
 
+  public async goBack(): Promise<{ navigated: boolean; url: string }> {
+    await this.connectOrLaunch();
+    await this.assertSafeCurrentPage();
+    const hist = (await this.send("Page.getNavigationHistory")) as {
+      currentIndex?: number;
+      entries?: Array<{ id: number; url: string }>;
+    };
+    const idx = hist.currentIndex ?? 0;
+    const entries = hist.entries ?? [];
+    if (idx <= 0 || !entries[idx - 1]) {
+      return { navigated: false, url: await this.getCurrentUrl() };
+    }
+    const prev = entries[idx - 1];
+    const loaded = this.waitForEvent("Page.loadEventFired", 8000).catch(() => {});
+    await this.send("Page.navigateToHistoryEntry", { entryId: prev.id });
+    await loaded;
+    return { navigated: true, url: await this.getCurrentUrl() };
+  }
+
+  public async reload(): Promise<{ reloaded: boolean; url: string }> {
+    await this.connectOrLaunch();
+    await this.assertSafeCurrentPage();
+    const loaded = this.waitForEvent("Page.loadEventFired", 8000).catch(() => {});
+    await this.send("Page.reload", { ignoreCache: false });
+    await loaded;
+    return { reloaded: true, url: await this.getCurrentUrl() };
+  }
+
+  public async openTab(url = "about:blank"): Promise<{ targetId: string; url: string }> {
+    await this.connectOrLaunch();
+    const res = (await this.send("Target.createTarget", { url })) as { targetId?: string };
+    return { targetId: res.targetId ?? "", url };
+  }
+
+  public async closeTab(): Promise<{ closed: boolean }> {
+    await this.connectOrLaunch();
+    const res = (await this.send("Target.getTargets")) as {
+      targetInfos?: Array<{ targetId: string; type: string; url: string }>;
+    };
+    const pages = (res.targetInfos ?? []).filter((t) => t.type === "page");
+    if (pages.length > 1) {
+      const currentUrl = await this.getCurrentUrl().catch(() => "");
+      const victim = pages.find((p) => p.url === currentUrl) ?? pages[pages.length - 1];
+      await this.send("Target.closeTarget", { targetId: victim.targetId });
+      return { closed: true };
+    }
+    // Single tab remaining: navigate to about:blank rather than killing the whole browser process
+    await this.send("Page.navigate", { url: "about:blank" });
+    return { closed: true };
+  }
+
   public async navigate(url: string): Promise<{ url: string; title: string }> {
     const normalized = /^https?:\/\//i.test(url.trim()) ? url.trim() : `https://${url.trim()}`;
     const check = checkSensitiveUrl(normalized);

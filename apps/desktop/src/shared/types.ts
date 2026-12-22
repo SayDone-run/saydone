@@ -154,6 +154,31 @@ export interface EmergencyStopEvent {
   releasedKeys: string[];
 }
 
+export type InstantCommandKind =
+  | "scroll"
+  | "back"
+  | "reload"
+  | "close_tab"
+  | "open_tab"
+  | "open_site"
+  | "stop";
+
+export interface InstantCommandMatch {
+  kind: InstantCommandKind;
+  direction?: "down" | "up" | "top" | "bottom";
+  siteName?: string;
+  url?: string;
+  raw: string;
+}
+
+export interface InstantCommandResult {
+  matched: boolean;
+  kind: InstantCommandKind;
+  reply: string;
+  latencyMs: number;
+  dryRun: boolean;
+}
+
 export interface DryRunPlanEntry {
   id: string;
   tool: string;

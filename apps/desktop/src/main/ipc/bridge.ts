@@ -21,6 +21,10 @@ import type {
 import { CdpBrowserEngine } from "../browser/cdpEngine";
 import { DRY_RUN_SYSTEM_NOTE, DryRunController } from "../control/dryRun";
 import {
+  executeInstantCommand,
+  parseInstantCommand,
+} from "../control/instantCommands";
+import {
   EmergencyStopController,
   releaseLinuxModifierKeys,
 } from "../control/emergencyStop";
@@ -93,6 +97,13 @@ export class DesktopIpcBridge {
   private pendingResume: AgentResumeState | null = null;
   private emergencyStopCtrl: EmergencyStopController;
   private dryRunCtrl = new DryRunController();
+  private lastInstantResult: {
+    matched: boolean;
+    kind: string;
+    reply: string;
+    latencyMs: number;
+    dryRun: boolean;
+  } | null = null;
   private activeCommandEpoch = 0;
   private getWindow: () => BrowserWindow | null;
   private isHotkeyRegistered: () => boolean;
@@ -448,6 +459,33 @@ export class DesktopIpcBridge {
     if (this.dryRunCtrl.isEnabled()) {
       this.dryRunCtrl.clearPlan();
     }
+    // Feature 3: Instant local commands (EN & RU, exact-intent only, zero LLM round-trip)
+    const instantMatch = parseInstantCommand(text);
+    if (instantMatch) {
+      this.pipeline.setTranscript(text);
+      if (instantMatch.kind !== "stop") {
+        this.pipeline.setState("acting");
+      }
+      try {
+        const res = await executeInstantCommand(instantMatch, {
+          browserEngine: this.browserEngine,
+          dryRunController: this.dryRunCtrl,
+          onStop: async () => {
+            await this.emergencyStopCtrl.trigger("instant_command");
+          },
+        });
+        this.lastInstantResult = res;
+        if (instantMatch.kind === "stop") {
+          return this.pipeline.getSnapshot();
+        }
+        return this.pipeline.markDone(res.reply);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        return this.pipeline.markDone(`Instant command failed: ${msg.slice(0, 120)}`);
+      }
+    }
+    this.lastInstantResult = null;
+
     const signal = this.pipeline.createTurnAbortSignal();
     this.pipeline.setTranscript(text);
     this.pipeline.setState("thinking");
@@ -628,6 +666,7 @@ export class DesktopIpcBridge {
         this.emergencyStopCtrl.trigger(source),
       getEmergencyStopStatus: () => this.emergencyStopCtrl.getStatus(),
       getDryRunPlan: () => this.dryRunCtrl.getPlan(),
+      getLastInstantResult: () => this.lastInstantResult,
       handleEscPress: (isAutoRepeat = false) => this.emergencyStopCtrl.handleEscPress(isAutoRepeat),
       resolveConfirm: async (id: string, approved: boolean) => {
         if (!this.pendingTool || this.pendingTool.id !== id) {

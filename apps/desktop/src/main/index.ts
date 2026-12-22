@@ -159,6 +159,8 @@ function maybeStartE2eHarness(ipcBridge: DesktopIpcBridge): void {
           out = api.getEmergencyStopStatus();
         } else if (req.url === "/dry-run-plan") {
           out = api.getDryRunPlan();
+        } else if (req.url === "/last-instant") {
+          out = api.getLastInstantResult();
         } else if (req.url === "/esc-press" && req.method === "POST") {
           out = { triggered: await api.handleEscPress(Boolean(body.isAutoRepeat)) };
         } else if (req.url === "/resolve-confirm" && req.method === "POST") {
