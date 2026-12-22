@@ -107,7 +107,7 @@ export const App: React.FC = () => {
       : DEFAULT_SETTINGS,
   );
   const [permissions, setPermissions] = useState<PermissionSnapshot>(DEFAULT_PERMISSIONS);
-  const [settingsOpen, setSettingsOpen] = useState(previewMode === "settings");
+  const [settingsOpen, setSettingsOpen] = useState(previewMode === "settings" || previewMode === "extensions");
   const [stopStatus, setStopStatus] = useState<EmergencyStopStatus | null>(null);
   const [session, setSession] = useState<VoiceSessionSnapshot>(() =>
     previewMode === "hud-confirm" ? DEMO_CONFIRM_SESSION : DEFAULT_SESSION,

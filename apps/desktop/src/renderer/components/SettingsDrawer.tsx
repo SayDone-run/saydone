@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import {
+  Blocks,
   Cpu,
   Eye,
   Keyboard,
@@ -22,6 +23,7 @@ import {
   PROVIDER_PRESETS,
 } from "../../shared/providers";
 import { COSMIC_VOICES, SUPPORTED_LANGUAGES, TONE_MODES } from "../../shared/voices";
+import { ExtensionsPanel } from "./ExtensionsPanel";
 
 interface SettingsDrawerProps {
   settings: AppSettings;
@@ -31,6 +33,8 @@ interface SettingsDrawerProps {
   onSaveKey: (provider: ProviderId, key: string) => void;
   onRequestPermission?: (kind: "microphone" | "accessibility" | "screenRecording") => void;
   onClearBrowserData?: () => Promise<void> | void;
+  initialTab?: "general" | "extensions";
+  previewExtensionsDemo?: boolean;
   onClose: () => void;
 }
 
@@ -42,8 +46,11 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   onSaveKey,
   onRequestPermission,
   onClearBrowserData,
+  initialTab = "general",
+  previewExtensionsDemo,
   onClose,
 }) => {
+  const [activeTab, setActiveTab] = useState<"general" | "extensions">(initialTab);
   const [apiKeyDraft, setApiKeyDraft] = useState("");
   const [browserDataCleared, setBrowserDataCleared] = useState(false);
   const activePreset = getProviderPreset(settings.provider.provider);
@@ -60,11 +67,34 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           <span className="settings-title">SayDone Control Center</span>
           <span className="settings-ver">v0.1.0 · Open Source</span>
         </div>
+        <div className="settings-tabs" role="tablist" aria-label="Settings Sections">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "general"}
+            className={`settings-tab ${activeTab === "general" ? "active" : ""}`}
+            onClick={() => setActiveTab("general")}
+          >
+            General
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "extensions"}
+            className={`settings-tab ${activeTab === "extensions" ? "active" : ""}`}
+            onClick={() => setActiveTab("extensions")}
+          >
+            <Blocks size={12} /> Extensions (MCP)
+          </button>
+        </div>
         <button type="button" className="icon-btn" onClick={onClose} title="Close Settings">
           <X size={15} />
         </button>
       </div>
 
+      {activeTab === "extensions" ? (
+        <ExtensionsPanel previewDemo={previewExtensionsDemo} />
+      ) : (
       <div className="settings-grid">
         {/* Left column: Model Provider + OS Permissions */}
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -418,6 +448,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 };
