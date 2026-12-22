@@ -6,7 +6,7 @@ const ITEMS: { q: string; a: string }[] = [
   { q: "Will it take over my mouse?", a: "No. SayDone works in the background through native OS APIs, Accessibility / UIA, browser CDP, and the local shell — without hijacking your cursor." },
   { q: "How do I stop it?", a: "Speak to interrupt (under 150 ms), press Esc twice for the Hardware Safety Gate, or click Cancel on the HUD." },
   { q: "Will it send, delete, or buy things without asking?", a: "Never. Confirm Guard pauses every destructive or outgoing action on a clear Approve / Cancel card, and banking, wallet, and 2FA apps are blocked by default." },
-  { q: "Which platforms does SayDone support?", a: "v0.1: macOS (.dmg), Windows (.exe), Linux (.AppImage / .deb). v0.2: iPhone web app + Apple Shortcuts, Drive Mode, and a native Android .apk." },
+  { q: "Which platforms does SayDone support?", a: "v0.1: macOS (.dmg), Windows (.exe), Linux (.AppImage / .deb). Planned: Drive Mode and an Android app." },
   { q: "How do I install it?", a: "Download the free MIT open-source installer from /download or GitHub Releases — no account or login required." },
 ];
 

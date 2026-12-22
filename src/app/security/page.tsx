@@ -64,7 +64,7 @@ export default function SecurityPage() {
         <div className="wrap">
           <span className="eyebrow">Open-source auditability</span>
           <h2 className="section-h2">Inspect every line under the MIT License.</h2>
-          <p className="section-sub">Security researchers and power users can audit our OS drivers, Safety Gate hooks, and E2EE Phone Remote bridge directly on GitHub.</p>
+          <p className="section-sub">Security researchers and power users can audit our OS drivers and Safety Gate hooks directly on GitHub.</p>
           <a href={SITE.githubUrl} target="_blank" rel="noopener noreferrer" className="btn-white">
             <GitHubIcon size={16} /><span>Inspect Repository on GitHub ↗</span>
           </a>

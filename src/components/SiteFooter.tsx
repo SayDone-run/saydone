@@ -59,14 +59,14 @@ export function SiteFooter() {
               </span>
             </div>
             <p style={{ fontSize: "14px", lineHeight: 1.6, color: "var(--ink-2)", maxWidth: "300px" }}>
-              Open-source MIT voice operating layer for macOS, Windows, and Phone Remote. 0 bytes telemetry.
+              Open-source MIT voice operating layer for macOS, Windows, and Linux. 0 bytes telemetry.
             </p>
           </div>
 
           <div className="foot-col">
             <div className="foot-col-title">Product</div>
             <ul>
-              <li><Link href="/download">Download (.dmg · .exe · .apk)</Link></li>
+              <li><Link href="/download">Download (.dmg · .exe)</Link></li>
               <li><Link href="/voices">10 Cosmic Voices</Link></li>
               <li><Link href="/docs">Docs &amp; Quick Start</Link></li>
               <li><Link href="/security">Security &amp; Safety Gate</Link></li>
@@ -79,7 +79,7 @@ export function SiteFooter() {
             <ul>
               <li><Link href="/use-cases/mac-voice-control">macOS Voice Control</Link></li>
               <li><Link href="/use-cases/windows-voice-control">Windows Voice Control</Link></li>
-              <li><Link href="/use-cases/phone-remote">Phone Remote</Link></li>
+              <li><Link href="/use-cases/phone-remote">Android (planned)</Link></li>
               <li><Link href="/use-cases/messengers">Safe Messengers</Link></li>
               <li><Link href="/use-cases/local-ollama-voice-ai">Offline Ollama AI</Link></li>
             </ul>

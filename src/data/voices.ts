@@ -29,7 +29,7 @@ export const COSMIC_VOICES: CosmicVoice[] = [
     gender: "Female",
     ageProfile: 29,
     timbre: "Warm studio clarity, natural cadence",
-    role: "Default desktop & Phone Remote companion",
+    role: "Default desktop companion",
     sampleRate: "48 kHz Studio",
     badge: "Studio 48 kHz",
     audioSrc: "/audio/nova-en.mp3",

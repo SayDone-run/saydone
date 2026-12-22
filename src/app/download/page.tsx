@@ -6,9 +6,9 @@ import { SITE } from "@/data/site";
 import { AppleIcon, GitHubIcon, PhoneIcon, ShieldIcon, WindowsIcon } from "@/components/Icons";
 
 export const metadata: Metadata = {
-  title: "Download SayDone — macOS, Windows, Android & Phone Remote",
+  title: "Download SayDone — macOS & Windows",
   description:
-    "Download SayDone free under the MIT License for macOS (.dmg), Windows (.exe), Android (.apk), and Phone Remote PWA (saydone.run/app). Verified SHA-256 releases.",
+    "Download SayDone free under the MIT License for macOS (.dmg) and Windows (.exe), with an Android app planned. Verified SHA-256 releases.",
   alternates: { canonical: `${SITE.url}/download` },
 };
 
@@ -28,10 +28,9 @@ export default function DownloadPage() {
       <section className="page-hero">
         <div className="wrap">
           <span className="eyebrow">Download, open source under MIT</span>
-          <h1 className="page-title">Install on every screen you own.</h1>
+          <h1 className="page-title">Install on your computer.</h1>
           <p className="page-lead">
-            Free, open source, and local-first. Every desktop installer and mobile
-            build is published on GitHub Releases with verifiable SHA-256 checksums.
+            Free, open source, and local-first. Every desktop installer is published on GitHub Releases with verifiable SHA-256 checksums.
           </p>
           <div style={{ marginTop: "28px", display: "flex", gap: "14px", flexWrap: "wrap" }}>
             <a href={SITE.releasesUrl} target="_blank" rel="noopener noreferrer" className="btn-white">
@@ -86,43 +85,20 @@ export default function DownloadPage() {
 
             <article className="panel">
               <div>
-                <h2 className="panel-title"><PhoneIcon size={19} /><span>Phone Remote (iPhone &amp; Web PWA)</span></h2>
+                <h2 className="panel-title"><PhoneIcon size={19} /><span>Android (planned)</span></h2>
                 <p className="panel-body">
-                  Control your Mac or Windows desktop by voice from anywhere over an
-                  end-to-end encrypted tunnel. Open on Safari iOS or Chrome Android
-                  and scan the QR code in your desktop app.
-                </p>
-                <div className="spec-list" style={{ marginTop: "20px" }}>
-                  <div className="spec-row"><span className="spec-label">Endpoint</span><span className="meta-quiet">https://saydone.run/app</span></div>
-                  <div className="spec-row"><span className="spec-label">Encryption</span><span className="meta-quiet">E2EE device-paired session</span></div>
-                </div>
-              </div>
-              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-                <Link href="/app" className="btn-white" style={{ width: "fit-content" }}>
-                  iPhone Home-Screen App (test) →
-                </Link>
-                <a href={SITE.appUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost" style={{ width: "fit-content" }}>
-                  Open saydone.run/app ↗
-                </a>
-              </div>
-            </article>
-
-            <article className="panel">
-              <div>
-                <h2 className="panel-title"><PhoneIcon size={19} /><span>Android (.apk)</span></h2>
-                <p className="panel-body">
-                  Standalone Android client with hardware button wake, background
+                  Planned Android client with hardware button wake, background
                   Bluetooth headset audio routing, and direct E2EE pairing to your
                   desktop SayDone instance.
                 </p>
                 <div className="spec-list" style={{ marginTop: "20px" }}>
                   <div className="spec-row"><span className="spec-label">Requirement</span><span className="meta-quiet">Android 10+ (arm64-v8a)</span></div>
-                  <div className="spec-row"><span className="spec-label">Package</span><span className="meta-quiet">SayDone-Remote-0.1.0.apk</span></div>
+                  <div className="spec-row"><span className="spec-label">Status</span><span className="meta-quiet">Planned, not available yet</span></div>
                 </div>
               </div>
-              <a href={SITE.releasesUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost" style={{ width: "fit-content" }}>
-                Download Android .apk ↗
-              </a>
+              <span className="btn-ghost" aria-disabled="true" style={{ width: "fit-content", cursor: "default" }}>
+                Coming later
+              </span>
             </article>
           </div>
         </div>

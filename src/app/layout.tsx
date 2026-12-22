@@ -22,7 +22,7 @@ const instrumentSerif = Instrument_Serif({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
   title: {
-    default: "SayDone — Voice Operating Layer for Mac, Windows & Phone",
+    default: "SayDone — Voice Operating Layer for Mac, Windows & Linux",
     template: "%s | SayDone",
   },
   description: SITE.description,
@@ -31,7 +31,6 @@ export const metadata: Metadata = {
     "macOS voice control",
     "Windows voice control",
     "AI voice desktop assistant",
-    "Phone Remote computer control",
     "offline Ollama voice AI",
     "full duplex barge-in",
     "SayDone",
@@ -44,7 +43,7 @@ export const metadata: Metadata = {
     type: "website",
     url: SITE.url,
     siteName: SITE.name,
-    title: "SayDone — Voice Operating Layer for Mac, Windows & Phone",
+    title: "SayDone — Voice Operating Layer for Mac, Windows & Linux",
     description: SITE.description,
     images: [
       {
@@ -57,7 +56,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "SayDone — Voice Operating Layer for Mac, Windows & Phone",
+    title: "SayDone — Voice Operating Layer for Mac, Windows & Linux",
     description: SITE.description,
     images: [SITE.ogImage],
   },
@@ -84,7 +83,7 @@ const appJsonLd = {
   "@type": "SoftwareApplication",
   name: "SayDone",
   applicationCategory: "UtilitiesApplication",
-  operatingSystem: "macOS, Windows, Android, iOS Web PWA",
+  operatingSystem: "macOS, Windows, Linux",
   url: SITE.url,
   downloadUrl: `${SITE.url}/download`,
   softwareVersion: SITE.version,

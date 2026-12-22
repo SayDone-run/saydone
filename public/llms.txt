@@ -1,13 +1,13 @@
 # SayDone (saydone.run)
 
-> Open-source (MIT) voice operating layer for macOS, Windows, and Phone Remote (app.saydone.run).
+> Open-source (MIT) voice operating layer for macOS, Windows, and Linux.
 
 SayDone lets users control desktop applications, browsers, terminals, and messengers by voice in the background without hijacking the mouse cursor.
 
 ## Core Capabilities
 - **4-Tier Background OS Control**: Native macOS Accessibility API (AXUIElement) + Windows UI Automation (UIA) + Browser CDP + Shell/Scripts + Smart Vision fallback.
 - **Full-Duplex <150ms Barge-In**: Local Silero VAD + acoustic echo cancellation; interrupt mid-sentence naturally without push-to-talk.
-- **Cross-Platform + E2EE Phone Remote**: macOS (.dmg), Windows (.exe), iPhone/Web PWA (https://app.saydone.run), Android (.apk).
+- **Cross-Platform**: macOS (.dmg), Windows (.exe); an Android Phone Remote is planned.
 - **Safe Native Messengers**: Telegram, WhatsApp, Viber, iMessage, Slack, Discord with Chat-Header Lock and mandatory spoken confirmation before sending.
 - **Parallel Multi-Tasking & Screen Watcher**: Run multiple background workflows simultaneously and receive spoken alerts when builds finish, messages arrive, or charts trigger.
 - **Show Once Macros & Local Cron**: Record any click/app sequence once and replay by voice or schedule from local SQLite.
@@ -25,7 +25,7 @@ SayDone lets users control desktop applications, browsers, terminals, and messen
 - Changelog: https://saydone.run/changelog
 - macOS Voice Control: https://saydone.run/use-cases/mac-voice-control
 - Windows Voice Control: https://saydone.run/use-cases/windows-voice-control
-- Phone Remote: https://saydone.run/use-cases/phone-remote
+- Android Phone Remote (planned): https://saydone.run/use-cases/phone-remote
 - Safe Messengers: https://saydone.run/use-cases/messengers
 - Offline Local Ollama AI: https://saydone.run/use-cases/local-ollama-voice-ai
 - Full AI Index: https://saydone.run/llms-full.txt

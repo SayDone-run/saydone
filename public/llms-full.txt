@@ -1,7 +1,7 @@
 # SayDone — Full Technical Reference (saydone.run)
 
 ## Summary
-SayDone is a free, MIT-licensed, local-first voice operating layer for macOS, Windows, and Phone Remote (app.saydone.run). It enables natural hands-free desktop operation with <150ms full-duplex barge-in, zero cursor hijacking, 0 bytes telemetry, and hardware-level safety confirmations.
+SayDone is a free, MIT-licensed, local-first voice operating layer for macOS, Windows, and Linux. It enables natural hands-free desktop operation with <150ms full-duplex barge-in, zero cursor hijacking, 0 bytes telemetry, and hardware-level safety confirmations.
 
 ## Architecture
 1. **Tier 1 — Native Accessibility / UIA**: macOS AXUIElement and Windows Microsoft UI Automation read real application trees directly in the background.
@@ -31,8 +31,7 @@ SayDone is a free, MIT-licensed, local-first voice operating layer for macOS, Wi
 ## Platforms & Installers
 - macOS 14+ (Apple Silicon & Intel): SayDone-0.1.0-universal.dmg
 - Windows 11 / 10 (64-bit): SayDone-Setup-0.1.0-x64.exe
-- Phone Remote (iPhone / Android Web PWA): https://app.saydone.run
-- Android Standalone: SayDone-Remote-0.1.0.apk
+- Android Phone Remote: planned, not available yet
 - Releases & SHA-256 checksums: https://github.com/SayDone-run/saydone/releases
 
 ## Community

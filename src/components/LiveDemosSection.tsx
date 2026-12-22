@@ -14,7 +14,7 @@ interface DemoTab {
 const DEMO_TABS: DemoTab[] = [
   { id: "messengers", num: "01", label: "Messengers + Confirm" },
   { id: "computer", num: "02", label: "Browser & Files" },
-  { id: "drive", num: "03", label: "Phone + Drive Mode" },
+  { id: "drive", num: "03", label: "Android + Drive Mode" },
 ];
 
 export function LiveDemosSection() {
@@ -30,8 +30,8 @@ export function LiveDemosSection() {
               See SayDone in action.
             </h2>
             <p className="demos-sub">
-              Real workflows executed quietly across messengers, your whole computer,
-              and your phone — with Confirm Guard before anything leaves.
+              Real workflows executed quietly across messengers and your whole computer,
+              with Confirm Guard before anything leaves.
             </p>
           </div>
 
@@ -212,7 +212,7 @@ export function LiveDemosSection() {
             </div>
           </article>
 
-          {/* DEMO 3: PHONE + DRIVE MODE */}
+          {/* DEMO 3: ANDROID + DRIVE MODE (PLANNED) */}
           <article
             className={active === "drive" ? "demo-card is-focused" : "demo-card"}
             onClick={() => setActive("drive")}
@@ -270,22 +270,21 @@ export function LiveDemosSection() {
                 <div className="dd-handoffs">
                   <span className="dd-badge dd-b1">Google Maps</span>
                   <span className="dd-badge dd-b2">Waze</span>
-                  <span className="dd-badge dd-b3">CarPlay</span>
                   <span className="dd-badge dd-b4">Tesla Nav</span>
                 </div>
               </div>
             </div>
 
             <div className="demo-body">
-              <div className="demo-kicker">Phone and drive mode</div>
+              <div className="demo-kicker">Android and drive mode · planned</div>
               <h3 className="demo-card-title">Hands-free in your pocket &amp; car.</h3>
               <p className="demo-card-desc">
-                Speak through your car mic for accurate place search and instant route
-                handoff to Google Maps, Waze, CarPlay, or your Tesla screen.
+                Planned for Android: speak through your car mic for place search and
+                route handoff to Google Maps, Waze, or your Tesla screen.
               </p>
               <div className="demo-pills">
                 <span className="demo-pill">Android Full Agent</span>
-                <span className="demo-pill">iPhone Remote</span>
+                <span className="demo-pill">Planned</span>
               </div>
             </div>
           </article>

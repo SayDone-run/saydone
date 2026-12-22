@@ -108,13 +108,13 @@ export const USE_CASES: Record<string, UseCasePage> = {
   },
   "phone-remote": {
     slug: "phone-remote",
-    title: "Control Your Computer From Your Phone",
-    metaTitle: "Phone Remote — Control Your Mac or PC by Voice From Anywhere | SayDone",
+    title: "Control Your Computer From Android (Planned)",
+    metaTitle: "Android Phone Remote (Planned) — Voice Control for Your Mac or PC | SayDone",
     metaDescription:
-      "Speak into your iPhone or Android via saydone.run/app or the Android APK. End-to-end encrypted commands execute on your desktop and reply by voice.",
-    eyebrow: "Use case for Phone Remote",
-    headline: "Your entire desktop, one voice command away from your phone.",
-    lead: "Step away from your desk without losing momentum. Open saydone.run/app on iPhone or Android (or install the native Android .apk), speak naturally, and your Mac or Windows machine executes over an E2EE tunnel and replies aloud.",
+      "A planned Android app for SayDone: speak into your phone, and your computer runs the command over an end-to-end encrypted connection and replies by voice. Not available yet.",
+    eyebrow: "Planned: Android Phone Remote",
+    headline: "Your desktop, one voice command away from your Android phone.",
+    lead: "This is planned and not available yet. The idea: step away from your desk, speak into the SayDone Android app, and your Mac or Windows machine runs the command over an end-to-end encrypted connection and replies aloud.",
     highlights: [
       {
         title: "End-to-End Encrypted Bridge",
@@ -122,7 +122,7 @@ export const USE_CASES: Record<string, UseCasePage> = {
       },
       {
         title: "Instant QR Pairing",
-        body: "Scan one QR code inside the desktop app to link iPhone Safari PWA or Android .apk in under 15 seconds.",
+        body: "Scan one QR code inside the desktop app to link your Android phone.",
       },
       {
         title: "Same Safety Gate on Mobile",
@@ -147,10 +147,10 @@ export const USE_CASES: Record<string, UseCasePage> = {
       },
     ],
     specs: [
-      { label: "iPhone / Web", value: "saydone.run/app (PWA)" },
-      { label: "Android", value: "Native .apk + PWA" },
+      { label: "Status", value: "Planned, not available yet" },
+      { label: "Platform", value: "Android" },
       { label: "Transport", value: "End-to-End Encrypted Relay" },
-      { label: "Setup Time", value: "<15 seconds via QR" },
+      { label: "Pairing", value: "QR code" },
     ],
   },
   messengers: {

@@ -12,7 +12,7 @@ import { TierGlassBand } from "@/components/GlassArtSection";
 import { SITE } from "@/data/site";
 import { VoicePills } from "@/components/VoicePills";
 import { COSMIC_VOICES } from "@/data/voices";
-import { AppleIcon, GitHubIcon, PhoneIcon, ShieldIcon, WindowsIcon } from "@/components/Icons";
+import { AppleIcon, GitHubIcon, ShieldIcon, WindowsIcon } from "@/components/Icons";
 
 export default function HomePage() {
   return (
@@ -44,7 +44,6 @@ export default function HomePage() {
             <span className="meta-quiet hero-meta" style={{ flexWrap: "wrap", justifyContent: "center", gap: "10px 16px" }}>
               <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", whiteSpace: "nowrap" }}><AppleIcon size={13} /> macOS</span>
               <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", whiteSpace: "nowrap" }}><WindowsIcon size={12} /> Windows</span>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", whiteSpace: "nowrap" }}><PhoneIcon size={13} /> Phone Remote</span>
               <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", whiteSpace: "nowrap" }}><ShieldIcon size={13} /> 0 bytes telemetry</span>
             </span>
           </div>
@@ -126,15 +125,15 @@ export default function HomePage() {
           <div className="bento-slabs">
             <Link href="/use-cases/phone-remote" className="slab s-7">
               <div>
-                <h3 className="slab-title">Mac · Windows · E2EE Phone Remote</h3>
+                <h3 className="slab-title">Mac · Windows · Android (planned)</h3>
                 <p className="slab-desc">
-                  Native control across macOS (.dmg) and Windows (.exe), plus
-                  saydone.run/app for iPhone &amp; Android (.apk). Speak from anywhere —
-                  your computer executes locally and reports back by voice.
+                  Native control across macOS (.dmg) and Windows (.exe), with an
+                  Android app planned. Your computer executes locally and reports
+                  back by voice.
                 </p>
               </div>
               <div className="slab-foot">
-                <span>macOS .dmg · Windows .exe · saydone.run/app</span>
+                <span>macOS .dmg · Windows .exe · Android planned</span>
                 <span>Explore →</span>
               </div>
             </Link>
@@ -254,7 +253,7 @@ export default function HomePage() {
             <div className="flow-col">
               <h3>Speak</h3>
               <p>
-                Talk hands-free on your desktop or from Phone Remote. Local Silero VAD
+                Talk hands-free on your desktop. Local Silero VAD
                 with echo cancellation lets you cut in mid-sentence in under 150ms
                 without touching a key.
               </p>

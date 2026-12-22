@@ -8,12 +8,12 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     category: "General",
     q: "What is SayDone?",
-    a: "SayDone is an open-source (MIT) voice operating layer for macOS, Windows, and Phone Remote (saydone.run/app). It lets you control desktop apps, messengers, browsers, and workflows by voice in the background without stealing your mouse cursor, with <150ms full-duplex barge-in.",
+    a: "SayDone is an open-source (MIT) voice operating layer for macOS, Windows, and Linux. It lets you control desktop apps, messengers, browsers, and workflows by voice in the background without stealing your mouse cursor, with <150ms full-duplex barge-in.",
   },
   {
     category: "General",
     q: "How is SayDone different from built-in Apple Voice Control or Windows Voice Access?",
-    a: "Instead of simple dictation or click-by-voice overlays, SayDone runs natively on macOS, Windows, and Phone Remote (iPhone PWA + Android APK). It uses a 4-tier background OS control stack (Accessibility/UIA + Browser CDP + Shell + Smart Vision fallback), supports parallel tasks, Screen Watcher alerts, Show Once voice macros, Chat-Header Lock for messengers, 10 cosmic voices + voice cloning, and works with any AI model including 100% offline Ollama.",
+    a: "Instead of simple dictation or click-by-voice overlays, SayDone runs natively on macOS, Windows, and Linux, with an Android app planned. It uses a 4-tier background OS control stack (Accessibility/UIA + Browser CDP + Shell + Smart Vision fallback), supports parallel tasks, Screen Watcher alerts, Show Once voice macros, Chat-Header Lock for messengers, 10 cosmic voices + voice cloning, and works with any AI model including 100% offline Ollama.",
   },
   {
     category: "General",
@@ -52,7 +52,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     category: "Voices & Platforms",
-    q: "How does Phone Remote (saydone.run/app) work?",
-    a: "Scan a QR code in the desktop app to pair your iPhone (PWA at saydone.run/app) or Android device (.apk or PWA). Voice commands travel over an end-to-end encrypted tunnel to your Mac or Windows machine, execute locally, and stream the spoken reply back to your phone.",
+    q: "Is there a phone app?",
+    a: "Not yet. An Android app is planned: you would pair it with your computer by QR code, and voice commands would travel over an end-to-end encrypted connection, run on your computer, and come back as a spoken reply.",
   },
 ];

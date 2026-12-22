@@ -37,7 +37,7 @@ export default function FaqPage() {
           <h1 className="page-title">Direct answers. Zero marketing filler.</h1>
           <p className="page-lead">
             Everything you need to know about how SayDone operates on macOS,
-            Windows, and Phone Remote — and how it protects your privacy.
+            Windows, and Linux — and how it protects your privacy.
           </p>
         </div>
       </section>
