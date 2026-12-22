@@ -262,7 +262,6 @@ export class DesktopIpcBridge {
 
     this.photoEngine = new PhotoEngine({
       dataDir: path.join(app.getPath("userData"), "photo-index"),
-      cryptoBackend: safeStorage,
       onProgress: (progress) => {
         const win = this.getWindow();
         if (win && !win.isDestroyed()) {

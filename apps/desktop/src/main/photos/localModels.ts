@@ -4,11 +4,12 @@ import path from "node:path";
 import * as ort from "onnxruntime-node";
 import sharp from "sharp";
 import type { PhotoModelLicenseInfo } from "../../shared/photoTypes";
+import { importEsm } from "../esmImport";
 
 export interface DetectedFace {
   box: { x: number; y: number; width: number; height: number };
   score: number;
-  /** 5 facial landmarks: rightEye, leftEye, nose, rightMouth, leftMouth (original image coords) */
+  /** 5 anonymous facial geometry landmarks for selfie framing only (no embeddings or identity). */
   landmarks: [
     [number, number],
     [number, number],
@@ -30,7 +31,6 @@ export interface PhotoModelProvider {
   embedTexts(texts: string[]): Promise<Float32Array[]>;
   summarizeVisualEmbedding(imageVec: Float32Array): Promise<ZeroShotVisualSummary>;
   detectFaces(imagePath: string): Promise<DetectedFace[]>;
-  extractFaceEmbedding(imagePath: string, face: DetectedFace): Promise<Float32Array>;
   extractVisibleText(imagePath: string): Promise<string>;
   dispose?(): Promise<void>;
 }
@@ -49,7 +49,7 @@ export const PHOTO_MODEL_LICENSES: PhotoModelLicenseInfo[] = [
   {
     id: "yunet-2023mar",
     name: "OpenCV Zoo YuNet (face_detection_yunet_2023mar.onnx)",
-    purpose: "Local face bounding-box & 5-landmark geometry for selfie detection and face cropping (no biometric vectors)",
+    purpose: "Anonymous face box and position geometry for selfie vs non-selfie detection only (no recognition or embeddings)",
     weightLicense: "MIT",
     commercialUseAllowed: true,
     approxDownloadMb: 0.23,
@@ -57,19 +57,9 @@ export const PHOTO_MODEL_LICENSES: PhotoModelLicenseInfo[] = [
     localOnly: true,
   },
   {
-    id: "sface-2021dec",
-    name: "OpenCV Zoo SFace (face_recognition_sface_2021dec.onnx)",
-    purpose: "Local 128-dim face embeddings (ONLY downloaded/used when Face Memory is explicitly enabled)",
-    weightLicense: "Apache-2.0",
-    commercialUseAllowed: true,
-    approxDownloadMb: 38.7,
-    sourceUrl: "https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface",
-    localOnly: true,
-  },
-  {
     id: "tesseract-eng-rus",
     name: "Tesseract.js + tessdata_fast (eng + rus)",
-    purpose: "Local OCR for visible text on receipts, documents, invoices, and signs (RU/EN)",
+    purpose: "Local OCR for visible text on receipts, documents, invoices, labels, and signs (RU/EN)",
     weightLicense: "Apache-2.0",
     commercialUseAllowed: true,
     approxDownloadMb: 4.5,
@@ -80,18 +70,7 @@ export const PHOTO_MODEL_LICENSES: PhotoModelLicenseInfo[] = [
 
 const YUNET_URL =
   "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx";
-const SFACE_URL =
-  "https://github.com/opencv/opencv_zoo/raw/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx";
 const SIGLIP2_MODEL_ID = "onnx-community/siglip2-base-patch16-224-ONNX";
-
-// Standard ArcFace/SFace 112x112 5-landmark reference coordinates
-const SFACE_REF_LANDMARKS: [number, number][] = [
-  [38.2946, 51.6963],
-  [73.5318, 51.5014],
-  [56.0252, 71.7366],
-  [41.5493, 92.3655],
-  [70.7299, 92.2041],
-];
 
 interface ConceptDef {
   tag: string;
@@ -101,14 +80,25 @@ interface ConceptDef {
 }
 
 const ZERO_SHOT_CONCEPTS: ConceptDef[] = [
-  // General objects & scenes
+  // Vehicles & colours
   { tag: "car", prompt: "a photo of a car or automobile", description: "car", kind: "general" },
   { tag: "red car", prompt: "a photo of a red car", description: "red car", kind: "general" },
   { tag: "blue car", prompt: "a photo of a blue car", description: "blue car", kind: "general" },
+  { tag: "truck", prompt: "a photo of a delivery van, truck, or commercial vehicle", description: "commercial vehicle", kind: "general" },
+  // Solar, buildings & architecture (including confusers)
+  { tag: "solar panels", prompt: "a photo of photovoltaic solar panels installed on a roof or ground", description: "solar panels", kind: "general" },
+  { tag: "window", prompt: "a photo of glass windows on a building facade", description: "building windows", kind: "general" },
+  { tag: "skylight", prompt: "a photo of a glass skylight or conservatory glass roof", description: "glass skylight or glass roof", kind: "general" },
+  { tag: "building", prompt: "a photo of a building, warehouse, or commercial facade", description: "building", kind: "general" },
+  // Equipment & products
+  { tag: "equipment", prompt: "a photo of industrial equipment, power tools, or machinery", description: "equipment or machinery", kind: "general" },
+  { tag: "product", prompt: "a product photo of a packaged item, bottle, box, or gadget", description: "product item", kind: "general" },
+  // Documents & receipts
   { tag: "receipt", prompt: "a photo of a paper store receipt or bill", description: "paper receipt", kind: "document" },
   { tag: "document", prompt: "a photograph of a printed paper document or contract page", description: "photographed document", kind: "document" },
   { tag: "invoice", prompt: "a photo of an invoice or financial form with text", description: "invoice or form", kind: "document" },
   { tag: "screenshot", prompt: "a computer or phone screenshot with text and UI", description: "screenshot", kind: "document" },
+  // People, scenes & everyday
   { tag: "person", prompt: "a photo of a person", description: "person", kind: "general" },
   { tag: "portrait", prompt: "a portrait photograph of a person", description: "portrait", kind: "general" },
   { tag: "group", prompt: "a group photo of several people together", description: "group of people", kind: "selfie_neg" },
@@ -138,42 +128,28 @@ const ZERO_SHOT_CONCEPTS: ConceptDef[] = [
     description: "distant scene",
     kind: "selfie_neg",
   },
-  {
-    tag: "object photo",
-    prompt: "a photo of an object, vehicle, building, or document with no selfie",
-    description: "object or scene",
-    kind: "selfie_neg",
-  },
 ];
 
-export function l2Normalize(vec: ArrayLike<number>): Float32Array {
+export function l2Normalize(vec: Float32Array | number[]): Float32Array {
   const out = new Float32Array(vec.length);
   let sumSq = 0;
-  for (let i = 0; i < vec.length; i++) {
-    const v = vec[i] ?? 0;
-    sumSq += v * v;
-  }
+  for (let i = 0; i < vec.length; i++) sumSq += vec[i] * vec[i];
   const norm = Math.sqrt(sumSq) || 1;
-  for (let i = 0; i < vec.length; i++) {
-    out[i] = (vec[i] ?? 0) / norm;
-  }
+  for (let i = 0; i < vec.length; i++) out[i] = vec[i] / norm;
   return out;
 }
 
-export function cosineSimilarity(a: ArrayLike<number>, b: ArrayLike<number>): number {
+export function cosineSimilarity(a: Float32Array | number[], b: Float32Array | number[]): number {
   const n = Math.min(a.length, b.length);
-  if (n === 0) return 0;
   let dot = 0;
-  let na = 0;
-  let nb = 0;
+  let normA = 0;
+  let normB = 0;
   for (let i = 0; i < n; i++) {
-    const va = a[i] ?? 0;
-    const vb = b[i] ?? 0;
-    dot += va * vb;
-    na += va * va;
-    nb += vb * vb;
+    dot += a[i] * b[i];
+    normA += a[i] * a[i];
+    normB += b[i] * b[i];
   }
-  const denom = Math.sqrt(na) * Math.sqrt(nb);
+  const denom = Math.sqrt(normA) * Math.sqrt(normB);
   return denom > 0 ? dot / denom : 0;
 }
 
@@ -186,44 +162,6 @@ export function base64ToFloat32(b64: string): Float32Array {
   const ab = new ArrayBuffer(buf.byteLength);
   new Uint8Array(ab).set(buf);
   return new Float32Array(ab);
-}
-
-/**
- * Computes 2D similarity transform (scale + rotation + translation) mapping srcPoints -> dstPoints
- * using closed-form Umeyama least-squares. Returns [a, b, tx, ty] where:
- *   x' = a*x - b*y + tx
- *   y' = b*x + a*y + ty
- */
-function estimateSimilarityTransform(
-  src: [number, number][],
-  dst: [number, number][],
-): [number, number, number, number] {
-  const n = src.length;
-  let sx = 0, sy = 0, dx = 0, dy = 0;
-  for (let i = 0; i < n; i++) {
-    sx += src[i][0]; sy += src[i][1];
-    dx += dst[i][0]; dy += dst[i][1];
-  }
-  sx /= n; sy /= n; dx /= n; dy /= n;
-
-  let denom = 0;
-  let numA = 0;
-  let numB = 0;
-  for (let i = 0; i < n; i++) {
-    const x = src[i][0] - sx;
-    const y = src[i][1] - sy;
-    const u = dst[i][0] - dx;
-    const v = dst[i][1] - dy;
-    denom += x * x + y * y;
-    numA += x * u + y * v;
-    numB += x * v - y * u;
-  }
-  const safeDenom = denom > 1e-6 ? denom : 1;
-  const a = numA / safeDenom;
-  const b = numB / safeDenom;
-  const tx = dx - (a * sx - b * sy);
-  const ty = dy - (b * sx + a * sy);
-  return [a, b, tx, ty];
 }
 
 function iou(
@@ -241,7 +179,7 @@ function iou(
 }
 
 export class LocalPhotoModels implements PhotoModelProvider {
-  private readonly cacheDir: string;
+  public readonly cacheDir: string;
   private siglipInitPromise: Promise<void> | null = null;
   private processor: any = null;
   private tokenizer: any = null;
@@ -251,7 +189,6 @@ export class LocalPhotoModels implements PhotoModelProvider {
   private conceptEmbeds: Float32Array[] | null = null;
 
   private yunetSession: ort.InferenceSession | null = null;
-  private sfaceSession: ort.InferenceSession | null = null;
   private ocrWorker: any = null;
 
   constructor(cacheDir?: string) {
@@ -280,7 +217,7 @@ export class LocalPhotoModels implements PhotoModelProvider {
     if (this.visionModel && this.textModel) return;
     if (!this.siglipInitPromise) {
       this.siglipInitPromise = (async () => {
-        const tf = await import("@huggingface/transformers");
+        const tf = await importEsm<typeof import("@huggingface/transformers")>("@huggingface/transformers");
         tf.env.cacheDir = path.join(this.cacheDir, "hf");
         const [processor, tokenizer, visionModel, textModel] = await Promise.all([
           tf.AutoProcessor.from_pretrained(SIGLIP2_MODEL_ID),
@@ -395,21 +332,10 @@ export class LocalPhotoModels implements PhotoModelProvider {
     return this.yunetSession;
   }
 
-  private async ensureSFace(): Promise<ort.InferenceSession> {
-    if (this.sfaceSession) return this.sfaceSession;
-    const modelPath = await this.downloadIfMissing(SFACE_URL, "face_recognition_sface_2021dec.onnx");
-    this.sfaceSession = await ort.InferenceSession.create(modelPath, {
-      executionProviders: ["cpu"],
-      logSeverityLevel: 3,
-    });
-    return this.sfaceSession;
-  }
-
   public async detectFaces(imagePath: string): Promise<DetectedFace[]> {
     const session = await this.ensureYuNet();
     const inputSize = 640;
 
-    // Rotate according to EXIF so coordinates match displayed image
     const baseImg = sharp(imagePath, { failOn: "none" }).rotate();
     const meta = await baseImg.metadata();
     const origW = meta.width ?? 0;
@@ -426,14 +352,12 @@ export class LocalPhotoModels implements PhotoModelProvider {
       .raw()
       .toBuffer({ resolveWithObject: true });
 
-    // Build [1, 3, 640, 640] BGR float32 tensor (zero-padded bottom/right)
     const planeSize = inputSize * inputSize;
     const tensorData = new Float32Array(3 * planeSize);
     for (let y = 0; y < newH; y++) {
       for (let x = 0; x < newW; x++) {
         const srcIdx = (y * newW + x) * 3;
         const dstIdx = y * inputSize + x;
-        // BGR order for OpenCV YuNet
         tensorData[dstIdx] = data[srcIdx + 2];
         tensorData[planeSize + dstIdx] = data[srcIdx + 1];
         tensorData[2 * planeSize + dstIdx] = data[srcIdx];
@@ -491,7 +415,6 @@ export class LocalPhotoModels implements PhotoModelProvider {
       }
     }
 
-    // Non-Maximum Suppression (IoU 0.3)
     candidates.sort((a, b) => b.score - a.score);
     const kept: DetectedFace[] = [];
     for (const cand of candidates) {
@@ -502,73 +425,10 @@ export class LocalPhotoModels implements PhotoModelProvider {
     return kept;
   }
 
-  public async extractFaceEmbedding(
-    imagePath: string,
-    face: DetectedFace,
-  ): Promise<Float32Array> {
-    const session = await this.ensureSFace();
-    const { data, info } = await sharp(imagePath, { failOn: "none" })
-      .rotate()
-      .removeAlpha()
-      .raw()
-      .toBuffer({ resolveWithObject: true });
-
-    const srcW = info.width;
-    const srcH = info.height;
-
-    // Similarity transform mapping face.landmarks -> SFACE_REF_LANDMARKS (112x112)
-    const [a, b, tx, ty] = estimateSimilarityTransform(face.landmarks, SFACE_REF_LANDMARKS);
-    // Invert affine transform to sample source pixels for each (u, v) in 112x112
-    const det = a * a + b * b || 1e-6;
-    const invA = a / det;
-    const invB = b / det;
-
-    const outSize = 112;
-    const plane = outSize * outSize;
-    const tensorData = new Float32Array(3 * plane);
-
-    for (let v = 0; v < outSize; v++) {
-      for (let u = 0; u < outSize; u++) {
-        const du = u - tx;
-        const dv = v - ty;
-        const sx = invA * du + invB * dv;
-        const sy = -invB * du + invA * dv;
-
-        const x0 = Math.floor(sx);
-        const y0 = Math.floor(sy);
-        const fx = sx - x0;
-        const fy = sy - y0;
-
-        const sampleChannel = (ch: number): number => {
-          const clampX = (xx: number) => Math.max(0, Math.min(srcW - 1, xx));
-          const clampY = (yy: number) => Math.max(0, Math.min(srcH - 1, yy));
-          const p00 = data[(clampY(y0) * srcW + clampX(x0)) * 3 + ch];
-          const p10 = data[(clampY(y0) * srcW + clampX(x0 + 1)) * 3 + ch];
-          const p01 = data[(clampY(y0 + 1) * srcW + clampX(x0)) * 3 + ch];
-          const p11 = data[(clampY(y0 + 1) * srcW + clampX(x0 + 1)) * 3 + ch];
-          const top = p00 * (1 - fx) + p10 * fx;
-          const bot = p01 * (1 - fx) + p11 * fx;
-          return top * (1 - fy) + bot * fy;
-        };
-
-        const dstIdx = v * outSize + u;
-        // BGR order for OpenCV SFace
-        tensorData[dstIdx] = sampleChannel(2);
-        tensorData[plane + dstIdx] = sampleChannel(1);
-        tensorData[2 * plane + dstIdx] = sampleChannel(0);
-      }
-    }
-
-    const inputTensor = new ort.Tensor("float32", tensorData, [1, 3, outSize, outSize]);
-    const outputs = await session.run({ data: inputTensor });
-    const rawVec = outputs.fc1.data as Float32Array;
-    return l2Normalize(rawVec);
-  }
-
   public async extractVisibleText(imagePath: string): Promise<string> {
     try {
       if (!this.ocrWorker) {
-        const { createWorker } = await import("tesseract.js");
+        const { createWorker } = await importEsm<typeof import("tesseract.js")>("tesseract.js");
         const tessCache = path.join(this.cacheDir, "tessdata");
         fs.mkdirSync(tessCache, { recursive: true });
         this.ocrWorker = await createWorker(["eng", "rus"], 1, {
@@ -576,7 +436,6 @@ export class LocalPhotoModels implements PhotoModelProvider {
           logger: () => {},
         });
       }
-      // Convert to clean PNG buffer (handles HEIC/WebP/EXIF rotation uniformly)
       const pngBuf = await sharp(imagePath, { failOn: "none" })
         .rotate()
         .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })

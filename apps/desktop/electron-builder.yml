@@ -13,6 +13,7 @@ afterSign: build/afterSign.cjs
 asarUnpack:
   - "**/node_modules/sharp/**/*"
   - "**/node_modules/@img/**/*"
+  - "**/node_modules/onnxruntime-node/**/*"
 mac:
   icon: build/icon.png
   category: public.app-category.productivity

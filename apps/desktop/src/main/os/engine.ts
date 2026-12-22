@@ -286,7 +286,7 @@ export class NativeOsEngine {
     }
     const photoRisk = inspectPhotoToolRisk(input.tool, input.payload);
     if (photoRisk?.requireConfirm && !options?.approvedByUser) {
-      const reason = photoRisk.reason ?? "Biometric face data deletion requires confirmation.";
+      const reason = photoRisk.reason ?? "Photo action requires confirmation.";
       const photoEval: ConfirmEvaluation = {
         requiresConfirm: true,
         hardBlocked: false,
@@ -298,7 +298,7 @@ export class NativeOsEngine {
         id: input.id,
         tool: input.tool,
         title: input.title ?? reason,
-        target: input.target ?? "Local Face Memory",
+        target: input.target ?? "Local Photos",
         summary: reason,
         payload: input.payload,
         tier: "tier4_confirm_guard",

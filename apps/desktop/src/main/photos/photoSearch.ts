@@ -50,6 +50,7 @@ function buildEnglishVisualGloss(query: string): string | null {
   if (!/[\u0400-\u04FF]/.test(query)) return null;
   const matched: string[] = [];
   for (const [re, en] of RU_TO_EN_VISUAL_GLOSS) {
+    re.lastIndex = 0;
     if (re.test(query)) matched.push(en);
   }
   if (matched.length === 0) return null;
@@ -60,6 +61,23 @@ const RECEIPT_ONLY_RE = /(?:receipts?|bills?|чек(?:и|ов|ах|ам)?|кви
 const CONTRACT_DOC_RE = /(?:documents?|contracts?|agreements?|документ\w*|договор\w*|контракт\w*)/i;
 const DOC_OR_RECEIPT_RE =
   /(?:receipts?|invoices?|bills?|documents?|contracts?|forms?|scans?|screenshots?|чек(?:и|ов|ах|ам)?|квитанц\w*|сч[её]т\w*|документ\w*|договор\w*|бланк\w*|скриншот\w*)/i;
+
+const OCR_RECEIPT_RE =
+  /(?:receipt|кассов|чек|итого\s+к\s+оплате|total\s+paid|subtotal|cashier|change\s+due|покупка|оплата\s+картой|н[дд]с|vat\s+\d)/i;
+const OCR_DOC_RE =
+  /(?:agreement|contract|договор|document|заказчик|исполнитель|landlord|tenant|invoice|party\s+a|party\s+b|article\s+\d|clause\s+\d|подпись|signature)/i;
+
+function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function textMatchesKeyword(haystack: string, kw: string): boolean {
+  if (kw.length <= 4) {
+    const re = new RegExp(`(?:^|[^\\p{L}\\p{N}])${escapeRegex(kw)}(?:$|[^\\p{L}\\p{N}])`, "iu");
+    return re.test(haystack);
+  }
+  return haystack.includes(kw);
+}
 
 export interface ParsedPhotoQuery {
   cleanedSemanticQuery: string;
@@ -102,8 +120,8 @@ export function parsePhotoQuery(input: PhotoSearchQuery): ParsedPhotoQuery {
 
   // Strip filler date/photo prepositions for cleaner semantic prompt
   const cleaned = raw
-    .replace(/\b(?:photos?|pictures?|images?|with|from|in|of|the|a|an|my|i|photographed|took)\b/gi, " ")
-    .replace(/(?:^|\s)(?:фото(?:графии|графий|к)?|снимк(?:и|ов)?|картинк(?:и|ок)?|с|со|из|за|в|во|на|мои|я|сфоткал|сфотографировал)(?=\s|$)/gi, " ")
+    .replace(/\b(?:photos?|pictures?|images?|with|from|in|of|the|a|an|my|i|photographed|took|that|which)\b/gi, " ")
+    .replace(/(?:^|\s)(?:фото(?:графии|графий|к)?|снимк(?:и|ов)?|картинк(?:и|ок)?|с|со|из|за|в|во|на|мои|я|сфоткал|сфотографировал|которые|который)(?=\s|$)/gi, " ")
     .replace(/\s+/g, " ")
     .trim();
 
@@ -115,7 +133,9 @@ export function parsePhotoQuery(input: PhotoSearchQuery): ParsedPhotoQuery {
       (w) =>
         ![
           "photo", "photos", "picture", "pictures", "image", "images", "with", "from", "the", "and",
+          "photographed", "took", "that", "which",
           "фото", "фотографии", "снимки", "за", "из", "на", "где", "это", "мои", "все", "покажи", "найди",
+          "которые", "сфоткал", "сфотографировал",
         ].includes(w),
     );
 
@@ -179,25 +199,64 @@ export async function searchPhotoIndex(
     };
   }
 
-  // Compute semantic text embedding once for the query (plus English visual gloss for Cyrillic queries)
+  // Compute semantic text embedding once for the query (plus SigLIP-style "a photo of ..." prompt & EN gloss for Cyrillic)
   const enGloss = buildEnglishVisualGloss(queryInput.query);
   const semanticPrompts: string[] = [];
   if (enGloss) {
+    semanticPrompts.push(`a photo of ${enGloss}`);
     semanticPrompts.push(enGloss);
   } else {
-    semanticPrompts.push(queryInput.query.trim());
-    if (parsed.cleanedSemanticQuery && parsed.cleanedSemanticQuery !== queryInput.query.trim()) {
-      semanticPrompts.push(parsed.cleanedSemanticQuery);
+    const rawTrimmed = queryInput.query.trim();
+    const cleaned = parsed.cleanedSemanticQuery;
+    semanticPrompts.push(rawTrimmed);
+    if (cleaned && cleaned !== rawTrimmed) {
+      semanticPrompts.push(cleaned);
+    }
+    if (cleaned && !/^a\s+photo\s+of\b/i.test(cleaned)) {
+      semanticPrompts.push(`a photo of ${cleaned}`);
     }
   }
   const textVecs = await models.embedTexts(semanticPrompts);
   const wantsReceiptOnly = RECEIPT_ONLY_RE.test(queryInput.query) && !CONTRACT_DOC_RE.test(queryInput.query);
   const wantsContractDocOnly = CONTRACT_DOC_RE.test(queryInput.query) && !RECEIPT_ONLY_RE.test(queryInput.query);
 
+  // Add English gloss tokens for metadata/tag matching on Cyrillic queries
+  const effectiveKeywords = [...parsed.keywords];
+  if (enGloss) {
+    for (const tok of enGloss.toLowerCase().split(/\s+/)) {
+      if (tok.length >= 2 && !effectiveKeywords.includes(tok)) {
+        effectiveKeywords.push(tok);
+      }
+    }
+  }
+
   const scoredHits: PhotoSearchHit[] = [];
 
   for (const rec of candidates) {
     const matchReasons: string[] = [];
+    const ocrLower = rec.visibleText.toLowerCase();
+    const primaryTag = rec.tags[0]?.toLowerCase() ?? "";
+    const hasDocTag = rec.tags.some((t) =>
+      ["receipt", "document", "invoice", "screenshot"].includes(t),
+    );
+    const hasMeaningfulOcr = rec.visibleText.trim().length >= 15;
+    const ocrLooksReceipt = OCR_RECEIPT_RE.test(ocrLower);
+    const ocrLooksDoc = OCR_DOC_RE.test(ocrLower);
+
+    // Exclude clear receipts when user specifically asks for photographed documents/contracts,
+    // and exclude clear non-receipt documents when user specifically asks for receipts.
+    if (wantsContractDocOnly) {
+      const isClearReceipt =
+        (ocrLooksReceipt && !ocrLooksDoc) ||
+        (primaryTag === "receipt" && !ocrLooksDoc);
+      if (isClearReceipt) continue;
+      // Non-document photos (e.g. portraits, cars, nature) without doc tag or readable text shouldn't leak in
+      if (!hasDocTag && !hasMeaningfulOcr) continue;
+    } else if (wantsReceiptOnly) {
+      const isClearNonReceiptDoc = ocrLooksDoc && !ocrLooksReceipt;
+      if (isClearNonReceiptDoc) continue;
+      if (!hasDocTag && !hasMeaningfulOcr) continue;
+    }
 
     // 1. Semantic image-text similarity (SigLIP 2)
     let semanticScore = 0;
@@ -212,16 +271,22 @@ export async function searchPhotoIndex(
       }
     }
 
-    // 2. OCR visible text & metadata lexical boost
-    const ocrLower = rec.visibleText.toLowerCase();
+    // 2. OCR visible text & metadata lexical boost (word-boundary aware for short keywords)
     const metaLower = `${rec.fileName} ${rec.shortDescription} ${rec.tags.join(" ")}`.toLowerCase();
     let lexicalBoost = 0;
     let ocrHits = 0;
     let metaHits = 0;
 
-    for (const kw of parsed.keywords) {
-      if (ocrLower.includes(kw)) ocrHits++;
-      if (metaLower.includes(kw)) metaHits++;
+    for (const kw of effectiveKeywords) {
+      if (textMatchesKeyword(ocrLower, kw)) ocrHits++;
+      if (textMatchesKeyword(metaLower, kw)) metaHits++;
+    }
+
+    // Exact phrase boost against primary description / top tag (helps "red car" beat "blue car")
+    const phraseTarget = (enGloss || parsed.cleanedSemanticQuery).toLowerCase().trim();
+    if (phraseTarget.length >= 3 && rec.tags[0]?.toLowerCase() === phraseTarget) {
+      lexicalBoost += 0.06;
+      matchReasons.push("primary visual tag match");
     }
 
     if (ocrHits > 0) {
@@ -235,12 +300,6 @@ export async function searchPhotoIndex(
 
     // 3. Document / receipt structural boost when user specifically asks for receipts or photographed documents
     if (parsed.wantsDocumentOrReceipt) {
-      const hasDocTag = rec.tags.some((t) =>
-        ["receipt", "document", "invoice", "screenshot"].includes(t),
-      );
-      const hasMeaningfulOcr = rec.visibleText.trim().length >= 15;
-      const ocrLooksReceipt = /(?:receipt|кассов|чек|итого\s+к\s+оплате|total\s+paid)/i.test(ocrLower);
-      const ocrLooksDoc = /(?:agreement|contract|договор|document|заказчик|исполнитель|landlord|tenant|invoice)/i.test(ocrLower);
       if (wantsReceiptOnly && ocrLooksReceipt) {
         lexicalBoost += 0.09;
         matchReasons.push("receipt OCR keywords");

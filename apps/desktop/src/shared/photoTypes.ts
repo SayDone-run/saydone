@@ -1,59 +1,51 @@
-export type SelfieStatus = "selfie" | "not_selfie" | "not_sure";
-
-export interface SelfieSignals {
-  frontCameraExif: boolean | null;
-  cameraHint: string | null;
-  faceCount: number;
-  largestFaceAreaRatio: number;
-  faceCenteredScore: number;
-  frontalPoseScore: number;
-  visualSelfieMargin: number | null;
-}
-
-export interface SelfieVerdict {
-  status: SelfieStatus;
-  confidence: number; // 0..1
-  reasons: string[];
-  signals: SelfieSignals;
-}
-
 export interface PhotoExifMetadata {
-  dateTaken: string | null; // ISO-8601
+  dateTaken: string | null;
   cameraMake: string | null;
   cameraModel: string | null;
   lensModel: string | null;
-  focalLengthMm: number | null;
-  focalLength35mm: number | null;
-  isFrontCamera: boolean | null;
+  width: number | null;
+  height: number | null;
   orientation: number | null;
-  width: number;
-  height: number;
+  isFrontCamera: boolean | null;
+  focalLengthMm: number | null;
+  focalLengthIn35mm: number | null;
+}
+
+export type SelfieStatus = "selfie" | "not_selfie" | "not_sure";
+
+export interface SelfieVerdict {
+  status: SelfieStatus;
+  confidence: number;
+  reasons: string[];
+  faceCount: number;
+  largestFaceAreaRatio: number;
+  frontCameraExif: boolean | null;
 }
 
 export interface PhotoIndexRecord {
   id: string;
   filePath: string;
   fileName: string;
-  folderPath: string;
-  mtimeMs: number;
+  folder: string;
   sizeBytes: number;
+  mtimeMs: number;
   thumbnailPath: string | null;
   exif: PhotoExifMetadata;
   shortDescription: string;
   tags: string[];
   visibleText: string;
   selfie: SelfieVerdict;
-  /** Semantic image-text embedding (base64 Float32Array). Never a biometric face vector. */
-  imageEmbeddingB64: string | null;
+  /** Base64-encoded Float32Array (L2-normalized SigLIP 2 image embedding, 768 dims). */
+  imageEmbeddingB64: string;
   indexedAt: string;
   indexingMs: number;
-  descriptionSource: "local" | "cloud";
+  descriptionSource: "local" | "cloud_approved";
 }
 
-export type PhotoIndexingState = "idle" | "running" | "paused" | "stopping" | "error";
+export type PhotoIndexState = "idle" | "indexing" | "paused" | "stopping" | "error";
 
 export interface PhotoIndexProgress {
-  state: PhotoIndexingState;
+  state: PhotoIndexState;
   totalDiscovered: number;
   processed: number;
   indexedNewOrUpdated: number;
@@ -69,7 +61,7 @@ export interface PhotoSearchQuery {
   query: string;
   folder?: string;
   selfieFilter?: "any" | "selfie" | "not_selfie";
-  month?: number; // 1..12
+  month?: number; // 1-12
   year?: number;
   limit?: number;
   minScore?: number;
@@ -100,76 +92,6 @@ export interface PhotoSearchResponse {
   hits: PhotoSearchHit[];
 }
 
-export type FaceUsageScope = "personal_only" | "business";
-
-export interface FaceConsentInput {
-  usageScope: FaceUsageScope;
-  personalUseConfirmed: boolean;
-  lawfulInJurisdictionConfirmed: boolean;
-}
-
-export interface FaceConsentRecord {
-  enabled: boolean;
-  usageScope: "personal_only";
-  personalUseConfirmed: boolean;
-  lawfulInJurisdictionConfirmed: boolean;
-  consentedAt: string;
-  consentVersion: string;
-}
-
-export interface NamedPersonSummary {
-  id: string;
-  name: string;
-  sampleCount: number;
-  samplePhotoPaths: string[];
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface FaceMemoryStatus {
-  enabled: boolean;
-  encryptionAvailable: boolean;
-  businessUseBlocked: true;
-  consent: FaceConsentRecord | null;
-  namedPeopleCount: number;
-  indexedFacePhotosCount: number;
-  namedPeople: NamedPersonSummary[];
-  vaultEncryptedOnDisk: boolean;
-  notice: string;
-}
-
-export interface FacePhotoMatch {
-  filePath: string;
-  fileName: string;
-  thumbnailPath: string | null;
-  dateTaken: string | null;
-  similarity: number;
-  faceBox: { x: number; y: number; width: number; height: number };
-}
-
-export interface FaceSearchResponse {
-  ok: boolean;
-  error?: string;
-  personName: string;
-  confidentMatches: FacePhotoMatch[];
-  uncertainMatches: FacePhotoMatch[];
-  thresholds: {
-    confident: number;
-    uncertain: number;
-  };
-}
-
-export interface FaceDeletionReceipt {
-  ok: boolean;
-  scope: "person" | "all";
-  deletedPersonName?: string;
-  removedPeopleCount: number;
-  removedVectorsCount: number;
-  verifiedErased: boolean;
-  verifiedAt: string;
-  error?: string;
-}
-
 export interface CloudDescriptionConsent {
   enabled: boolean;
   approvedPhotoCount: number;
@@ -192,7 +114,6 @@ export interface PhotoEngineSnapshot {
   folders: string[];
   totalIndexed: number;
   progress: PhotoIndexProgress;
-  faceMemory: FaceMemoryStatus;
   cloudDescriptions: CloudDescriptionConsent;
   models: PhotoModelLicenseInfo[];
 }
@@ -207,15 +128,5 @@ export interface SayDonePhotosBridge {
   resumeIndexing: () => Promise<{ ok: boolean }>;
   stopIndexing: () => Promise<{ ok: boolean }>;
   search: (query: PhotoSearchQuery) => Promise<PhotoSearchResponse>;
-  enableFaceMemory: (input: FaceConsentInput) => Promise<{ ok: boolean; error?: string; status: FaceMemoryStatus }>;
-  disableFaceMemory: () => Promise<{ ok: boolean; status: FaceMemoryStatus }>;
-  namePersonFromPhoto: (
-    photoPath: string,
-    personName: string,
-    faceIndex?: number,
-  ) => Promise<{ ok: boolean; error?: string; person?: NamedPersonSummary }>;
-  findPhotosByPerson: (personName: string) => Promise<FaceSearchResponse>;
-  deletePerson: (personIdOrName: string) => Promise<FaceDeletionReceipt>;
-  deleteAllFaceData: () => Promise<FaceDeletionReceipt>;
   onProgress: (listener: (progress: PhotoIndexProgress) => void) => () => void;
 }

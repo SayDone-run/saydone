@@ -1,5 +1,5 @@
 import { dialog, ipcMain, type BrowserWindow } from "electron";
-import type { FaceConsentInput, PhotoSearchQuery } from "../../shared/photoTypes";
+import type { PhotoSearchQuery } from "../../shared/photoTypes";
 import type { PhotoEngine } from "./photoIndex";
 
 export function registerPhotoIpc(options: {
@@ -51,26 +51,4 @@ export function registerPhotoIpc(options: {
   ipcMain.handle("saydone:photos-search", (_e, query: PhotoSearchQuery) =>
     engine.search(query),
   );
-
-  ipcMain.handle("saydone:photos-face-enable", (_e, input: FaceConsentInput) =>
-    engine.enableFaceMemory(input),
-  );
-
-  ipcMain.handle("saydone:photos-face-disable", () => engine.disableFaceMemory());
-
-  ipcMain.handle(
-    "saydone:photos-face-name-person",
-    (_e, photoPath: string, personName: string, faceIndex?: number) =>
-      engine.namePersonFromPhoto(photoPath, personName, faceIndex),
-  );
-
-  ipcMain.handle("saydone:photos-face-find-person", (_e, personName: string) =>
-    engine.findPhotosByPerson(personName),
-  );
-
-  ipcMain.handle("saydone:photos-face-delete-person", (_e, personIdOrName: string) =>
-    engine.deletePerson(personIdOrName),
-  );
-
-  ipcMain.handle("saydone:photos-face-delete-all", () => engine.deleteAllFaceData());
 }
