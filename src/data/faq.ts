@@ -8,7 +8,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     category: "General",
     q: "What is SayDone?",
-    a: "SayDone is an open-source (MIT) voice operating layer for macOS, Windows, and Phone Remote (app.saydone.run). It lets you control desktop apps, messengers, browsers, and workflows by voice in the background without stealing your mouse cursor, with <150ms full-duplex barge-in.",
+    a: "SayDone is an open-source (MIT) voice operating layer for macOS, Windows, and Phone Remote (saydone.run/app). It lets you control desktop apps, messengers, browsers, and workflows by voice in the background without stealing your mouse cursor, with <150ms full-duplex barge-in.",
   },
   {
     category: "General",
@@ -52,7 +52,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     category: "Voices & Platforms",
-    q: "How does Phone Remote (app.saydone.run) work?",
-    a: "Scan a QR code in the desktop app to pair your iPhone (PWA at app.saydone.run) or Android device (.apk or PWA). Voice commands travel over an end-to-end encrypted tunnel to your Mac or Windows machine, execute locally, and stream the spoken reply back to your phone.",
+    q: "How does Phone Remote (saydone.run/app) work?",
+    a: "Scan a QR code in the desktop app to pair your iPhone (PWA at saydone.run/app) or Android device (.apk or PWA). Voice commands travel over an end-to-end encrypted tunnel to your Mac or Windows machine, execute locally, and stream the spoken reply back to your phone.",
   },
 ];

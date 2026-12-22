@@ -111,10 +111,10 @@ export const USE_CASES: Record<string, UseCasePage> = {
     title: "Control Your Computer From Your Phone",
     metaTitle: "Phone Remote — Control Your Mac or PC by Voice From Anywhere | SayDone",
     metaDescription:
-      "Speak into your iPhone or Android via app.saydone.run or the Android APK. End-to-end encrypted commands execute on your desktop and reply by voice.",
+      "Speak into your iPhone or Android via saydone.run/app or the Android APK. End-to-end encrypted commands execute on your desktop and reply by voice.",
     eyebrow: "Use case for Phone Remote",
     headline: "Your entire desktop, one voice command away from your phone.",
-    lead: "Step away from your desk without losing momentum. Open app.saydone.run on iPhone or Android (or install the native Android .apk), speak naturally, and your Mac or Windows machine executes over an E2EE tunnel and replies aloud.",
+    lead: "Step away from your desk without losing momentum. Open saydone.run/app on iPhone or Android (or install the native Android .apk), speak naturally, and your Mac or Windows machine executes over an E2EE tunnel and replies aloud.",
     highlights: [
       {
         title: "End-to-End Encrypted Bridge",
@@ -147,7 +147,7 @@ export const USE_CASES: Record<string, UseCasePage> = {
       },
     ],
     specs: [
-      { label: "iPhone / Web", value: "app.saydone.run (PWA)" },
+      { label: "iPhone / Web", value: "saydone.run/app (PWA)" },
       { label: "Android", value: "Native .apk + PWA" },
       { label: "Transport", value: "End-to-End Encrypted Relay" },
       { label: "Setup Time", value: "<15 seconds via QR" },

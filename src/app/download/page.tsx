@@ -8,7 +8,7 @@ import { AppleIcon, GitHubIcon, PhoneIcon, ShieldIcon, WindowsIcon } from "@/com
 export const metadata: Metadata = {
   title: "Download SayDone — macOS, Windows, Android & Phone Remote",
   description:
-    "Download SayDone free under the MIT License for macOS (.dmg), Windows (.exe), Android (.apk), and Phone Remote PWA (app.saydone.run). Verified SHA-256 releases.",
+    "Download SayDone free under the MIT License for macOS (.dmg), Windows (.exe), Android (.apk), and Phone Remote PWA (saydone.run/app). Verified SHA-256 releases.",
   alternates: { canonical: `${SITE.url}/download` },
 };
 
@@ -93,7 +93,7 @@ export default function DownloadPage() {
                   and scan the QR code in your desktop app.
                 </p>
                 <div className="spec-list" style={{ marginTop: "20px" }}>
-                  <div className="spec-row"><span className="spec-label">Endpoint</span><span className="meta-quiet">https://app.saydone.run</span></div>
+                  <div className="spec-row"><span className="spec-label">Endpoint</span><span className="meta-quiet">https://saydone.run/app</span></div>
                   <div className="spec-row"><span className="spec-label">Encryption</span><span className="meta-quiet">E2EE device-paired session</span></div>
                 </div>
               </div>
@@ -102,7 +102,7 @@ export default function DownloadPage() {
                   iPhone Home-Screen App (test) →
                 </Link>
                 <a href={SITE.appUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost" style={{ width: "fit-content" }}>
-                  Open app.saydone.run ↗
+                  Open saydone.run/app ↗
                 </a>
               </div>
             </article>

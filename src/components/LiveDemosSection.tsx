@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { OrbitCoreCanvas } from "./OrbitCoreCanvas";
-import { DemoBackdrop } from "./DemoBackdrop";
 
 type DemoId = "messengers" | "computer" | "drive";
 
@@ -23,7 +22,6 @@ export function LiveDemosSection() {
 
   return (
     <section id="demos" className="demos-band" aria-labelledby="demos-heading">
-      <DemoBackdrop />
       <div className="wrap">
         <div className="demos-head">
           <div>

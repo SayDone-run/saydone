@@ -6,6 +6,7 @@ import { ModelPickerSection } from "@/components/ModelPickerSection";
 import { MottoCanvas } from "@/components/MottoCanvas";
 import { OrbitCoreSection } from "@/components/OrbitCoreSection";
 import { LiveDemosSection } from "@/components/LiveDemosSection";
+import { OrbitField } from "@/components/OrbitField";
 import { HowItWorksSection } from "@/components/HowItWorksSection";
 import { TierGlassBand } from "@/components/GlassArtSection";
 import { SITE } from "@/data/site";
@@ -128,12 +129,12 @@ export default function HomePage() {
                 <h3 className="slab-title">Mac · Windows · E2EE Phone Remote</h3>
                 <p className="slab-desc">
                   Native control across macOS (.dmg) and Windows (.exe), plus
-                  app.saydone.run for iPhone &amp; Android (.apk). Speak from anywhere —
+                  saydone.run/app for iPhone &amp; Android (.apk). Speak from anywhere —
                   your computer executes locally and reports back by voice.
                 </p>
               </div>
               <div className="slab-foot">
-                <span>macOS .dmg · Windows .exe · app.saydone.run</span>
+                <span>macOS .dmg · Windows .exe · saydone.run/app</span>
                 <span>Explore →</span>
               </div>
             </Link>
@@ -232,6 +233,8 @@ export default function HomePage() {
 
       <OrbitCoreSection />
 
+      <div className="orbit-field">
+        <OrbitField />
       <LiveDemosSection />
 
       {/* ACT 4: PLATINUM-WHITE STUDIO EDITORIAL INTERLUDE */}
@@ -284,6 +287,7 @@ export default function HomePage() {
 
       {/* ACT 5: DARK PRISMATIC ARCHITECTURAL FOOTER */}
       <SiteFooter />
+      </div>
     </main>
   );
 }

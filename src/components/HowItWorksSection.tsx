@@ -9,7 +9,7 @@ const STEPS: StepItem[] = [
   {
     num: "01",
     title: "Download free",
-    desc: "Grab .dmg (Mac), .exe (Windows), .apk (Android), or open app.saydone.run on iPhone. Open source, MIT licensed.",
+    desc: "Grab .dmg (Mac), .exe (Windows), .apk (Android), or open saydone.run/app on iPhone. Open source, MIT licensed.",
     tag: "MIT · $0 Forever",
   },
   {

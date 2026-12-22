@@ -9,7 +9,7 @@
 This repository contains the official multi-page SEO + AEO/GEO website for **SayDone** (`https://saydone.run`), built with Next.js App Router (static SSG):
 
 - `/` — Studio v3 monumental landing page
-- `/download` — macOS `.dmg`, Windows `.exe`, Android `.apk`, Phone Remote (`app.saydone.run`), SHA-256 verification
+- `/download` — macOS `.dmg`, Windows `.exe`, Android `.apk`, Phone Remote (`saydone.run/app`), SHA-256 verification
 - `/voices` — Interactive audio gallery of all 10 cosmic voices (`Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Atlas, Kronos, Solon`) with real 48 kHz MP3 demos & Tone control (`Polite / Direct / Unfiltered`)
 - `/docs` — 1-minute Quick Start, model setup (OpenAI, Claude, Grok, Gemini, DeepSeek, Ollama), Show Once macros, Screen Watcher
 - `/security` — Zero-telemetry architecture, Chat-Header Lock, OS-level password masking, Hardware Safety Gate (`Esc × 2`)

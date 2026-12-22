@@ -7,7 +7,7 @@ import { GitHubIcon } from "@/components/Icons";
 export const metadata: Metadata = {
   title: "Changelog & Roadmap — SayDone",
   description:
-    "Track SayDone releases, v0.1 desktop milestones (macOS .dmg, Windows .exe), 10 cosmic voices, and Phone Remote (app.saydone.run).",
+    "Track SayDone releases, v0.1 desktop milestones (macOS .dmg, Windows .exe), 10 cosmic voices, and Phone Remote (saydone.run/app).",
   alternates: { canonical: `${SITE.url}/changelog` },
 };
 
@@ -42,7 +42,7 @@ export default function ChangelogPage() {
             <article className="faq-item">
               <div>
                 <div className="meta-quiet">v0.2.0, next milestone</div>
-                <h2 className="faq-q" style={{ marginTop: "8px" }}>Phone Remote (app.saydone.run) &amp; Show Once Macros</h2>
+                <h2 className="faq-q" style={{ marginTop: "8px" }}>Phone Remote (saydone.run/app) &amp; Show Once Macros</h2>
               </div>
               <div className="faq-a">
                 <p>End-to-end encrypted Phone Remote PWA and Android .apk with instant QR pairing, Show Once semantic macro recording stored in local SQLite, local cron routines, and multi-region Screen Watcher triggers.</p>

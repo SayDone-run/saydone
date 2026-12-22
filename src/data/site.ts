@@ -2,7 +2,7 @@ export const SITE = {
   name: "SayDone",
   domain: "saydone.run",
   url: "https://saydone.run",
-  appUrl: "https://app.saydone.run",
+  appUrl: "https://saydone.run/app",
   githubUrl: "https://github.com/SayDone-run/saydone",
   releasesUrl: "https://github.com/SayDone-run/saydone/releases",
   issuesUrl: "https://github.com/SayDone-run/saydone/issues",
