@@ -6,6 +6,7 @@ import {
   BorderStyle,
   Document,
   HeadingLevel,
+  ImageRun,
   LineRuleType,
   Packer,
   Paragraph,
@@ -40,6 +41,8 @@ export interface CreateDocumentPayload {
   sheetName?: string;
   cells?: Array<{ cell: string; value?: string | number | boolean | null; formula?: string }>;
   overwrite?: boolean;
+  /** Set by the app from the saved company, never by the model. */
+  logoPath?: string;
 }
 
 export interface EditDocumentPayload {
@@ -255,8 +258,32 @@ const DOC_STYLES = {
   },
 };
 
+/** The logo with the size it takes on the page. A picture that cannot be read never stops a document. */
+async function readLogo(file: string | undefined, maxWidth: number, maxHeight: number): Promise<{ data: Buffer; width: number; height: number } | null> {
+  if (!file) return null;
+  try {
+    const data = await fs.readFile(file);
+    // The app saves logos as PNG: width and height stand at fixed places.
+    const w = data.readUInt32BE(16);
+    const h = data.readUInt32BE(20);
+    const k = Math.min(maxWidth / w, maxHeight / h, 1);
+    return { data, width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) };
+  } catch {
+    return null;
+  }
+}
+
 async function createDocxFile(resolvedPath: string, payload: CreateDocumentPayload): Promise<void> {
   const children: Array<Paragraph | Table> = [];
+  const logo = await readLogo(payload.logoPath, 170, 68);
+  if (logo) {
+    children.push(
+      new Paragraph({
+        spacing: { after: 240 },
+        children: [new ImageRun({ type: "png", data: logo.data, transformation: { width: logo.width, height: logo.height } })],
+      }),
+    );
+  }
 
   if (payload.title) {
     children.push(
@@ -518,6 +545,7 @@ async function createSimplePdfFile(resolvedPath: string, payload: CreateDocument
   }
 
   const PDFDocument = await loadPdfKit();
+  const logo = await readLogo(payload.logoPath, 130, 52);
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: "A4", margin: 54 });
     const stream = fsSync.createWriteStream(resolvedPath);
@@ -529,6 +557,11 @@ async function createSimplePdfFile(resolvedPath: string, payload: CreateDocument
     doc.pipe(stream);
     if (fontPath) {
       doc.font(fontPath);
+    }
+    if (logo) {
+      doc.image(logo.data, 54, 54, { width: logo.width });
+      doc.y = 54 + logo.height + 22;
+      doc.x = 54;
     }
 
     if (payload.title) {

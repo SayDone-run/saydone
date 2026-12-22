@@ -1,3 +1,4 @@
+import type { ProfilePatch, ProfileSnapshot } from "./profile";
 import type { BusinessStatusSnapshot, WooCommerceConnectInput, WooCommerceTestResult } from "./businessTypes";
 import type { SayDonePhotosBridge } from "./photoTypes";
 import type { McpBridgeApi } from "./mcpTypes";
@@ -315,6 +316,12 @@ export interface EmergencyStopStatus {
   lastStop: EmergencyStopEvent | null;
 }
 
+export interface ProfileResult {
+  ok: boolean;
+  snapshot: ProfileSnapshot;
+  error?: string;
+}
+
 export interface SayDoneBridge {
   getSettings(): Promise<AppSettings>;
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
@@ -345,6 +352,13 @@ export interface SayDoneBridge {
   ): Promise<{ ok: boolean; entry?: MemoryEntry; error?: string }>;
   deleteMemoryEntry?(id: string): Promise<{ ok: boolean; deleted: boolean }>;
   clearMemory?(): Promise<MemorySnapshot>;
+  profile?: {
+    get(): Promise<ProfileSnapshot>;
+    update(patch: ProfilePatch): Promise<ProfileResult>;
+    clear(): Promise<ProfileSnapshot>;
+    pickLogo(companyId: string): Promise<ProfileResult>;
+    removeLogo(companyId: string): Promise<ProfileResult>;
+  };
   getRecordings?(): Promise<RecordingStatusSnapshot>;
   startRecording?(): Promise<RecordingStatusSnapshot>;
   stopRecording?(name: string, description?: string): Promise<{ ok: boolean; recording?: BrowserRecording; error?: string }>;

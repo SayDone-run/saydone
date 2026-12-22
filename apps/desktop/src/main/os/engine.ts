@@ -12,6 +12,7 @@ import type {
 } from "../../shared/types";
 import { CdpBrowserEngine, isPasswordFieldDescriptor } from "../browser/cdpEngine";
 import type { PageFormFillEntry } from "../browser/pageForm";
+import type { ProfileStore } from "../profile/profileStore";
 import { DryRunController, isReadOnlyTool } from "../control/dryRun";
 import { FILE_TOOLS, FileOpsEngine, inspectFileToolRisk } from "../files";
 import { executePhotoTool, inspectPhotoToolRisk, PHOTO_TOOLS, type PhotoEngine } from "../photos";
@@ -161,6 +162,9 @@ const TIER2_TOOLS = new Set([
   "browser_read_page",
 ]);
 
+/** Local file tools: whatever they write stays on this computer. */
+const PROFILE_FILE_TOOLS = /^(fs_(create|edit|read|search)|doc_|form_|excel_)/;
+
 const TIER3_TOOLS = new Set([
   "screen_vision_inspect",
   "screen_vision_click",
@@ -246,6 +250,7 @@ export class NativeOsEngine {
   private runCmd: CommandRunner;
   private isAbortedCheck?: () => boolean;
   private dryRunController?: DryRunController;
+  private profile?: ProfileStore;
   public readonly fileOps: FileOpsEngine;
   private photoEngine?: PhotoEngine;
   public readonly formsMath: FormsMathEngine;
@@ -260,6 +265,7 @@ export class NativeOsEngine {
     execCommand?: CommandRunner;
     backupRoot?: string;
     photoEngine?: PhotoEngine;
+    profile?: ProfileStore;
   }) {
     this.guardrails = options?.guardrails ?? DEFAULT_GUARDRAILS;
     this.visionAdapter = options?.visionAdapter;
@@ -277,6 +283,7 @@ export class NativeOsEngine {
             : new UnsupportedNativeUiAdapter(this.platform));
     this.runCmd = options?.execCommand ?? defaultExecCommand;
     this.photoEngine = options?.photoEngine;
+    this.profile = options?.profile;
     this.fileOps = new FileOpsEngine({
       platform: this.platform,
       runCmd: this.runCmd,
@@ -298,11 +305,80 @@ export class NativeOsEngine {
   }
 
   /**
+   * Fills the person's saved details into a tool call, asks before a new site gets them,
+   * and takes them out of the result again, so the AI never sees the values.
+   */
+  public async dispatch(
+    input: ToolCallInput,
+    options?: { approvedByUser?: boolean; isAborted?: () => boolean; signal?: AbortSignal },
+  ): Promise<ExecutionResult> {
+    const profile = this.profile;
+    if (!profile) return this.run(input, options);
+    const { used, missing } = profile.inspect(input.payload);
+    const refuse = (error: string): ExecutionResult => ({ status: "error", tier: "tier4_confirm_guard", error });
+    if (missing.length) {
+      return refuse(`Not saved in the profile: ${missing.join(", ")}. Nothing was done. Ask the user for it, or leave it out.`);
+    }
+    if (!used.length) {
+      const res = await this.run(input, options);
+      return res.output === undefined && !res.error ? res : { ...res, output: profile.hide(res.output), error: res.error && profile.hide(res.error) };
+    }
+    const tool = input.tool.trim().toLowerCase();
+    const onPage = tool === "browser_form_fill" || tool === "browser_type";
+    const inProgram = tool === "native_type";
+    if (!onPage && !inProgram && !PROFILE_FILE_TOOLS.test(tool)) {
+      return refuse("Saved details can only be used in documents, forms and text fields. Nothing was done.");
+    }
+    const dryRun = Boolean(this.dryRunController?.isEnabled());
+    if ((onPage || inProgram) && !dryRun) {
+      const bank = profile.documentOnly(used);
+      if (bank.length) return refuse(`${bank.map((b) => b.label).join(", ")}: bank details are only put into documents. Leave them to the user.`);
+      const page = onPage ? await this.browserEngine?.openPageUrl() : null;
+      if (onPage && !page) return refuse("No ordinary web page is open. Open the page first.");
+      const place = page ? new URL(page).host : "the open program";
+      if (!page || !profile.isSiteAllowed(place)) {
+        if (!options?.approvedByUser) {
+          const reason = `Fill in your details on ${place}: ${used.map((u) => u.label.toLowerCase()).join(", ")}?`;
+          return {
+            status: "needs_confirm",
+            tier: "tier4_confirm_guard",
+            proposedAction: {
+              id: input.id,
+              tool: input.tool,
+              title: "Fill in your details",
+              target: place,
+              summary: reason,
+              payload: {
+                ...Object.fromEntries(used.map((u) => [u.label, u.value])),
+                ...(input.payload.pressEnter ? { "Then": "Presses Enter" } : {}),
+              },
+              tier: "tier4_confirm_guard",
+              risk: "medium",
+              requiresConfirm: true,
+              reason,
+            },
+            evaluation: { requiresConfirm: true, hardBlocked: false, risk: "medium", category: "unknown", reason },
+          };
+        }
+        if (page) profile.allowSite(place);
+      }
+    }
+    const payload = profile.reveal(input.payload);
+    const logo = tool === "fs_create_document" ? profile.logoFor(used) : null;
+    const res = await this.run({ ...input, payload: logo ? { ...payload, logoPath: logo } : payload }, options);
+    if (res.proposedAction?.payload && "logoPath" in res.proposedAction.payload) {
+      const { logoPath: _own, ...shown } = res.proposedAction.payload;
+      res.proposedAction = { ...res.proposedAction, payload: shown };
+    }
+    return { ...res, output: profile.hide(res.output, used), error: res.error && profile.hide(res.error, used) };
+  }
+
+  /**
    * Routes a tool call through Tier 4 Confirm Guard first, then dispatches
    * to Tier 1 (Native OS APIs on macOS, Windows, Linux), Tier 2 (Safe FS & Browser),
    * or Tier 3 (Smart Screen Vision).
    */
-  public async dispatch(
+  private async run(
     input: ToolCallInput,
     options?: { approvedByUser?: boolean; isAborted?: () => boolean; signal?: AbortSignal },
   ): Promise<ExecutionResult> {

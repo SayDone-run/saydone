@@ -28,6 +28,8 @@ import {
   parseInstantCommand,
 } from "../control/instantCommands";
 import { LocalMemoryStore } from "../memory/localMemory";
+import { registerProfileIpc } from "../profile/ipc";
+import { ProfileStore } from "../profile/profileStore";
 import {
   BrowserRecorderStore,
   replayBrowserRecording,
@@ -128,6 +130,7 @@ export class DesktopIpcBridge {
   private emergencyStopCtrl: EmergencyStopController;
   private dryRunCtrl = new DryRunController();
   private memoryStore: LocalMemoryStore;
+  private profile: ProfileStore;
   private recorderStore: BrowserRecorderStore;
   private scheduleManager: ScheduleManager;
   private photoEngine: PhotoEngine;
@@ -187,6 +190,7 @@ export class DesktopIpcBridge {
     this.memoryStore = new LocalMemoryStore(
       path.join(app.getPath("userData"), "saydone-memory.json"),
     );
+    this.profile = new ProfileStore(path.join(app.getPath("userData"), "profile"), safeStorage);
     this.recorderStore = new BrowserRecorderStore(
       path.join(app.getPath("userData"), "saydone-recordings.json"),
     );
@@ -287,6 +291,7 @@ export class DesktopIpcBridge {
       visionAdapter: visionService,
       nativeUiAdapter,
       photoEngine: this.photoEngine,
+      profile: this.profile,
     });
 
     this.emergencyStopCtrl = new EmergencyStopController({
@@ -468,6 +473,7 @@ export class DesktopIpcBridge {
     ipcMain.handle("saydone:get-emergency-stop-status", () =>
       this.emergencyStopCtrl.getStatus(),
     );
+    registerProfileIpc(this.profile, this.getWindow);
     ipcMain.handle("saydone:memory-get", () => this.memoryStore.getSnapshot());
     ipcMain.handle("saydone:memory-set-enabled", (_e, enabled: boolean) =>
       this.memoryStore.setEnabled(enabled),
@@ -873,7 +879,7 @@ export class DesktopIpcBridge {
           onTextDelta: (delta) => {
             if (!signal.aborted) {
               this.pipeline.setAssistantReply(
-                (this.pipeline.getSnapshot().assistantReply + delta).slice(-180),
+                this.profile.reveal((this.pipeline.getSnapshot().assistantReply + delta).slice(-180)),
               );
             }
           },
@@ -974,6 +980,7 @@ export class DesktopIpcBridge {
             this.dryRunCtrl.isEnabled() ? DRY_RUN_SYSTEM_NOTE : "",
             openPage ? `Open in the browser now: ${JSON.stringify(openPage.split(/[?#]/)[0].slice(0, 200))}. "Here", "this page", "this site" and "this shop" mean it: work there with browser_form_read or browser_snapshot, do not go to another address.` : "",
             this.memoryStore.buildPromptContext(),
+            this.profile.buildPromptContext(),
             this.businessManager.buildSystemPromptNote() ?? "",
           ].filter(Boolean).join("\n\n") || undefined,
           signal,
@@ -1000,7 +1007,7 @@ export class DesktopIpcBridge {
         onTextDelta: (delta) => {
           if (!signal.aborted) {
             this.pipeline.setAssistantReply(
-              (this.pipeline.getSnapshot().assistantReply + delta).slice(-180),
+              this.profile.reveal((this.pipeline.getSnapshot().assistantReply + delta).slice(-180)),
             );
           }
         },
@@ -1042,7 +1049,9 @@ export class DesktopIpcBridge {
     }
   }
 
-  private async finishWithTts(reply: string): Promise<VoiceSessionSnapshot> {
+  private async finishWithTts(text: string): Promise<VoiceSessionSnapshot> {
+    // The AI names saved details only by their field; the person hears and reads the real ones.
+    const reply = this.profile.reveal(text);
     const signal = this.pipeline.createTurnAbortSignal();
     // The text is ready now; speech takes a moment longer.
     this.pipeline.setAssistantReply(reply);
@@ -1150,6 +1159,10 @@ export class DesktopIpcBridge {
       getEmergencyStopStatus: () => this.emergencyStopCtrl.getStatus(),
       getDryRunPlan: () => this.dryRunCtrl.getPlan(),
       getLastInstantResult: () => this.lastInstantResult,
+      profile: {
+        get: () => this.profile.getSnapshot(),
+        update: (patch: Parameters<ProfileStore["update"]>[0]) => this.profile.update(patch),
+      },
       schedules: {
         get: () => this.scheduleManager.getSnapshot(),
         create: (input: Parameters<ScheduleManager["createSchedule"]>[0]) =>
