@@ -1433,7 +1433,7 @@ export class CdpBrowserEngine {
       timestamp: Date.now(),
     });
 
-    const result = await this.evaluate<{ scrollY: number; scrollHeight: number }>(`(() => {
+    await this.evaluate(`(() => {
       const dir = ${JSON.stringify(direction)};
       const amt = ${JSON.stringify(amount)};
       if (dir === 'top') window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1442,12 +1442,14 @@ export class CdpBrowserEngine {
       else if (dir === 'left') window.scrollBy({ left: -amt, behavior: 'smooth' });
       else if (dir === 'right') window.scrollBy({ left: amt, behavior: 'smooth' });
       else window.scrollBy({ top: amt, behavior: 'smooth' });
-      return { scrollY: Math.round(window.scrollY), scrollHeight: document.body.scrollHeight };
     })()`);
 
-    if (this.actionDelayMs > 0) {
-      await sleep(this.actionDelayMs);
-    }
+    await sleep(Math.max(450, this.actionDelayMs));
+
+    const result = await this.evaluate<{ scrollY: number; scrollHeight: number }>(`({
+      scrollY: Math.round(window.scrollY),
+      scrollHeight: document.body.scrollHeight
+    })`);
 
     return {
       scrolled: true,

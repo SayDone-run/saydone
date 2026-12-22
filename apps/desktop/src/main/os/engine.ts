@@ -266,10 +266,19 @@ export class NativeOsEngine {
       const output = await this.executeTier3(input);
       return { status: "executed", tier: "tier3_screen_vision", output, evaluation };
     } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (/^Blocked\b/i.test(msg)) {
+        return {
+          status: "blocked",
+          tier: "tier4_confirm_guard",
+          error: msg,
+          evaluation,
+        };
+      }
       return {
         status: "error",
         tier: execTier,
-        error: err instanceof Error ? err.message : String(err),
+        error: msg,
         evaluation,
       };
     }

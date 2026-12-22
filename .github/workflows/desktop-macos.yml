@@ -105,5 +105,7 @@ jobs:
             apps/desktop/release/SHA256SUMS.txt
             apps/desktop/release/codesign-info.txt
             apps/desktop/release/spctl-info.txt
-            apps/desktop/release/e2e-artifacts/**
+            apps/desktop/release/e2e-artifacts/*.png
+            apps/desktop/release/e2e-artifacts/*.json
+            apps/desktop/release/e2e-artifacts/*.log
           if-no-files-found: warn

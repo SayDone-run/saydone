@@ -26,8 +26,8 @@ const TRAY_ICON_DATA_URL =
 
 function createHudWindow(): BrowserWindow {
   const { workArea } = screen.getPrimaryDisplay();
-  const width = 560;
-  const height = 420;
+  const width = 660;
+  const height = 480;
   const x = Math.round(workArea.x + (workArea.width - width) / 2);
   const y = Math.round(workArea.y + 42);
 
@@ -42,7 +42,6 @@ function createHudWindow(): BrowserWindow {
     resizable: false,
     hasShadow: false,
     skipTaskbar: false,
-    vibrancy: process.platform === "darwin" ? "under-window" : undefined,
     backgroundColor: "#00000000",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
