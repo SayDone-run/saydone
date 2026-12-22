@@ -2445,3 +2445,14 @@ a.slab:hover{box-shadow:inset 0 0 0 1px rgba(255,255,255,.32),inset 0 1px 0 rgba
 /* A few accent blocks carry copper and blue smoke; all the others stay grey. */
 .vpill:nth-child(6n+2)::before,.grid-2>.panel:nth-child(4n+2)::before,.grid-3>.panel:nth-child(3n+1)::before,.bento-slabs>.slab:nth-child(2)::before,.hiw-card:nth-child(4)::before,.faq-item:nth-child(7n+2)::before{background:radial-gradient(ellipse 62% 190px at 28% -20px,rgba(222,124,76,.55),transparent 74%),radial-gradient(ellipse 48% 170px at 92% -10px,rgba(84,126,220,.48),transparent 74%),#09090b}
 .vpill-grid::before,.grid-2::before,.grid-3::before,.faq-list::before{opacity:.55}
+
+/* ── PURE GLASS EDGE: no outline and no white sheen, only the background seen through a clear rim ── */
+.vpill,.vpill.playing,.panel,.hiw-card,.tone-preview,.slab,.faq-item,.demo-card,.demo-card.is-focused{border:0;background:rgba(190,196,210,.065);box-shadow:none;backdrop-filter:blur(7px) brightness(1.5) saturate(1.3);-webkit-backdrop-filter:blur(7px) brightness(1.45) saturate(1.3)}
+a.slab:hover,.demo-card:hover{border:0;box-shadow:none;background:rgba(190,196,210,.16)}
+.vpill::before,.panel::before,.hiw-card::before,.tone-preview::before,.slab::before,.faq-item::before,.demo-card::before{box-shadow:none}
+.vpill-lang,.pill-group{border:0;background:rgba(190,196,210,.1);box-shadow:none}
+.btn-ghost,.nav-github,.demo-pill,.demos-tabs{border:0;background:rgba(190,196,210,.12);box-shadow:none;backdrop-filter:blur(7px) brightness(1.3);-webkit-backdrop-filter:blur(7px) brightness(1.3)}
+.btn-ghost:hover,.nav-github:hover{border:0;background:rgba(190,196,210,.2)}
+.code-block{border:0;box-shadow:none}
+.vpill-badge,.vpill.playing .vpill-badge{border:0}
+.vpill-badge::after{box-shadow:inset 0 0 7px rgba(160,190,245,.4)}
