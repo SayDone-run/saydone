@@ -1099,3 +1099,36 @@ a.slab:hover {
     font-size: 34px;
   }
 }
+
+/* ── MOBILE RHYTHM (tight editorial spacing, no black voids) ─────────── */
+@media (max-width: 768px) {
+  .hero { min-height: 0; justify-content: flex-start; }
+  .hero-top { padding-top: 28px; }
+  .sculpture-stage { height: 360px; margin: 8px auto 12px; }
+  .voice-strip { position: relative; left: auto; bottom: auto; transform: none; margin: 0 auto 28px; }
+  .dot-band { padding: 48px 0; }
+  .dot-layout { gap: 24px; }
+  .dot-canvas-wrap { height: 300px; }
+  .glass-band { padding: 56px 0; }
+  .glass-head { margin-bottom: 28px; }
+  .slab { min-height: 0; padding: 26px 22px; }
+  .platinum-band { padding: 56px 0; }
+  .plat-top { gap: 18px; padding-bottom: 28px; margin-bottom: 28px; }
+  .flow-cols { gap: 24px; }
+  .footer-band { padding: 48px 0 32px; }
+  .prism-card { gap: 24px; margin-bottom: 32px; }
+  .foot-grid { gap: 24px; padding-bottom: 28px; margin-bottom: 20px; }
+  .page-hero { padding: 48px 0 32px; }
+  .section { padding: 44px 0; }
+  .section-sub { margin-bottom: 24px; }
+}
+@media (max-width: 640px) {
+  .hero { min-height: 0; }
+  .hero-top { padding-top: 24px; }
+  .sculpture-stage { height: 280px; margin: 0 auto 8px; }
+  .dot-band { padding: 40px 0; }
+  .dot-canvas-wrap { height: 230px; }
+  .glass-band, .platinum-band { padding: 48px 0; }
+  .section { padding: 40px 0; }
+}
+
