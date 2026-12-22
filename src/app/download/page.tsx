@@ -72,8 +72,8 @@ export default function DownloadPage() {
               <GitHubIcon size={16} />
               <span>{installersReady ? "View GitHub Releases ↗" : "Source code on GitHub ↗"}</span>
             </a>
-            <Link href="/docs" className="btn-ghost">
-              Quick start →
+            <Link href="/docs#install" className="btn-ghost">
+              How to install →
             </Link>
           </div>
         </div>

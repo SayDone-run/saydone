@@ -2417,3 +2417,28 @@ code,kbd,pre,samp{font-family:inherit}
   opacity: 0.62;
   white-space: nowrap;
 }
+
+/* ── ONE GLASS LANGUAGE: clear frame, dark smoky panel inside, soft light behind ── */
+.panel,.hiw-card,.tone-preview,.slab,.faq-item,.demo-card{position:relative;isolation:isolate;border:0;border-radius:32px;background:linear-gradient(135deg,rgba(255,255,255,.17),rgba(255,255,255,.05) 45%,rgba(255,255,255,.13));box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),inset 0 1px 0 rgba(255,255,255,.36),0 18px 44px rgba(0,0,0,.38)}
+.panel::before,.hiw-card::before,.tone-preview::before,.slab::before,.faq-item::before,.demo-card::before{content:"";position:absolute;z-index:-1;inset:8px;border-radius:25px;pointer-events:none;background:radial-gradient(ellipse 62% 190px at 28% -20px,rgba(150,147,166,.5),transparent 74%),radial-gradient(ellipse 42% 150px at 90% -10px,rgba(132,130,150,.34),transparent 74%),#09090b;box-shadow:inset 0 1px 1px rgba(255,255,255,.26),inset 0 0 14px rgba(160,160,180,.14),0 1px 8px rgba(0,0,0,.5)}
+.panel{padding:38px 36px}
+.hiw-card{padding:32px 30px}
+.tone-preview{padding:34px 38px}
+.slab::before{opacity:.86}
+a.slab:hover{box-shadow:inset 0 0 0 1px rgba(255,255,255,.32),inset 0 1px 0 rgba(255,255,255,.6),0 18px 44px rgba(0,0,0,.38)}
+.demo-card{padding:8px}
+.demo-card .demo-stage{border-radius:25px 25px 14px 14px}
+.demo-card.is-focused{box-shadow:inset 0 0 0 1px rgba(255,255,255,.42),inset 0 1px 0 rgba(255,255,255,.7),0 18px 50px rgba(0,0,0,.45)}
+.faq-list{border-top:0;display:grid;gap:14px}
+.faq-item{padding:32px 36px}
+.panel-body,.faq-a{color:#A9AEB8}
+.pill-group{border:0;gap:4px;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.035));box-shadow:inset 0 0 0 1px rgba(255,255,255,.13),inset 0 1px 0 rgba(255,255,255,.18)}
+.btn-ghost{border-color:transparent;background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04));box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),inset 0 1px 0 rgba(255,255,255,.24)}
+.btn-ghost:hover{background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.08))}
+.code-block{border-color:transparent;border-radius:26px;background:radial-gradient(ellipse 60% 150px at 28% -20px,rgba(150,147,166,.32),transparent 74%),#08080a;box-shadow:inset 0 0 0 1px rgba(255,255,255,.13),inset 0 1px 0 rgba(255,255,255,.26)}
+.grid-2,.grid-3,.faq-list{position:relative;isolation:isolate}
+.grid-2::before,.grid-3::before,.faq-list::before{content:"";position:absolute;z-index:-1;inset:-50px -22px;pointer-events:none;background:radial-gradient(ellipse 44% 230px at 74% 210px,rgba(244,142,100,.7),rgba(190,88,50,.32) 48%,transparent 75%),radial-gradient(ellipse 44% 210px at 20% 640px,rgba(150,166,190,.62),rgba(84,98,122,.3) 50%,transparent 76%),radial-gradient(ellipse 28% 140px at 84% 760px,rgba(98,140,222,.5),transparent 74%);background-size:100% 960px;background-repeat:repeat-y;-webkit-mask-image:linear-gradient(transparent,#000 80px,#000 calc(100% - 80px),transparent);mask-image:linear-gradient(transparent,#000 80px,#000 calc(100% - 80px),transparent)}
+@media (min-width:961px){.grid-2::before,.grid-3::before,.faq-list::before{inset:-50px -60px;background-image:radial-gradient(ellipse 36% 230px at 71% 210px,rgba(244,142,100,.7),rgba(190,88,50,.32) 48%,transparent 75%),radial-gradient(ellipse 32% 220px at 26% 600px,rgba(150,166,190,.62),rgba(84,98,122,.3) 50%,transparent 76%),radial-gradient(ellipse 22% 150px at 82% 760px,rgba(98,140,222,.5),transparent 74%)}}
+@media (max-width:640px){.panel,.hiw-card,.tone-preview,.slab,.faq-item{padding:28px 26px;border-radius:28px}.panel::before,.hiw-card::before,.tone-preview::before,.slab::before,.faq-item::before{inset:7px;border-radius:22px}.faq-item{gap:14px}}
+.install-steps{margin:0;padding-left:20px;display:grid;gap:10px}
+.install-steps code{color:var(--ink);overflow-wrap:anywhere}

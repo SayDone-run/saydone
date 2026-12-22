@@ -70,6 +70,39 @@ export default function DocsPage() {
         </div>
       </section>
 
+      <section className="section" id="install">
+        <div className="wrap">
+          <span className="eyebrow">Installation</span>
+          <h2 className="section-h2">Install on Windows or Linux.</h2>
+          <p className="section-sub">Files are on the <Link href="/download" style={{ textDecoration: "underline" }}>Download page</Link>. The macOS installer is coming soon.</p>
+          <div className="grid-2">
+            <article className="panel"><div><h3 className="panel-title">Windows 10 or 11, 64-bit</h3><ol className="panel-body install-steps">
+              <li>Press Download for Windows and open <code>SayDone-Windows.exe</code>.</li>
+              <li>If a blue warning appears, choose <strong>More info</strong>, then <strong>Run anyway</strong>. SayDone has no paid signature yet.</li>
+              <li>Follow the installer and open SayDone from the Start menu.</li>
+              <li>Press <code>Alt+Space</code> to call SayDone. Allow the microphone if Windows asks.</li>
+            </ol></div></article>
+            <article className="panel"><div><h3 className="panel-title">Ubuntu, Debian, Mint</h3><ol className="panel-body install-steps">
+              <li>Download the <code>.deb</code> file.</li>
+              <li>Open a terminal in that folder and run <code>sudo apt install ./SayDone-Linux.deb</code></li>
+              <li>For control of apps and for speech, run <code>sudo apt install xdotool wmctrl xclip espeak-ng</code></li>
+              <li>Open SayDone from the app menu. App control needs an X11 session.</li>
+            </ol></div></article>
+            <article className="panel"><div><h3 className="panel-title">Other Linux systems</h3><ol className="panel-body install-steps">
+              <li>Download the AppImage.</li>
+              <li>In its folder run <code>chmod +x SayDone-Linux.AppImage</code></li>
+              <li>Start it with <code>./SayDone-Linux.AppImage</code>. If it asks for FUSE, install <code>libfuse2</code>.</li>
+            </ol></div></article>
+            <article className="panel"><div><h3 className="panel-title">First launch, on any system</h3><ol className="panel-body install-steps">
+              <li>Open Settings and choose a model: Ollama on your computer, or a cloud provider with your key.</li>
+              <li>To talk to SayDone, use an OpenAI or Groq key, or install <code>whisper-cli</code>. Typing works without it.</li>
+              <li>Turn on Dry run mode if you want to see the steps before anything really happens.</li>
+              <li>Start small: &ldquo;Open example.com and read it to me&rdquo;.</li>
+            </ol></div></article>
+          </div>
+        </div>
+      </section>
+
       <section className="section">
         <div className="wrap">
           <span className="eyebrow">Model configuration</span>
