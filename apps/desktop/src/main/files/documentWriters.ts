@@ -139,6 +139,30 @@ function tryComputeSimpleFormulaResult(ws: ExcelJS.Worksheet, formula: string): 
   return undefined;
 }
 
+/** Turns **bold** marks into bold text. */
+function boldRuns(line: string, bold = false): TextRun[] {
+  return line.split(/\*\*(.+?)\*\*/).flatMap((text, i) => (text ? [new TextRun({ text, bold: bold || i % 2 === 1 })] : []));
+}
+
+function wordTable(rows: unknown[][], header: boolean): Table {
+  const margins = { top: 80, bottom: 80, left: 120, right: 120 };
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows: rows.map(
+      (cells, i) =>
+        new TableRow({
+          children: cells.map(
+            (cell) =>
+              new TableCell({
+                margins,
+                children: [new Paragraph({ children: boldRuns(cell === null || cell === undefined ? "" : String(cell), header && i === 0) })],
+              }),
+          ),
+        }),
+    ),
+  });
+}
+
 async function createDocxFile(resolvedPath: string, payload: CreateDocumentPayload): Promise<void> {
   const children: Array<Paragraph | Table> = [];
 
@@ -170,34 +194,32 @@ async function createDocxFile(resolvedPath: string, payload: CreateDocumentPaylo
       ? payload.content.split(/\r?\n/)
       : [];
 
-  for (const line of paras) {
+  const lines = paras.flatMap((p) => p.split(/\r?\n/));
+  // Models often repeat the title as the first line of the text.
+  const plain = (t: string) => t.replace(/^#+\s*|\*\*/g, "").trim().toLowerCase();
+  if (payload.title && lines[0] !== undefined && plain(lines[0]) === plain(payload.title)) lines.shift();
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*\|.*\|\s*$/.test(line) && /^\s*\|[\s:|-]*-[\s:|-]*\|\s*$/.test(lines[i + 1] ?? "")) {
+      let end = i + 2;
+      while (end < lines.length && /^\s*\|.*\|\s*$/.test(lines[end])) end++;
+      children.push(wordTable(tableFromText(lines.slice(i, end).join("\n")), true), new Paragraph({ text: "" }));
+      i = end - 1;
+      continue;
+    }
+    const heading = /^(#{1,3})\s+(.+)$/.exec(line);
     children.push(
       new Paragraph({
-        children: [new TextRun(line)],
+        children: boldRuns(heading ? heading[2] : line),
         spacing: { after: 120 },
+        ...(heading ? { heading: [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3][heading[1].length - 1] } : {}),
       }),
     );
   }
 
   if (Array.isArray(payload.rows) && payload.rows.length > 0) {
     const allRows = payload.headers ? [payload.headers, ...payload.rows] : payload.rows;
-    const tableRows = allRows.map(
-      (r) =>
-        new TableRow({
-          children: r.map(
-            (cell) =>
-              new TableCell({
-                children: [new Paragraph(cell === null || cell === undefined ? "" : String(cell))],
-              }),
-          ),
-        }),
-    );
-    children.push(
-      new Table({
-        width: { size: 100, type: WidthType.PERCENTAGE },
-        rows: tableRows,
-      }),
-    );
+    children.push(wordTable(allRows, Boolean(payload.headers)));
   }
 
   if (children.length === 0) {
@@ -274,6 +296,16 @@ async function createXlsxFile(resolvedPath: string, payload: CreateDocumentPaylo
       }
     }
   }
+
+  // A formula given as text ("=SUM(B2:B4)") must count, not stand there as text.
+  ws.eachRow((row) =>
+    row.eachCell((cell) => {
+      if (typeof cell.value !== "string" || !/^=\s*[A-Z0-9(+-][A-Z0-9\s(),:.$*/+-]*$/i.test(cell.value)) return;
+      const formula = cell.value.slice(1).trim();
+      const result = tryComputeSimpleFormulaResult(ws, formula);
+      cell.value = result !== undefined ? { formula, result } : { formula };
+    }),
+  );
 
   await wb.xlsx.writeFile(resolvedPath);
 }

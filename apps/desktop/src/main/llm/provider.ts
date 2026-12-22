@@ -1263,6 +1263,22 @@ function toolCallSignature(tc: ParsedToolCall): string {
   return `${tc.name}:${JSON.stringify(ordered)}`;
 }
 
+/** What the approval card calls an action, in plain words. */
+function actionTitle(tool: string): string {
+  const known: Record<string, string> = {
+    browser_click: "Click on the page",
+    browser_type: "Type on the page",
+    fs_delete: "Delete",
+    fs_create_document: "Save the document",
+    fs_edit_document: "Change the document",
+    fs_write: "Write the file",
+    fs_move: "Move",
+    fs_rename: "Rename",
+  };
+  const words = tool.replace(/_/g, " ").trim();
+  return known[tool] ?? words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 function outputLimit(config: ProviderConfig): number {
   return isLocalModel(config) ? 12_000 : 60_000;
 }
@@ -1483,7 +1499,7 @@ async function runAgentLoop(options: {
       const callInput: ToolCallInput = {
         id: tc.id,
         tool: tc.name,
-        title: `Run ${tc.name}`,
+        title: actionTitle(tc.name),
         target: String(
           tc.arguments.recipient ??
             tc.arguments.app ??
@@ -1641,7 +1657,7 @@ export async function resumeAgentTurn(options: {
   const pendingInput: ToolCallInput = {
     id: pending.id,
     tool: pending.name,
-    title: `Run ${pending.name}`,
+    title: actionTitle(pending.name),
     target: String(
       pending.arguments.recipient ??
         pending.arguments.app ??
@@ -1674,7 +1690,7 @@ export async function resumeAgentTurn(options: {
     const remInput: ToolCallInput = {
       id: tc.id,
       tool: tc.name,
-      title: `Run ${tc.name}`,
+      title: actionTitle(tc.name),
       target: String(
         tc.arguments.recipient ??
           tc.arguments.app ??

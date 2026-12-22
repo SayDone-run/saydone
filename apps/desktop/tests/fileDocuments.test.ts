@@ -654,4 +654,35 @@ describe("Spreadsheet from plain text", () => {
       await fs.rm(dir, { recursive: true, force: true });
     }
   });
+
+  it("makes a real Word table from a table written with bars", async () => {
+    const dir = await makeTmpDir();
+    try {
+      const engine = new NativeOsEngine({});
+      const file = path.join(dir, "Invoice.docx");
+      const content = "# Invoice\nTo: Anna Berg\n\n| Service | Hours | Total |\n| :--- | ---: | --- |\n| Design | 3 | 120 |\n\n**Total: 120 EUR**";
+      await engine.dispatch({ id: "w", tool: "fs_create_document", payload: { path: file, title: "Invoice", content } });
+      const xml = await (await JSZip.loadAsync(await fs.readFile(file))).file("word/document.xml")!.async("string");
+      expect(xml.match(/<w:tr>/g)?.length ?? xml.match(/<w:tr[ >]/g)?.length).toBe(2);
+      expect(xml.match(/Invoice/g)).toHaveLength(1);
+      expect(xml).not.toMatch(/\||\*\*|:---/);
+      expect(xml).toContain("Total: 120 EUR");
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("counts formulas that arrive as text in an Excel table", async () => {
+    const dir = await makeTmpDir();
+    try {
+      const file = path.join(dir, "Budget.xlsx");
+      const rows = [["Rent", 500], ["Food", 300], ["Total", "=SUM(B2:B3)"]];
+      await new NativeOsEngine({}).dispatch({ id: "f", tool: "fs_create_document", payload: { path: file, headers: ["Item", "Amount"], rows } });
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.readFile(file);
+      expect(wb.worksheets[0].getCell("B4").value).toEqual({ formula: "SUM(B2:B3)", result: 800 });
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
 });

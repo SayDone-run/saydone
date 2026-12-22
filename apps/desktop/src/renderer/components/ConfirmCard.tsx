@@ -30,7 +30,8 @@ export const ConfirmCard: React.FC<ConfirmCardProps> = ({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [request.id, onApprove, onCancel]);
 
-  const entries = Object.entries(action.payload);
+  // A bare number is the page's inner index of a button; its name already stands in the header.
+  const entries = Object.entries(action.payload).filter(([key, value]) => key !== "target" || !/^\d+$/.test(String(value)));
   const riskLabel =
     action.risk.charAt(0).toUpperCase() + action.risk.slice(1) + " risk · Confirm";
 
