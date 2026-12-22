@@ -268,6 +268,11 @@ export class DesktopIpcBridge {
                 apiKey,
                 toneMode: this.settings.toneMode,
                 signal,
+                onStatus: (status) => {
+                  if (!signal.aborted) {
+                    this.pipeline.setAssistantReply(status);
+                  }
+                },
               },
               engine: this.engine,
               onTextDelta: (delta) => {
@@ -356,6 +361,11 @@ export class DesktopIpcBridge {
           toneMode: this.settings.toneMode,
           messages: [{ role: "user", content: text }],
           signal,
+          onStatus: (status) => {
+            if (!signal.aborted) {
+              this.pipeline.setAssistantReply(status);
+            }
+          },
         },
         engine: this.engine,
         onTextDelta: (delta) => {

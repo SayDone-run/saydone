@@ -90,6 +90,7 @@ describe("Unified LLM Provider (Ollama + BYOK) & Tool Loop", () => {
 
     expect(chunks.join("")).toBe("Grouped 3 tabs.");
     expect(buildSystemPrompt("polite")).toContain("Polite");
+    expect(buildSystemPrompt("direct")).toContain("NEVER translate or transliterate");
   });
 
   it("runs real agent tool loop and pauses at Tier 4 Confirm for telegram_send", async () => {
@@ -263,7 +264,7 @@ describe("Unified LLM Provider (Ollama + BYOK) & Tool Loop", () => {
     }
 
     expect(chunks.join("")).toBe("Recovered via fallback.");
-    expect(seenModels.filter((m) => m === "gemini-3.1-flash-lite").length).toBe(3);
+    expect(seenModels.filter((m) => m === "gemini-3.1-flash-lite").length).toBe(2);
     expect(seenModels).toContain("gemini-4-hydrogen");
   }, 15000);
 
@@ -423,4 +424,71 @@ describe("Unified LLM Provider (Ollama + BYOK) & Tool Loop", () => {
     expect(res.stoppedReason).toBe("aborted");
     expect(Date.now() - t0).toBeLessThan(500);
   });
+
+  it("times out stalled requests, emits slow status, falls back, and continues without repeating completed steps", async () => {
+    const encoder = new TextEncoder();
+    const statuses: string[] = [];
+    const dispatchedTools: string[] = [];
+    let callIdx = 0;
+
+    const mockFetch = async (_url: unknown, init?: RequestInit) => {
+      callIdx += 1;
+      const body = JSON.parse(String(init?.body ?? "{}")) as { model?: string; messages?: Array<{ role: string }> };
+
+      // Step 1 succeeds and invokes browser_list_tabs
+      if (callIdx === 1) {
+        const sse = [
+          "data: " + JSON.stringify({ choices: [{ delta: { tool_calls: [{ index: 0, id: "t1", function: { name: "browser_list_tabs", arguments: "{}" } }] } }] }),
+          "data: [DONE]",
+        ].join("\n") + "\n";
+        return new Response(new ReadableStream({ start(c) { c.enqueue(encoder.encode(sse)); c.close(); } }), { status: 200 }) as unknown as Response;
+      }
+
+      // Step 2 stalls on primary model (2 attempts) until per-request timeout aborts it
+      if (body.model === "gemini-3.1-flash-lite") {
+        return new Promise<Response>((_res, rej) => {
+          init?.signal?.addEventListener("abort", () => rej(Object.assign(new Error("Aborted"), { name: "AbortError" })));
+        });
+      }
+
+      // Step 2 succeeds on fallback model (gemini-4-hydrogen) with Step 1 tool output already in messages
+      expect(body.messages?.some((m) => m.role === "tool")).toBe(true);
+      const sse = [
+        "data: " + JSON.stringify({ choices: [{ delta: { content: "Finished step 2 via fallback without repeating step 1." } }] }),
+        "data: [DONE]",
+      ].join("\n") + "\n";
+      return new Response(new ReadableStream({ start(c) { c.enqueue(encoder.encode(sse)); c.close(); } }), { status: 200 }) as unknown as Response;
+    };
+
+    const engine = new NativeOsEngine({ platform: "linux" });
+    const origDispatch = engine.dispatch.bind(engine);
+    engine.dispatch = async (input, opts) => {
+      dispatchedTools.push(input.tool);
+      return origDispatch(input, opts);
+    };
+
+    const res = await runAgentTurn({
+      llm: {
+        config: {
+          provider: "gemini",
+          model: "gemini-3.1-flash-lite",
+          baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+          hasStoredKey: true,
+        },
+        apiKey: "gemini-mock-key",
+        toneMode: "direct",
+        messages: [{ role: "user", content: "List tabs then summarize" }],
+        requestTimeoutMs: 80,
+        onStatus: (s) => statuses.push(s),
+        fetchImpl: mockFetch as typeof fetch,
+      },
+      engine,
+    });
+
+    expect(res.stoppedReason).toBe("completed");
+    expect(res.replyText).toContain("without repeating step 1");
+    expect(dispatchedTools).toEqual(["browser_list_tabs"]); // Step 1 was NOT repeated!
+    expect(statuses.some((s) => /slow.*retrying/i.test(s))).toBe(true);
+    expect(statuses.some((s) => /switching to gemini-4-hydrogen/i.test(s))).toBe(true);
+  }, 15000);
 });
