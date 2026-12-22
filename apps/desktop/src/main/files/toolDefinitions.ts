@@ -195,11 +195,15 @@ export const FILE_DOCUMENT_TOOLS: ToolDefinition[] = [
   },
   {
     name: "fs_mkdir",
-    description: "Create a new folder (creates parent folders as needed).",
+    description: "Create one folder, multiple folders, or nested folder trees in a single request (creates parent folders automatically).",
     parameters: {
       type: "object",
-      properties: { path: { type: "string" } },
-      required: ["path"],
+      properties: {
+        path: { type: "string", description: "Single folder path to create (may include nested subfolders)" },
+        paths: { type: "array", items: { type: "string" }, description: "Multiple full folder paths to create in one call" },
+        basePath: { type: "string", description: "Optional base folder when using folders[]" },
+        folders: { type: "array", items: { type: "string" }, description: "Relative nested folder paths under basePath, e.g. ['2026/Invoices', '2026/Contracts']" },
+      },
     },
   },
   {
@@ -231,6 +235,104 @@ export const FILE_DOCUMENT_TOOLS: ToolDefinition[] = [
         path: { type: "string", description: "Single path to delete" },
         paths: { type: "array", items: { type: "string" }, description: "Multiple paths to delete" },
       },
+    },
+  },
+  {
+    name: "fs_convert",
+    description:
+      "Convert a file to a new file in another format. Supports documents (docx, docm, dotx, doc, odt, rtf, txt, md, html, pdf), spreadsheets/data (xlsx, xlsm, xlsb, xltx, xls, ods, csv, tsv, json, xml), presentations (pptx, pptm, ppsx, ppt, odp -> pdf/images/txt), and images (png, jpg, webp, tiff, bmp, gif, svg, heic, avif -> images/pdf). Always writes a new file and reports any format losses.",
+    parameters: {
+      type: "object",
+      properties: {
+        source: { type: "string", description: "Full source file path" },
+        destination: { type: "string", description: "Full destination path with desired target extension" },
+        sheet: { type: "string", description: "Optional worksheet name when exporting spreadsheet to csv/tsv/json/xml" },
+        quality: { type: "number", description: "Optional image quality 1-100" },
+      },
+      required: ["source", "destination"],
+    },
+  },
+  {
+    name: "fs_images_to_pdf",
+    description: "Combine one or more photos/images into a single PDF in the specified order, with page size, orientation, and margins.",
+    parameters: {
+      type: "object",
+      properties: {
+        imagePaths: { type: "array", items: { type: "string" }, description: "Ordered list of image paths" },
+        destination: { type: "string", description: "Output .pdf file path" },
+        pageSize: { type: "string", enum: ["A4", "Letter", "Legal", "Fit"] },
+        orientation: { type: "string", enum: ["portrait", "landscape", "auto"] },
+        marginPt: { type: "number", description: "Page margin in points (default 24)" },
+      },
+      required: ["imagePaths", "destination"],
+    },
+  },
+  {
+    name: "fs_pdf_to_images",
+    description: "Render PDF pages as PNG, JPG, or WebP images inside an output folder.",
+    parameters: {
+      type: "object",
+      properties: {
+        source: { type: "string", description: "Source .pdf path" },
+        outputDir: { type: "string", description: "Folder where page images will be saved" },
+        format: { type: "string", enum: ["png", "jpg", "webp"] },
+        scale: { type: "number", description: "Render scale 0.5-3.0 (default 1.5)" },
+        startPage: { type: "number" },
+        endPage: { type: "number" },
+      },
+      required: ["source", "outputDir"],
+    },
+  },
+  {
+    name: "fs_pdf_ops",
+    description: "Merge, split, rotate, or reorder pages of PDF files, always writing new file(s).",
+    parameters: {
+      type: "object",
+      properties: {
+        operation: { type: "string", enum: ["merge", "split", "rotate", "reorder"] },
+        source: { type: "string", description: "Source PDF for split, rotate, or reorder" },
+        sourcePaths: { type: "array", items: { type: "string" }, description: "Ordered source PDFs for merge" },
+        destination: { type: "string", description: "Output PDF path for merge, rotate, or reorder" },
+        outputDir: { type: "string", description: "Output folder for split" },
+        ranges: { type: "string", description: "Page ranges for split, e.g. '1-2,3-5'" },
+        pagesPerFile: { type: "number", description: "Pages per split output when ranges is omitted" },
+        angle: { type: "number", description: "Rotation angle (90, 180, 270)" },
+        pages: { type: "array", items: { type: "number" }, description: "1-based pages to rotate (default all)" },
+        order: { type: "array", items: { type: "number" }, description: "1-based new page order for reorder, e.g. [3, 1, 2]" },
+      },
+      required: ["operation"],
+    },
+  },
+  {
+    name: "fs_resize_compress",
+    description: "Resize and/or compress an image or PDF smaller or larger, including targeting a maximum file size ('make it under N MB'). Always writes a new file and reports exact resulting size.",
+    parameters: {
+      type: "object",
+      properties: {
+        source: { type: "string" },
+        destination: { type: "string" },
+        width: { type: "number" },
+        height: { type: "number" },
+        scale: { type: "number", description: "Scale factor e.g. 0.5 or 2.0" },
+        quality: { type: "number", description: "Quality 1-100" },
+        maxSizeMb: { type: "number", description: "Target maximum size in megabytes" },
+        maxSizeBytes: { type: "number", description: "Target maximum size in bytes" },
+      },
+      required: ["source", "destination"],
+    },
+  },
+  {
+    name: "fs_ocr",
+    description: "Run local OCR on a scanned PDF or photographed document. Supports English (eng), Russian (rus), Ukrainian (ukr), German (deu), Latvian (lav), Arabic (ara). Flags low-confidence text instead of guessing.",
+    parameters: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "Path to image or scanned PDF" },
+        languages: { type: "string", description: "Language code(s) e.g. 'eng', 'rus', 'eng+rus', 'ukr', 'deu', 'lav', 'ara'" },
+        startPage: { type: "number" },
+        endPage: { type: "number" },
+      },
+      required: ["path"],
     },
   },
   {

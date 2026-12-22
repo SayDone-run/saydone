@@ -5,8 +5,10 @@ import JSZip from "jszip";
 import ExcelJS from "exceljs";
 import { PDFParse } from "pdf-parse";
 import { parseCsv } from "./csvUtils";
+import { decryptOfficeBufferIfNeeded } from "./convert/passwordGuard";
+import { getExtendedReadFormat, getHonestGapMessage, readExtendedDocument, type ExtendedReadFormat } from "./convert/officeFormats";
 
-export type SupportedReadFormat = "txt" | "md" | "csv" | "json" | "docx" | "xlsx" | "pdf";
+export type SupportedReadFormat = "txt" | "md" | "csv" | "json" | "docx" | "xlsx" | "pdf" | ExtendedReadFormat;
 
 export interface ReadDocumentOptions {
   offset?: number;
@@ -14,6 +16,9 @@ export interface ReadDocumentOptions {
   sheet?: string;
   startPage?: number;
   endPage?: number;
+  password?: string;
+  extractAttachmentsDir?: string;
+  signal?: AbortSignal;
 }
 
 export interface ReadDocumentResult {
@@ -29,6 +34,8 @@ export interface ReadDocumentResult {
   pageCount?: number;
   sheets?: string[];
   activeSheet?: string;
+  slideCount?: number;
+  attachments?: Array<{ filename: string; contentType?: string; size?: number; savedPath?: string }>;
   warnings?: string[];
 }
 
@@ -50,7 +57,7 @@ const SUPPORTED_EXT_MAP: Record<string, SupportedReadFormat> = {
 
 export function getSupportedReadFormat(filePath: string): SupportedReadFormat | null {
   const ext = path.extname(filePath).toLowerCase();
-  return SUPPORTED_EXT_MAP[ext] ?? null;
+  return SUPPORTED_EXT_MAP[ext] ?? getExtendedReadFormat(filePath);
 }
 
 /**
@@ -137,11 +144,15 @@ function colLetter(colNum: number): string {
   return out;
 }
 
-async function readDocxFullText(buf: Buffer, filePath: string): Promise<{ text: string; warnings: string[] }> {
+async function readDocxFullText(buf: Buffer, filePath: string, password?: string): Promise<{ text: string; warnings: string[] }> {
   if (isOle2EncryptedContainer(buf)) {
-    throw new Error(
-      `Encrypted or password-protected DOCX file: ${path.basename(filePath)}. Decrypt it in Word before reading.`,
-    );
+    if (!password) {
+      throw new Error(
+        `Encrypted or password-protected DOCX file: ${path.basename(filePath)}. Supply the password for this file to open it (SayDone never cracks passwords).`,
+      );
+    }
+    const dec = await decryptOfficeBufferIfNeeded(buf, filePath, password);
+    buf = dec.buffer;
   }
   if (!isZipHeader(buf)) {
     throw new Error(
@@ -176,11 +187,16 @@ async function readXlsxFullText(
   buf: Buffer,
   filePath: string,
   requestedSheet?: string,
+  password?: string,
 ): Promise<{ text: string; sheets: string[]; activeSheet: string }> {
   if (isOle2EncryptedContainer(buf)) {
-    throw new Error(
-      `Encrypted or password-protected XLSX file: ${path.basename(filePath)}. Remove password protection before reading.`,
-    );
+    if (!password) {
+      throw new Error(
+        `Encrypted or password-protected XLSX file: ${path.basename(filePath)}. Supply the password for this file to open it (SayDone never cracks passwords).`,
+      );
+    }
+    const dec = await decryptOfficeBufferIfNeeded(buf, filePath, password);
+    buf = dec.buffer;
   }
   if (!isZipHeader(buf)) {
     throw new Error(
@@ -243,6 +259,7 @@ async function readPdfFullText(
   filePath: string,
   startPage?: number,
   endPage?: number,
+  password?: string,
 ): Promise<{ text: string; pageCount: number }> {
   if (buf.length < 5 || buf.subarray(0, 5).toString("ascii") !== "%PDF-") {
     throw new Error(
@@ -250,7 +267,7 @@ async function readPdfFullText(
     );
   }
 
-  const parser = new PDFParse({ data: buf });
+  const parser = new PDFParse({ data: buf, ...(password ? { password } : {}) });
   try {
     const parseParams: Record<string, unknown> = {};
     if (typeof startPage === "number" && startPage >= 1) {
@@ -301,8 +318,10 @@ export async function readDocument(
   const format = getSupportedReadFormat(resolvedPath);
   if (!format) {
     const ext = path.extname(resolvedPath) || "(no extension)";
+    const gap = getHonestGapMessage(ext);
+    if (gap) throw new Error(gap);
     throw new Error(
-      `Unsupported file format "${ext}" for reading. Supported formats: .txt, .md, .csv, .json, .docx, .xlsx, .pdf.`,
+      `Unsupported file format "${ext}" for reading. Supported formats: .txt, .md, .csv, .tsv, .json, .xml, .html, .rtf, .odt, .docx, .docm, .dotx, .doc, .xlsx, .xlsm, .xltx, .xlsb, .xls, .ods, .pptx, .pptm, .ppsx, .ppt, .odp, .pdf, .eml, .msg, .vsdx, .mdb, .accdb.`,
     );
   }
 
@@ -321,6 +340,8 @@ export async function readDocument(
   let pageCount: number | undefined;
   let sheets: string[] | undefined;
   let activeSheet: string | undefined;
+  let slideCount: number | undefined;
+  let attachments: ReadDocumentResult["attachments"];
   let warnings: string[] | undefined;
 
   if (format === "txt" || format === "md") {
@@ -346,18 +367,31 @@ export async function readDocument(
       .map((row, idx) => `Row ${idx + 1}: ${row.join(" | ")}`)
       .join("\n");
   } else if (format === "docx") {
-    const doc = await readDocxFullText(buf, resolvedPath);
+    const doc = await readDocxFullText(buf, resolvedPath, options?.password);
     fullText = doc.text;
     if (doc.warnings.length > 0) warnings = doc.warnings;
   } else if (format === "xlsx") {
-    const wb = await readXlsxFullText(buf, resolvedPath, options?.sheet);
+    const wb = await readXlsxFullText(buf, resolvedPath, options?.sheet, options?.password);
     fullText = wb.text;
     sheets = wb.sheets;
     activeSheet = wb.activeSheet;
   } else if (format === "pdf") {
-    const pdf = await readPdfFullText(buf, resolvedPath, options?.startPage, options?.endPage);
+    const pdf = await readPdfFullText(buf, resolvedPath, options?.startPage, options?.endPage, options?.password);
     fullText = pdf.text;
     pageCount = pdf.pageCount;
+  } else {
+    const extRes = await readExtendedDocument(resolvedPath, {
+      sheet: options?.sheet,
+      password: options?.password,
+      extractAttachmentsDir: options?.extractAttachmentsDir,
+      signal: options?.signal,
+    });
+    fullText = extRes.text;
+    sheets = extRes.sheets;
+    activeSheet = extRes.activeSheet;
+    slideCount = extRes.slideCount;
+    attachments = extRes.attachments;
+    if (extRes.warnings?.length) warnings = extRes.warnings;
   }
 
   const chunk = sliceChunk(fullText, options?.offset, options?.maxChars);
@@ -368,6 +402,8 @@ export async function readDocument(
     ...chunk,
     ...(pageCount !== undefined ? { pageCount } : {}),
     ...(sheets !== undefined ? { sheets, activeSheet } : {}),
+    ...(slideCount !== undefined ? { slideCount } : {}),
+    ...(attachments ? { attachments } : {}),
     ...(warnings ? { warnings } : {}),
   };
 }

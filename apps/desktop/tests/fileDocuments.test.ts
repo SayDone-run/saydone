@@ -352,7 +352,7 @@ describe("Documents: read, create, edit, format preservation, chunking, and erro
       expect(badPdfRes.error).toMatch(/Damaged or invalid PDF/i);
 
       // Unsupported format
-      const unsupported = path.join(tmpDir, "legacy.doc");
+      const unsupported = path.join(tmpDir, "notes.pages");
       await fs.writeFile(unsupported, "old binary", "utf8");
       const unsupRes = await engine.dispatch({ id: "e3", tool: "fs_read_document", payload: { path: unsupported } });
       expect(unsupRes.status).toBe("error");

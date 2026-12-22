@@ -14,6 +14,16 @@ import {
   type EditDocumentPayload,
 } from "./documentWriters";
 import { validateSafeFilePath } from "./pathGuard";
+import {
+  convertFile,
+  FilePasswordVault,
+  imagesToPdf,
+  manipulatePdf,
+  pdfToImages,
+  redactPasswordFields,
+  resizeAndCompress,
+  runLocalOcr,
+} from "./convert";
 
 export const FILE_TOOLS = new Set([
   "fs_list",
@@ -31,6 +41,12 @@ export const FILE_TOOLS = new Set([
   "fs_organize",
   "fs_delete",
   "fs_undo",
+  "fs_convert",
+  "fs_images_to_pdf",
+  "fs_pdf_to_images",
+  "fs_pdf_ops",
+  "fs_resize_compress",
+  "fs_ocr",
 ]);
 
 export const UNTRUSTED_FILE_OUTPUT_TOOLS = new Set([
@@ -38,6 +54,7 @@ export const UNTRUSTED_FILE_OUTPUT_TOOLS = new Set([
   "fs_read_preview",
   "fs_search",
   "fs_search_content",
+  "fs_ocr",
 ]);
 
 const ORGANIZE_CATEGORIES: Record<string, string[]> = {
@@ -79,6 +96,20 @@ async function pathExists(p: string): Promise<boolean> {
     return true;
   } catch {
     return false;
+  }
+}
+
+function detectExcelPreservationRisksSync(filePath: string): string[] {
+  try {
+    const buf = fsSync.readFileSync(filePath);
+    if (buf.length < 4 || buf[0] !== 0x50 || buf[1] !== 0x4b) return [];
+    const found: string[] = [];
+    if (buf.includes("vbaProject.bin")) found.push("VBA macros (vbaProject.bin)");
+    if (buf.includes("charts/chart")) found.push("embedded charts");
+    if (buf.includes("comments1.xml") || buf.includes("threadedComments/")) found.push("comments");
+    return found;
+  } catch {
+    return [];
   }
 }
 
@@ -136,7 +167,8 @@ export function inspectFileToolRisk(
     tool === "fs_read_preview" ||
     tool === "fs_read_document" ||
     tool === "fs_open" ||
-    tool === "fs_undo";
+    tool === "fs_undo" ||
+    tool === "fs_ocr";
 
   // Collect all candidate paths from the payload and validate every single one
   const pathsToValidate: string[] = [];
@@ -146,6 +178,26 @@ export function inspectFileToolRisk(
   if (typeof payload.from === "string" && payload.from.trim()) pathsToValidate.push(payload.from);
   if (typeof payload.to === "string" && payload.to.trim()) pathsToValidate.push(payload.to);
   if (typeof payload.newPath === "string" && payload.newPath.trim()) pathsToValidate.push(payload.newPath);
+  if (typeof payload.sourcePath === "string" && payload.sourcePath.trim()) pathsToValidate.push(payload.sourcePath);
+  if (typeof payload.destinationPath === "string" && payload.destinationPath.trim()) pathsToValidate.push(payload.destinationPath);
+  if (typeof payload.outputDir === "string" && payload.outputDir.trim()) pathsToValidate.push(payload.outputDir);
+  if (typeof payload.basePath === "string" && payload.basePath.trim()) pathsToValidate.push(payload.basePath);
+  if (typeof payload.extractAttachmentsDir === "string" && payload.extractAttachmentsDir.trim()) pathsToValidate.push(payload.extractAttachmentsDir);
+  for (const arrKey of ["imagePaths", "sourcePaths"] as const) {
+    if (Array.isArray(payload[arrKey])) {
+      for (const p of payload[arrKey] as unknown[]) {
+        if (typeof p === "string" && p.trim()) pathsToValidate.push(p);
+      }
+    }
+  }
+  if (Array.isArray(payload.folders)) {
+    const base = typeof payload.basePath === "string" && payload.basePath.trim() ? payload.basePath.trim() : "";
+    for (const f of payload.folders) {
+      if (typeof f === "string" && f.trim()) {
+        pathsToValidate.push(base ? path.join(base, f.trim()) : f.trim());
+      }
+    }
+  }
   if (Array.isArray(payload.paths)) {
     for (const p of payload.paths) {
       if (typeof p === "string" && p.trim()) pathsToValidate.push(p);
@@ -319,6 +371,47 @@ export function inspectFileToolRisk(
     }
   }
 
+  // Edit Excel workbook: warn & confirm before saving if macros, charts, or comments would be dropped by ExcelJS
+  if (tool === "fs_edit_document" && typeof payload.path === "string" && payload.path.trim()) {
+    const resolved = validateSafeFilePath(payload.path).resolved;
+    const ext = path.extname(resolved).toLowerCase();
+    if ((ext === ".xlsx" || ext === ".xlsm" || ext === ".xltx") && pathExistsSync(resolved)) {
+      const risks = detectExcelPreservationRisksSync(resolved);
+      if (risks.length > 0) {
+        return {
+          evaluation: {
+            requiresConfirm: true,
+            hardBlocked: false,
+            risk: "high",
+            category: "delete",
+            reason: "Editing " + path.basename(resolved) + " may drop " + risks.join(", ") + " on save. Approve to save anyway (backup kept for undo) or cancel to keep the original untouched.",
+          },
+          confirmDetails: redactPasswordFields({ path: resolved, mayLose: risks }),
+        };
+      }
+    }
+  }
+
+  // Conversion, PDF ops, images-to-PDF, resize/compress: never overwrite an existing file without confirmation
+  if (tool === "fs_convert" || tool === "fs_images_to_pdf" || tool === "fs_pdf_ops" || tool === "fs_resize_compress") {
+    const dstRaw = String(payload.destination ?? payload.destinationPath ?? "").trim();
+    if (dstRaw) {
+      const dstResolved = validateSafeFilePath(dstRaw).resolved;
+      if (pathExistsSync(dstResolved)) {
+        return {
+          evaluation: {
+            requiresConfirm: true,
+            hardBlocked: false,
+            risk: "high",
+            category: "delete",
+            reason: "Operation will overwrite existing file: " + dstResolved,
+          },
+          confirmDetails: redactPasswordFields({ willOverwrite: dstResolved }),
+        };
+      }
+    }
+  }
+
   // Edit document: full overwrite requires confirmation (append/replace/set_cells keep backup & undo)
   if (tool === "fs_edit_document" && String(payload.mode ?? "").toLowerCase() === "overwrite") {
     const resolved = validateSafeFilePath(String(payload.path ?? "")).resolved;
@@ -434,6 +527,7 @@ async function moveToSystemTrash(
 
 export class FileOpsEngine {
   public readonly undoManager: FileUndoManager;
+  public readonly passwordVault: FilePasswordVault = new FilePasswordVault();
   private readonly platform: NodeJS.Platform;
   private readonly runCmd: CommandRunner;
 
@@ -482,6 +576,12 @@ export class FileOpsEngine {
     if (tool === "fs_read_document" || tool === "fs_read_preview") {
       const check = validateSafeFilePath(String(payload.path ?? ""), { allowHomeRoot: true });
       if (!check.ok) throw new Error(check.reason);
+      const pw = this.passwordVault.consumePassword(
+        check.resolved,
+        typeof payload.password === "string" ? payload.password : undefined,
+      );
+      const extDirRaw = typeof payload.extractAttachmentsDir === "string" ? payload.extractAttachmentsDir.trim() : "";
+      const extDir = extDirRaw ? validateSafeFilePath(extDirRaw, { allowHomeRoot: false }).resolved : undefined;
       const res = await readDocument(check.resolved, {
         offset: typeof payload.offset === "number" ? payload.offset : undefined,
         maxChars:
@@ -493,6 +593,9 @@ export class FileOpsEngine {
         sheet: typeof payload.sheet === "string" ? payload.sheet : undefined,
         startPage: typeof payload.startPage === "number" ? payload.startPage : undefined,
         endPage: typeof payload.endPage === "number" ? payload.endPage : undefined,
+        password: pw,
+        extractAttachmentsDir: extDir,
+        signal,
       });
       if (tool === "fs_read_preview") {
         return { ...res, preview: res.content, truncated: res.hasMore };
@@ -719,19 +822,53 @@ export class FileOpsEngine {
     }
 
     if (tool === "fs_mkdir") {
-      const check = validateSafeFilePath(String(payload.path ?? ""), { allowHomeRoot: false });
-      if (!check.ok) throw new Error(check.reason);
-      const existed = await pathExists(check.resolved);
-      await fs.mkdir(check.resolved, { recursive: true });
-      const undoEntry = !existed
-        ? this.undoManager.record("fs_mkdir", `Created folder ${check.resolved}`, [
-            { kind: "mkdir", targetPath: check.resolved },
-          ])
-        : null;
+      const rawTargets: string[] = [];
+      const basePathRaw = typeof payload.basePath === "string" && payload.basePath.trim() ? payload.basePath.trim() : "";
+      if (Array.isArray(payload.folders) && payload.folders.length > 0) {
+        const baseResolved = basePathRaw ? validateSafeFilePath(basePathRaw, { allowHomeRoot: false }) : null;
+        if (baseResolved && !baseResolved.ok) throw new Error(baseResolved.reason);
+        for (const f of payload.folders) {
+          if (typeof f === "string" && f.trim()) {
+            rawTargets.push(baseResolved ? path.join(baseResolved.resolved, f.trim()) : f.trim());
+          }
+        }
+      } else if (Array.isArray(payload.paths) && payload.paths.length > 0) {
+        for (const p of payload.paths) {
+          if (typeof p === "string" && p.trim()) rawTargets.push(p.trim());
+        }
+      } else if (typeof payload.path === "string" && payload.path.trim()) {
+        rawTargets.push(payload.path.trim());
+      }
+      if (rawTargets.length === 0) throw new Error("Missing path, paths, or folders for fs_mkdir.");
+
+      const createdPaths: string[] = [];
+      const existingPaths: string[] = [];
+      const records: UndoRecord[] = [];
+
+      for (const raw of rawTargets) {
+        checkAborted(signal);
+        const check = validateSafeFilePath(raw, { allowHomeRoot: false });
+        if (!check.ok) throw new Error(check.reason);
+        const existed = await pathExists(check.resolved);
+        await fs.mkdir(check.resolved, { recursive: true });
+        if (existed) {
+          existingPaths.push(check.resolved);
+        } else {
+          createdPaths.push(check.resolved);
+          records.push({ kind: "mkdir", targetPath: check.resolved });
+        }
+      }
+
+      const undoEntry =
+        records.length > 0
+          ? this.undoManager.record("fs_mkdir", "Created " + createdPaths.length + " folder(s)", records)
+          : null;
       return {
-        created: !existed,
-        alreadyExisted: existed,
-        path: check.resolved,
+        created: createdPaths.length > 0,
+        alreadyExisted: createdPaths.length === 0,
+        path: createdPaths[0] ?? existingPaths[0],
+        createdPaths,
+        existingPaths,
         ...(undoEntry ? { undoId: undoEntry.id } : {}),
       };
     }
@@ -842,6 +979,204 @@ export class FileOpsEngine {
         records,
       );
       return { deletedCount: deleted.length, deleted, undoId: undoEntry.id };
+    }
+
+    if (tool === "fs_convert") {
+      const srcCheck = validateSafeFilePath(String(payload.source ?? payload.sourcePath ?? payload.path ?? ""), { allowHomeRoot: false });
+      if (!srcCheck.ok) throw new Error(srcCheck.reason);
+      const dstCheck = validateSafeFilePath(String(payload.destination ?? payload.destinationPath ?? ""), { allowHomeRoot: false });
+      if (!dstCheck.ok) throw new Error(dstCheck.reason);
+
+      const existed = await pathExists(dstCheck.resolved);
+      const backupPath = existed ? await this.undoManager.createBackupCopy(dstCheck.resolved) : undefined;
+      const pw = this.passwordVault.consumePassword(
+        srcCheck.resolved,
+        typeof payload.password === "string" ? payload.password : undefined,
+      );
+
+      const res = await convertFile({
+        sourcePath: srcCheck.resolved,
+        destinationPath: dstCheck.resolved,
+        sheet: typeof payload.sheet === "string" ? payload.sheet : undefined,
+        quality: typeof payload.quality === "number" ? payload.quality : undefined,
+        password: pw,
+        signal,
+        platform: this.platform,
+      });
+
+      const undoEntry = this.undoManager.record(
+        "fs_convert",
+        "Converted " + srcCheck.resolved + " -> " + dstCheck.resolved,
+        existed && backupPath
+          ? [{ kind: "modified", targetPath: dstCheck.resolved, backupPath }]
+          : [{ kind: "created", targetPath: dstCheck.resolved }],
+      );
+      return { ...res, undoId: undoEntry.id };
+    }
+
+    if (tool === "fs_images_to_pdf") {
+      const rawImgs = Array.isArray(payload.imagePaths)
+        ? payload.imagePaths
+        : Array.isArray(payload.paths)
+          ? payload.paths
+          : [];
+      const resolvedImgs = rawImgs.map((p) => {
+        const c = validateSafeFilePath(String(p ?? ""), { allowHomeRoot: false });
+        if (!c.ok) throw new Error(c.reason);
+        return c.resolved;
+      });
+      const dstCheck = validateSafeFilePath(String(payload.destination ?? payload.destinationPath ?? ""), { allowHomeRoot: false });
+      if (!dstCheck.ok) throw new Error(dstCheck.reason);
+
+      const existed = await pathExists(dstCheck.resolved);
+      const backupPath = existed ? await this.undoManager.createBackupCopy(dstCheck.resolved) : undefined;
+      const res = await imagesToPdf({
+        imagePaths: resolvedImgs,
+        destinationPath: dstCheck.resolved,
+        pageSize: typeof payload.pageSize === "string" ? (payload.pageSize as "A4" | "Letter" | "Legal" | "Fit") : undefined,
+        orientation: typeof payload.orientation === "string" ? (payload.orientation as "portrait" | "landscape" | "auto") : undefined,
+        marginPt: typeof payload.marginPt === "number" ? payload.marginPt : undefined,
+        signal,
+      });
+
+      const undoEntry = this.undoManager.record(
+        "fs_images_to_pdf",
+        "Created PDF from " + resolvedImgs.length + " image(s)",
+        existed && backupPath
+          ? [{ kind: "modified", targetPath: dstCheck.resolved, backupPath }]
+          : [{ kind: "created", targetPath: dstCheck.resolved }],
+      );
+      return { ...res, undoId: undoEntry.id };
+    }
+
+    if (tool === "fs_pdf_to_images") {
+      const srcCheck = validateSafeFilePath(String(payload.source ?? payload.sourcePath ?? payload.path ?? ""), { allowHomeRoot: false });
+      if (!srcCheck.ok) throw new Error(srcCheck.reason);
+      const outDirCheck = validateSafeFilePath(String(payload.outputDir ?? payload.destination ?? ""), { allowHomeRoot: false });
+      if (!outDirCheck.ok) throw new Error(outDirCheck.reason);
+      const pw = this.passwordVault.consumePassword(
+        srcCheck.resolved,
+        typeof payload.password === "string" ? payload.password : undefined,
+      );
+      const res = await pdfToImages({
+        sourcePath: srcCheck.resolved,
+        outputDir: outDirCheck.resolved,
+        format: typeof payload.format === "string" ? (payload.format as "png" | "jpg" | "webp") : "png",
+        scale: typeof payload.scale === "number" ? payload.scale : undefined,
+        startPage: typeof payload.startPage === "number" ? payload.startPage : undefined,
+        endPage: typeof payload.endPage === "number" ? payload.endPage : undefined,
+        password: pw,
+        signal,
+      });
+      const undoEntry = this.undoManager.record(
+        "fs_pdf_to_images",
+        "Rendered " + res.files.length + " PDF page(s) to images",
+        res.files.map((f) => ({ kind: "created", targetPath: f })),
+      );
+      return { ...res, undoId: undoEntry.id };
+    }
+
+    if (tool === "fs_pdf_ops") {
+      const operation = String(payload.operation ?? "").toLowerCase() as "merge" | "split" | "rotate" | "reorder";
+      const srcPath = typeof payload.source === "string" || typeof payload.sourcePath === "string" || typeof payload.path === "string"
+        ? validateSafeFilePath(String(payload.source ?? payload.sourcePath ?? payload.path ?? ""), { allowHomeRoot: false })
+        : null;
+      if (srcPath && !srcPath.ok) throw new Error(srcPath.reason);
+
+      const srcPaths = Array.isArray(payload.sourcePaths)
+        ? payload.sourcePaths.map((p) => {
+            const c = validateSafeFilePath(String(p ?? ""), { allowHomeRoot: false });
+            if (!c.ok) throw new Error(c.reason);
+            return c.resolved;
+          })
+        : undefined;
+
+      const dstCheck = typeof payload.destination === "string" || typeof payload.destinationPath === "string"
+        ? validateSafeFilePath(String(payload.destination ?? payload.destinationPath ?? ""), { allowHomeRoot: false })
+        : null;
+      if (dstCheck && !dstCheck.ok) throw new Error(dstCheck.reason);
+
+      const outDirCheck = typeof payload.outputDir === "string" && payload.outputDir.trim()
+        ? validateSafeFilePath(payload.outputDir, { allowHomeRoot: false })
+        : null;
+      if (outDirCheck && !outDirCheck.ok) throw new Error(outDirCheck.reason);
+
+      const existed = dstCheck ? await pathExists(dstCheck.resolved) : false;
+      const backupPath = existed && dstCheck ? await this.undoManager.createBackupCopy(dstCheck.resolved) : undefined;
+
+      const res = await manipulatePdf({
+        operation,
+        sourcePath: srcPath?.resolved,
+        sourcePaths: srcPaths,
+        destinationPath: dstCheck?.resolved,
+        outputDir: outDirCheck?.resolved,
+        ranges: typeof payload.ranges === "string" ? payload.ranges : undefined,
+        pagesPerFile: typeof payload.pagesPerFile === "number" ? payload.pagesPerFile : undefined,
+        angle: typeof payload.angle === "number" ? payload.angle : undefined,
+        pages: Array.isArray(payload.pages) ? (payload.pages as number[]) : undefined,
+        order: Array.isArray(payload.order) ? (payload.order as number[]) : undefined,
+        signal,
+      });
+
+      const undoEntry = this.undoManager.record(
+        "fs_pdf_ops",
+        "PDF " + operation + " -> " + res.outputs.length + " file(s)",
+        existed && backupPath && dstCheck
+          ? [{ kind: "modified", targetPath: dstCheck.resolved, backupPath }]
+          : res.outputs.map((f) => ({ kind: "created", targetPath: f })),
+      );
+      return { ...res, undoId: undoEntry.id };
+    }
+
+    if (tool === "fs_resize_compress") {
+      const srcCheck = validateSafeFilePath(String(payload.source ?? payload.sourcePath ?? payload.path ?? ""), { allowHomeRoot: false });
+      if (!srcCheck.ok) throw new Error(srcCheck.reason);
+      const dstCheck = validateSafeFilePath(String(payload.destination ?? payload.destinationPath ?? ""), { allowHomeRoot: false });
+      if (!dstCheck.ok) throw new Error(dstCheck.reason);
+
+      const existed = await pathExists(dstCheck.resolved);
+      const backupPath = existed ? await this.undoManager.createBackupCopy(dstCheck.resolved) : undefined;
+      const res = await resizeAndCompress({
+        sourcePath: srcCheck.resolved,
+        destinationPath: dstCheck.resolved,
+        width: typeof payload.width === "number" ? payload.width : undefined,
+        height: typeof payload.height === "number" ? payload.height : undefined,
+        scale: typeof payload.scale === "number" ? payload.scale : undefined,
+        quality: typeof payload.quality === "number" ? payload.quality : undefined,
+        maxSizeMb: typeof payload.maxSizeMb === "number" ? payload.maxSizeMb : undefined,
+        maxSizeBytes: typeof payload.maxSizeBytes === "number" ? payload.maxSizeBytes : undefined,
+        signal,
+      });
+
+      const undoEntry = this.undoManager.record(
+        "fs_resize_compress",
+        "Resized/compressed " + srcCheck.resolved + " -> " + dstCheck.resolved,
+        existed && backupPath
+          ? [{ kind: "modified", targetPath: dstCheck.resolved, backupPath }]
+          : [{ kind: "created", targetPath: dstCheck.resolved }],
+      );
+      return { ...res, undoId: undoEntry.id };
+    }
+
+    if (tool === "fs_ocr") {
+      const srcCheck = validateSafeFilePath(String(payload.path ?? payload.source ?? payload.sourcePath ?? ""), { allowHomeRoot: true });
+      if (!srcCheck.ok) throw new Error(srcCheck.reason);
+      const pw = this.passwordVault.consumePassword(
+        srcCheck.resolved,
+        typeof payload.password === "string" ? payload.password : undefined,
+      );
+      return runLocalOcr({
+        sourcePath: srcCheck.resolved,
+        languages:
+          typeof payload.languages === "string" || Array.isArray(payload.languages)
+            ? (payload.languages as string | string[])
+            : undefined,
+        startPage: typeof payload.startPage === "number" ? payload.startPage : undefined,
+        endPage: typeof payload.endPage === "number" ? payload.endPage : undefined,
+        password: pw,
+        cacheDir: typeof payload.cacheDir === "string" ? payload.cacheDir : undefined,
+        signal,
+      });
     }
 
     if (tool === "fs_undo") {

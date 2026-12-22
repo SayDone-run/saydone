@@ -1,0 +1,52 @@
+name: Desktop Files & Conversion CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/desktop/src/main/files/**"
+      - "apps/desktop/src/main/os/engine.ts"
+      - "apps/desktop/src/main/os/confirmGuard.ts"
+      - "apps/desktop/tests/fileDocuments.test.ts"
+      - "apps/desktop/tests/fileConversion.test.ts"
+      - "apps/desktop/package.json"
+      - ".github/workflows/desktop-files-ci.yml"
+  pull_request:
+    paths:
+      - "apps/desktop/src/main/files/**"
+      - "apps/desktop/tests/fileDocuments.test.ts"
+      - "apps/desktop/tests/fileConversion.test.ts"
+      - ".github/workflows/desktop-files-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  file-tests:
+    name: Files & Conversion (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run file & conversion tests
+        run: npx vitest run tests/fileDocuments.test.ts tests/fileConversion.test.ts tests/confirmGuard.test.ts tests/osEngine.test.ts
+
+      - name: Build renderer and main
+        run: npm run build

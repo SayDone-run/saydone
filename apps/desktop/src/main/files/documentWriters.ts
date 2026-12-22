@@ -17,6 +17,7 @@ import ExcelJS from "exceljs";
 import PDFDocument from "pdfkit";
 import { parseCsv, serializeCsv } from "./csvUtils";
 import { isOle2EncryptedContainer } from "./documentReaders";
+import { createPptxDocument, editPptxInPlace, type CreatePptxPayload } from "./convert/officeFormats";
 
 export interface CreateDocumentPayload {
   path: string;
@@ -331,6 +332,11 @@ export async function createDocument(
     return { path: resolvedPath, format: "xlsx", created: true };
   }
 
+  if (ext === ".pptx") {
+    const res = await createPptxDocument(resolvedPath, payload as unknown as CreatePptxPayload);
+    return { path: res.path, format: "pptx", created: true, details: "Created PowerPoint with " + res.slideCount + " slide(s)." };
+  }
+
   if (ext === ".pdf") {
     const { unicodeFontUsed } = await createSimplePdfFile(resolvedPath, payload);
     return {
@@ -612,14 +618,18 @@ export async function editDocument(
     throw new Error(`Edit mode "${payload.mode}" is not supported for .csv files (supported: "append_rows", "update_cell", "overwrite").`);
   }
 
-  if (ext === ".docx") {
+  if (ext === ".docx" || ext === ".docm" || ext === ".dotx") {
     const res = await editDocxInPlace(resolvedPath, payload);
-    return { path: resolvedPath, format: "docx", ...res };
+    return { path: resolvedPath, format: ext.slice(1), ...res };
   }
 
-  if (ext === ".xlsx") {
+  if (ext === ".xlsx" || ext === ".xlsm" || ext === ".xltx") {
     const res = await editXlsxInPlace(resolvedPath, payload);
-    return { path: resolvedPath, format: "xlsx", ...res };
+    return { path: resolvedPath, format: ext.slice(1), ...res };
+  }
+
+  if (ext === ".pptx" || ext === ".pptm" || ext === ".ppsx") {
+    return editPptxInPlace(resolvedPath, payload as unknown as Parameters<typeof editPptxInPlace>[1]);
   }
 
   throw new Error(
