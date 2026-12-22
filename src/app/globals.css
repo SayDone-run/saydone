@@ -2342,3 +2342,5 @@ a.slab:hover {
 @media (max-width:480px){.vpill-mid{grid-template-columns:minmax(0,1fr)}.vpill-wave{height:14px}.vpill-desc{display:none}.vpill-badge{flex-basis:40px;width:40px;height:40px}.vpill{gap:8px}}
 @media (prefers-reduced-motion:reduce){.vpill-wave span,.vpill.playing .vpill-wave span{animation:none}}
 
+.home-voices .section-h2{margin-bottom:22px}
+.home-voices-cta{margin-top:20px;display:flex;justify-content:center}

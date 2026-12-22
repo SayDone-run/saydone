@@ -10,6 +10,7 @@ import { HowItWorksSection } from "@/components/HowItWorksSection";
 import { TierGlassBand } from "@/components/GlassArtSection";
 import { SITE } from "@/data/site";
 import { VoicePills } from "@/components/VoicePills";
+import { COSMIC_VOICES } from "@/data/voices";
 import { AppleIcon, GitHubIcon, PhoneIcon, ShieldIcon, WindowsIcon } from "@/components/Icons";
 
 export default function HomePage() {
@@ -218,12 +219,12 @@ export default function HomePage() {
 
       <section className="home-voices" aria-labelledby="home-voices-title">
         <div className="wrap">
-          <span className="eyebrow">10 COSMIC VOICES · EN / RU</span>
-          <h2 id="home-voices-title" className="section-h2">Hear every voice in one tap.</h2>
-          <VoicePills describe={false} />
-          <p className="meta-quiet" style={{ marginTop: "18px" }}>
-            <Link href="/voices">Voice details, tone control and your own clone →</Link>
-          </p>
+          <span className="eyebrow">COSMIC VOICES · EN / RU</span>
+          <h2 id="home-voices-title" className="section-h2">Two of our ten voices. Tap to listen.</h2>
+          <VoicePills describe={false} voices={COSMIC_VOICES.filter((v) => v.slug === "nova" || v.slug === "orion")} />
+          <div className="home-voices-cta">
+            <Link href="/voices" className="btn-ghost">Hear all 10 voices →</Link>
+          </div>
         </div>
       </section>
 
