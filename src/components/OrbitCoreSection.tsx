@@ -41,7 +41,7 @@ export function OrbitCoreSection() {
         <div className="orbit-copy">
           <p className="orbit-kicker">ORBIT CORE · LIVE COMPANION</p>
           <h2 id="orbit-title" className="orbit-title">Always know what SayDone is doing.</h2>
-          <p className="orbit-sub">One quiet sphere of platinum micro-dots and a single satellite that shows every step — listening, thinking, acting, or waiting for your OK.</p>
+          <p className="orbit-sub">One quiet sphere of platinum micro-dots with subtle under-glass metallic glints that reflect every step — listening, thinking, acting, or waiting for your OK.</p>
           <ul className="orbit-states">
             {STATES.map((s) => (
               <li key={s.key}>
