@@ -19,10 +19,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, macos-15, macos-15-intel, macos-26]
+        os: [macos-15-intel, macos-15]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
+      - name: Ready-made recorder
+        timeout-minutes: 3
+        run: |
+          mkdir -p "$RUNNER_TEMP/ff" && cd "$RUNNER_TEMP/ff" && npm init -y >/dev/null && npm install --silent ffmpeg-static
+          sudo mkdir -p /usr/local/bin && sudo cp node_modules/ffmpeg-static/ffmpeg /usr/local/bin/ffmpeg && /usr/local/bin/ffmpeg -version | head -1
       - name: Allow screen, microphone and control on this throwaway machine
         continue-on-error: true
         run: |
@@ -33,7 +38,7 @@ jobs:
               echo "== $db"
               sudo sqlite3 "$db" "select service, client, auth_value from access"
               for service in kTCCServiceScreenCapture kTCCServiceMicrophone kTCCServiceAccessibility kTCCServicePostEvent; do
-                for client in /bin/bash /opt/homebrew/bin/ffmpeg /usr/sbin/screencapture; do
+                for client in /bin/bash /usr/local/bin/ffmpeg /usr/sbin/screencapture; do
                   sudo sqlite3 "$db" "insert or replace into access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier, flags) values ('$service', '$client', 1, 2, 4, 1, 'UNUSED', 0)" && echo "ok $service $client"
                 done
               done
@@ -41,8 +46,12 @@ jobs:
           } > "$RUNNER_TEMP/out/log.txt" 2>&1
       - name: Install the recorder and a virtual microphone
         continue-on-error: true
+        timeout-minutes: 6
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: |
-          (brew install ffmpeg switchaudio-osx; brew install --cask blackhole-2ch) 2>&1 | tail -15 >> "$RUNNER_TEMP/out/log.txt"
+          (brew install switchaudio-osx; brew install --cask blackhole-2ch) 2>&1 | tail -15 >> "$RUNNER_TEMP/out/log.txt"
           sudo killall coreaudiod || true
           sleep 3
           { SwitchAudioSource -a; SwitchAudioSource -t input -s "BlackHole 2ch"; SwitchAudioSource -t output -s "BlackHole 2ch"; } >> "$RUNNER_TEMP/out/log.txt" 2>&1
@@ -54,11 +63,11 @@ jobs:
           open -a "Google Chrome" --args --no-first-run --no-default-browser-check about:blank || true
           sleep 6
           screencapture -x still.png || echo "still failed" >> log.txt
-          ffmpeg -hide_banner -f avfoundation -list_devices true -i "" >> log.txt 2>&1 || true
+          /usr/local/bin/ffmpeg -hide_banner -f avfoundation -list_devices true -i "" >> log.txt 2>&1 || true
           (sleep 2; say "Create a Word proposal for Berg Interiors") &
-          ffmpeg -hide_banner -y -f avfoundation -capture_cursor 1 -framerate 30 -t 8 -i "Capture screen 0:BlackHole 2ch" -c:v h264_videotoolbox -b:v 12M film.mp4 >> log.txt 2>&1 &
+          /usr/local/bin/ffmpeg -hide_banner -y -f avfoundation -capture_cursor 1 -framerate 30 -t 8 -i "Capture screen 0:BlackHole 2ch" -c:v h264_videotoolbox -b:v 12M film.mp4 >> log.txt 2>&1 &
           P=$!; sleep 25; kill $P 2>/dev/null || true
-          ffmpeg -hide_banner -i film.mp4 -af volumedetect -f null - 2>&1 | grep -E "Stream|volume|frame=" >> log.txt || true
+          /usr/local/bin/ffmpeg -hide_banner -i film.mp4 -af volumedetect -f null - 2>&1 | grep -E "Stream|volume|frame=" >> log.txt || true
           ls -la >> log.txt
       - name: Store the result
         if: always()
