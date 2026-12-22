@@ -13,8 +13,11 @@ import type {
   OrbitState,
   PermissionSnapshot,
   ProviderId,
+  TargetHighlightPayload,
   VoiceSessionSnapshot,
 } from "../../shared/types";
+import { CdpBrowserEngine } from "../browser/cdpEngine";
+import { TargetOverlayManager } from "../overlay/targetOverlayManager";
 import { runAgentTurn } from "../llm/provider";
 import { DEFAULT_GUARDRAILS } from "../os/confirmGuard";
 import { NativeOsEngine, type ToolCallInput } from "../os/engine";
@@ -33,6 +36,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   toneMode: "direct",
   hotkey: process.platform === "darwin" ? "Option+Space" : "Alt+Space",
   bargeInThresholdMs: 120,
+  followActiveTarget: true,
   guardrails: DEFAULT_GUARDRAILS,
 };
 
@@ -45,14 +49,33 @@ export class DesktopIpcBridge {
   private secrets: StoredSecrets = {};
   private pipeline = new VoicePipeline();
   private engine: NativeOsEngine;
+  private browserEngine: CdpBrowserEngine;
+  private overlayManager?: TargetOverlayManager;
   private pendingTool: ToolCallInput | null = null;
   private getWindow: () => BrowserWindow | null;
 
-  constructor(getWindow: () => BrowserWindow | null) {
+  constructor(
+    getWindow: () => BrowserWindow | null,
+    overlayManager?: TargetOverlayManager,
+  ) {
     this.getWindow = getWindow;
+    this.overlayManager = overlayManager;
     this.loadPersistedState();
+    this.overlayManager?.setEnabled(this.settings.followActiveTarget);
+
+    this.browserEngine = new CdpBrowserEngine({
+      onTargetHighlight: (payload) => {
+        if (this.settings.followActiveTarget) {
+          this.overlayManager?.highlight(payload);
+        }
+      },
+      onTargetClear: () => {
+        this.overlayManager?.clear();
+      },
+    });
 
     this.engine = new NativeOsEngine({
+      browserEngine: this.browserEngine,
       guardrails: this.settings.guardrails,
       visionAdapter: {
         captureAndAnalyze: async (prompt: string) => {
@@ -101,6 +124,7 @@ export class DesktopIpcBridge {
             : this.settings.guardrails,
         };
         this.engine.setGuardrails(this.settings.guardrails);
+        this.overlayManager?.setEnabled(this.settings.followActiveTarget);
         this.savePersistedState();
         return this.settings;
       },
@@ -235,6 +259,19 @@ export class DesktopIpcBridge {
     );
 
     ipcMain.handle(
+      "saydone:target-highlight",
+      (_e, payload: TargetHighlightPayload) => {
+        if (this.settings.followActiveTarget) {
+          this.overlayManager?.highlight(payload);
+        }
+      },
+    );
+
+    ipcMain.handle("saydone:target-clear", () => {
+      this.overlayManager?.clear();
+    });
+
+    ipcMain.handle(
       "saydone:resize-window",
       (_e, width: number, height: number) => {
         const win = this.getWindow();
@@ -312,6 +349,11 @@ export class DesktopIpcBridge {
     } catch {
       return this.pipeline.markDone(reply, null);
     }
+  }
+
+  public async dispose(): Promise<void> {
+    this.overlayManager?.destroy();
+    await this.browserEngine.close();
   }
 
   private decryptApiKey(provider: ProviderId): string | undefined {

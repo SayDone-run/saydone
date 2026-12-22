@@ -4,6 +4,7 @@ import type {
   OrbitState,
   ProviderId,
   SayDoneBridge,
+  TargetHighlightPayload,
   VoiceSessionSnapshot,
 } from "../shared/types";
 
@@ -40,6 +41,22 @@ const api: SayDoneBridge = {
     ipcRenderer.on("saydone:session-update", wrapped);
     return () => ipcRenderer.removeListener("saydone:session-update", wrapped);
   },
+  onTargetHighlight: (listener: (payload: TargetHighlightPayload) => void) => {
+    const wrapped = (
+      _event: Electron.IpcRendererEvent,
+      payload: TargetHighlightPayload,
+    ) => listener(payload);
+    ipcRenderer.on("saydone:target-highlight", wrapped);
+    return () => ipcRenderer.removeListener("saydone:target-highlight", wrapped);
+  },
+  onTargetClear: (listener: () => void) => {
+    const wrapped = () => listener();
+    ipcRenderer.on("saydone:target-clear", wrapped);
+    return () => ipcRenderer.removeListener("saydone:target-clear", wrapped);
+  },
+  emitTargetHighlight: (payload: TargetHighlightPayload) =>
+    ipcRenderer.invoke("saydone:target-highlight", payload),
+  clearTargetHighlight: () => ipcRenderer.invoke("saydone:target-clear"),
 };
 
 contextBridge.exposeInMainWorld("saydone", api);

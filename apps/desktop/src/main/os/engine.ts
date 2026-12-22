@@ -7,6 +7,7 @@ import type {
   GuardrailSettings,
   ProposedAction,
 } from "../../shared/types";
+import { CdpBrowserEngine } from "../browser/cdpEngine";
 import {
   DEFAULT_GUARDRAILS,
   evaluateActionRisk,
@@ -66,6 +67,12 @@ const TIER2_TOOLS = new Set([
   "fs_organize",
   "browser_list_tabs",
   "browser_group_tabs",
+  "browser_navigate",
+  "browser_snapshot",
+  "browser_click",
+  "browser_type",
+  "browser_scroll",
+  "browser_read_page",
 ]);
 
 const TIER3_TOOLS = new Set([
@@ -128,17 +135,20 @@ export function resolveActionTier(
 export class NativeOsEngine {
   private guardrails: GuardrailSettings;
   private visionAdapter?: ScreenVisionAdapter;
+  private browserEngine?: CdpBrowserEngine;
   private platform: NodeJS.Platform;
   private runCmd: CommandRunner;
 
   constructor(options?: {
     guardrails?: GuardrailSettings;
     visionAdapter?: ScreenVisionAdapter;
+    browserEngine?: CdpBrowserEngine;
     platform?: NodeJS.Platform;
     execCommand?: CommandRunner;
   }) {
     this.guardrails = options?.guardrails ?? DEFAULT_GUARDRAILS;
     this.visionAdapter = options?.visionAdapter;
+    this.browserEngine = options?.browserEngine;
     this.platform = options?.platform ?? process.platform;
     this.runCmd = options?.execCommand ?? defaultExecCommand;
   }
@@ -440,6 +450,49 @@ export class NativeOsEngine {
       }
 
       return { path: check.resolved, dryRun, movedCount: moved.length, moved };
+    }
+
+    if (tool.startsWith("browser_") && tool !== "browser_group_tabs" && tool !== "browser_list_tabs") {
+      const browser = (this.browserEngine ??= new CdpBrowserEngine());
+      if (tool === "browser_navigate") {
+        return browser.navigate(String(input.payload.url ?? ""));
+      }
+      if (tool === "browser_snapshot") {
+        return browser.snapshot();
+      }
+      if (tool === "browser_click") {
+        const target =
+          typeof input.payload.target === "number" || typeof input.payload.target === "string"
+            ? input.payload.target
+            : String(input.payload.selector ?? input.payload.id ?? "");
+        return browser.click(target);
+      }
+      if (tool === "browser_type") {
+        const target =
+          typeof input.payload.target === "number" || typeof input.payload.target === "string"
+            ? input.payload.target
+            : String(input.payload.selector ?? input.payload.id ?? "");
+        return browser.type(
+          target,
+          String(input.payload.text ?? ""),
+          Boolean(input.payload.pressEnter),
+        );
+      }
+      if (tool === "browser_scroll") {
+        const dir = String(input.payload.direction ?? "down") as
+          | "down"
+          | "up"
+          | "left"
+          | "right"
+          | "top"
+          | "bottom";
+        const amt =
+          typeof input.payload.amount === "number" ? input.payload.amount : undefined;
+        return browser.scroll(dir, amt);
+      }
+      if (tool === "browser_read_page") {
+        return browser.readPage();
+      }
     }
 
     if (tool === "browser_group_tabs" || tool === "browser_list_tabs") {

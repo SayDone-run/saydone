@@ -6,8 +6,10 @@ import {
 } from "electron";
 import path from "node:path";
 import { DesktopIpcBridge } from "./ipc/bridge";
+import { TargetOverlayManager } from "./overlay/targetOverlayManager";
 
 let hudWindow: BrowserWindow | null = null;
+let overlayManager: TargetOverlayManager | null = null;
 let bridge: DesktopIpcBridge | null = null;
 
 function createHudWindow(): BrowserWindow {
@@ -49,7 +51,9 @@ function createHudWindow(): BrowserWindow {
 
 app.whenReady().then(() => {
   hudWindow = createHudWindow();
-  bridge = new DesktopIpcBridge(() => hudWindow);
+  overlayManager = new TargetOverlayManager({ enabled: true });
+  overlayManager.createWindow();
+  bridge = new DesktopIpcBridge(() => hudWindow, overlayManager);
   bridge.register();
 
   const shortcut = process.platform === "darwin" ? "Alt+Space" : "Alt+Space";
@@ -71,6 +75,7 @@ app.whenReady().then(() => {
 
 app.on("will-quit", () => {
   globalShortcut.unregisterAll();
+  void bridge?.dispose();
 });
 
 app.on("window-all-closed", () => {

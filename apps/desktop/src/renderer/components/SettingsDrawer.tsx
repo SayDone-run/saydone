@@ -211,6 +211,50 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               </div>
             </div>
 
+            <div className="perm-item" style={{ marginTop: 10 }}>
+              <span className="perm-left" style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--ink-1)" }}>
+                  <Eye size={13} /> Follow active target
+                </span>
+                <span style={{ fontSize: 10.5, color: "var(--ink-3)" }}>
+                  Orbit Core glides to active browser elements
+                </span>
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.followActiveTarget}
+                aria-label="Follow active target"
+                onClick={() =>
+                  onUpdate({ followActiveTarget: !settings.followActiveTarget })
+                }
+                style={{
+                  width: 38,
+                  height: 22,
+                  borderRadius: 999,
+                  border: "1px solid rgba(255,255,255,0.18)",
+                  background: settings.followActiveTarget
+                    ? "rgba(236, 238, 242, 0.92)"
+                    : "rgba(255, 255, 255, 0.08)",
+                  padding: 2,
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: settings.followActiveTarget ? "flex-end" : "flex-start",
+                  transition: "background 180ms ease",
+                }}
+              >
+                <span
+                  style={{
+                    width: 16,
+                    height: 16,
+                    borderRadius: "50%",
+                    background: settings.followActiveTarget ? "#0B0C0F" : "#A1A1AA",
+                  }}
+                />
+              </button>
+            </div>
+
             <div className="guard-note">
               <ShieldCheck size={13} color="#8E8E93" />
               Always confirm before send, delete, pay, or mutating shell commands.

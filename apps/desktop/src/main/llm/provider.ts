@@ -107,6 +107,65 @@ export const DEFAULT_OS_TOOLS: ToolDefinition[] = [
     },
   },
   {
+    name: "browser_navigate",
+    description: "Open or navigate the active Chromium browser tab (Chrome, Brave, Edge, Arc, Opera, Vivaldi, Chromium) via CDP and wait for load.",
+    parameters: {
+      type: "object",
+      properties: { url: { type: "string" } },
+      required: ["url"],
+    },
+  },
+  {
+    name: "browser_snapshot",
+    description: "Extract visible interactive elements on the current page with numbered IDs, labels, and screen-space bounding boxes.",
+    parameters: {
+      type: "object",
+      properties: {},
+    },
+  },
+  {
+    name: "browser_click",
+    description: "Click a page element by snapshot numeric ID or CSS selector, gliding the Orbit Target Follower to it first.",
+    parameters: {
+      type: "object",
+      properties: { target: { type: "string", description: "Snapshot element ID or CSS selector" } },
+      required: ["target"],
+    },
+  },
+  {
+    name: "browser_type",
+    description: "Focus an input/textarea by snapshot ID or CSS selector, type text smoothly, and optionally press Enter.",
+    parameters: {
+      type: "object",
+      properties: {
+        target: { type: "string", description: "Snapshot element ID or CSS selector" },
+        text: { type: "string" },
+        pressEnter: { type: "boolean" },
+      },
+      required: ["target", "text"],
+    },
+  },
+  {
+    name: "browser_scroll",
+    description: "Scroll the active browser page smoothly in a direction.",
+    parameters: {
+      type: "object",
+      properties: {
+        direction: { type: "string", enum: ["down", "up", "left", "right", "top", "bottom"] },
+        amount: { type: "number" },
+      },
+      required: ["direction"],
+    },
+  },
+  {
+    name: "browser_read_page",
+    description: "Read a concise text summary (title, URL, headings, body text) of the active browser page.",
+    parameters: {
+      type: "object",
+      properties: {},
+    },
+  },
+  {
     name: "screen_vision_inspect",
     description: "Capture the desktop screen and analyze UI elements when no native OS API exists.",
     parameters: {

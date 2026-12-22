@@ -30,6 +30,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   toneMode: "direct",
   hotkey: "⌥ Space",
   bargeInThresholdMs: 120,
+  followActiveTarget: true,
   guardrails: {
     alwaysConfirmSend: true,
     alwaysConfirmDelete: true,

@@ -71,7 +71,38 @@ export interface AppSettings {
   toneMode: ToneMode;
   hotkey: string;
   bargeInThresholdMs: number;
+  followActiveTarget: boolean;
   guardrails: GuardrailSettings;
+}
+
+export interface TargetHighlightPayload {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  actionLabel: string;
+  state: OrbitState;
+  elementTag?: string;
+  timestamp?: number;
+}
+
+export interface BoundingBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface BrowserSnapshotElement {
+  id: number;
+  tag: string;
+  role: string;
+  label: string;
+  selector: string;
+  type?: string;
+  isPassword?: boolean;
+  bbox: BoundingBox;
+  viewportBbox: BoundingBox;
 }
 
 export interface ProposedAction {
@@ -121,4 +152,8 @@ export interface SayDoneBridge {
   setOrbitState(state: OrbitState): Promise<VoiceSessionSnapshot>;
   resizeWindow(width: number, height: number): Promise<void>;
   onSessionUpdate(listener: (snapshot: VoiceSessionSnapshot) => void): () => void;
+  onTargetHighlight(listener: (payload: TargetHighlightPayload) => void): () => void;
+  onTargetClear(listener: () => void): () => void;
+  emitTargetHighlight(payload: TargetHighlightPayload): Promise<void>;
+  clearTargetHighlight(): Promise<void>;
 }

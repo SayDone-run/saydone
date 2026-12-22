@@ -2,10 +2,10 @@ import React, { useEffect, useRef } from "react";
 import type { OrbitState } from "../../shared/types";
 
 /**
- * Unified SayDone Orbit Core (Desktop HUD):
- * - Sculpted 3D obsidian-and-platinum micro-dot wave sphere
- * - Soft subsurface internal bloom radiating through smoked glass
- * - Selective anodized metallic micro-glints (~12-18% of particles along wave crests)
+ * Unified SayDone Orbit Core (Desktop HUD & Target Follower):
+ * - Sculpted 3D obsidian-and-platinum micro-dot wave sphere (no ring, no satellite)
+ * - Living two-tone anodized metallic subsurface bloom & rotating sheen under smoked glass
+ * - Selective anodized metallic micro-glints (~24-28% of particles along wave crests)
  */
 
 type RGB = [number, number, number];
@@ -13,46 +13,46 @@ type Palette = { primary: RGB; secondary: RGB; bloom: RGB; bloomAlpha: number; g
 
 const PALETTE_BY_STATE: Record<OrbitState, Palette> = {
   idle: {
-    primary: [218, 206, 184],    // champagne-titanium
-    secondary: [190, 178, 214],  // pale violet
-    bloom: [198, 190, 210],
-    bloomAlpha: 0.14,
-    glint: 0.42,
+    primary: [242, 210, 148],    // brushed champagne-titanium
+    secondary: [192, 154, 248],  // anodized twilight-violet
+    bloom: [216, 186, 232],
+    bloomAlpha: 0.42,
+    glint: 0.82,
   },
   listening: {
-    primary: [182, 214, 152],    // anodized sage-lime
-    secondary: [214, 226, 222],  // liquid silver-ice
-    bloom: [168, 202, 148],
-    bloomAlpha: 0.21,
-    glint: 0.62,
+    primary: [164, 242, 118],    // anodized sage-lime
+    secondary: [180, 234, 244],  // liquid silver-ice
+    bloom: [152, 228, 128],
+    bloomAlpha: 0.54,
+    glint: 0.90,
   },
   thinking: {
-    primary: [186, 162, 222],    // anodized amethyst-violet
-    secondary: [170, 182, 218],  // brushed silver-indigo
-    bloom: [166, 146, 212],
-    bloomAlpha: 0.23,
-    glint: 0.64,
+    primary: [196, 134, 255],    // anodized amethyst-violet
+    secondary: [136, 178, 252],  // brushed indigo-silver
+    bloom: [176, 128, 248],
+    bloomAlpha: 0.56,
+    glint: 0.92,
   },
   acting: {
-    primary: [224, 204, 162],    // brushed champagne-gold
-    secondary: [218, 226, 236],  // cool platinum-ice
-    bloom: [214, 196, 158],
-    bloomAlpha: 0.22,
-    glint: 0.66,
+    primary: [250, 206, 116],    // brushed champagne-gold
+    secondary: [192, 226, 252],  // cool platinum-ice
+    bloom: [238, 194, 114],
+    bloomAlpha: 0.54,
+    glint: 0.92,
   },
   confirm: {
-    primary: [214, 172, 162],    // warm anodized rose-bronze
-    secondary: [218, 218, 224],  // brushed silver
-    bloom: [198, 158, 150],
-    bloomAlpha: 0.20,
-    glint: 0.58,
+    primary: [244, 146, 128],    // anodized rose-bronze
+    secondary: [236, 212, 186],  // brushed champagne-silver
+    bloom: [232, 138, 124],
+    bloomAlpha: 0.52,
+    glint: 0.88,
   },
   done: {
-    primary: [174, 214, 186],    // metallic mint-sage
-    secondary: [200, 188, 222],  // pearlescent violet-silver
-    bloom: [178, 208, 196],
-    bloomAlpha: 0.22,
-    glint: 0.60,
+    primary: [138, 240, 172],    // metallic mint-sage
+    secondary: [196, 162, 252],  // pearlescent violet-silver
+    bloom: [148, 226, 188],
+    bloomAlpha: 0.52,
+    glint: 0.88,
   },
 };
 
@@ -143,7 +143,7 @@ export const OrbitCoreCanvas: React.FC<{ state: OrbitState; size?: number }> = (
 
       const cx = size / 2;
       const cy = size / 2;
-      const sphereR = size * 0.4;
+      const sphereR = size * 0.42;
 
       ctx.clearRect(0, 0, size, size);
 
@@ -156,28 +156,62 @@ export const OrbitCoreCanvas: React.FC<{ state: OrbitState; size?: number }> = (
         cy,
         sphereR * 1.04,
       );
-      coreGrad.addColorStop(0, "#191a1e");
-      coreGrad.addColorStop(0.65, "#0b0b0e");
-      coreGrad.addColorStop(1, "#040405");
+      coreGrad.addColorStop(0, "#1c1d22");
+      coreGrad.addColorStop(0.6, "#0d0e12");
+      coreGrad.addColorStop(1, "#040406");
       ctx.fillStyle = coreGrad;
       ctx.beginPath();
       ctx.arc(cx, cy, sphereR, 0, Math.PI * 2);
       ctx.fill();
 
-      // 2. Soft subsurface internal bloom
-      const bxOff = cx + Math.cos(phase * 0.45) * sphereR * 0.18;
-      const byOff = cy + Math.sin(phase * 0.38) * sphereR * 0.16;
-      const br = bl[0] | 0, bg = bl[1] | 0, bb = bl[2] | 0;
-      const subGrad = ctx.createRadialGradient(bxOff, byOff, sphereR * 0.04, cx, cy, sphereR * 0.96);
-      subGrad.addColorStop(0, `rgba(${br},${bg},${bb},${blAlpha.toFixed(3)})`);
-      subGrad.addColorStop(0.55, `rgba(${br},${bg},${bb},${(blAlpha * 0.38).toFixed(3)})`);
-      subGrad.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = subGrad;
+      // 2. Living two-tone anodized metallic subsurface bloom + rotating sheen
+      ctx.save();
       ctx.beginPath();
-      ctx.arc(cx, cy, sphereR * 0.99, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(cx, cy, sphereR * 0.985, 0, Math.PI * 2);
+      ctx.clip();
 
-      // 3. Sculpted platinum micro-dot wave ribbons + selective anodized metallic glints
+      const b1x = cx + Math.cos(phase * 0.48) * sphereR * 0.28;
+      const b1y = cy + Math.sin(phase * 0.41) * sphereR * 0.24;
+      const g1 = ctx.createRadialGradient(b1x, b1y, sphereR * 0.04, b1x, b1y, sphereR * 0.88);
+      g1.addColorStop(0, `rgba(${p1[0] | 0},${p1[1] | 0},${p1[2] | 0},${blAlpha.toFixed(3)})`);
+      g1.addColorStop(0.52, `rgba(${p1[0] | 0},${p1[1] | 0},${p1[2] | 0},${(blAlpha * 0.42).toFixed(3)})`);
+      g1.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g1;
+      ctx.fillRect(cx - sphereR, cy - sphereR, sphereR * 2, sphereR * 2);
+
+      const b2x = cx - Math.cos(phase * 0.37 + 0.9) * sphereR * 0.3;
+      const b2y = cy - Math.sin(phase * 0.44 + 0.6) * sphereR * 0.26;
+      const g2 = ctx.createRadialGradient(b2x, b2y, sphereR * 0.04, b2x, b2y, sphereR * 0.82);
+      g2.addColorStop(0, `rgba(${p2[0] | 0},${p2[1] | 0},${p2[2] | 0},${(blAlpha * 0.78).toFixed(3)})`);
+      g2.addColorStop(0.55, `rgba(${p2[0] | 0},${p2[1] | 0},${p2[2] | 0},${(blAlpha * 0.30).toFixed(3)})`);
+      g2.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g2;
+      ctx.fillRect(cx - sphereR, cy - sphereR, sphereR * 2, sphereR * 2);
+
+      const ang = phase * 0.32;
+      const sheen = ctx.createLinearGradient(
+        cx + Math.cos(ang) * sphereR,
+        cy + Math.sin(ang) * sphereR,
+        cx - Math.cos(ang) * sphereR,
+        cy - Math.sin(ang) * sphereR,
+      );
+      sheen.addColorStop(0, "rgba(0,0,0,0)");
+      sheen.addColorStop(0.38, `rgba(${bl[0] | 0},${bl[1] | 0},${bl[2] | 0},${(blAlpha * 0.24).toFixed(3)})`);
+      sheen.addColorStop(0.5, `rgba(${p1[0] | 0},${p1[1] | 0},${p1[2] | 0},${(blAlpha * 0.34).toFixed(3)})`);
+      sheen.addColorStop(0.62, `rgba(${p2[0] | 0},${p2[1] | 0},${p2[2] | 0},${(blAlpha * 0.24).toFixed(3)})`);
+      sheen.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = sheen;
+      ctx.fillRect(cx - sphereR, cy - sphereR, sphereR * 2, sphereR * 2);
+
+      const vig = ctx.createRadialGradient(cx, cy, sphereR * 0.56, cx, cy, sphereR);
+      vig.addColorStop(0, "rgba(0,0,0,0)");
+      vig.addColorStop(0.84, "rgba(4,4,6,0.34)");
+      vig.addColorStop(1, "rgba(2,2,4,0.68)");
+      ctx.fillStyle = vig;
+      ctx.fillRect(cx - sphereR, cy - sphereR, sphereR * 2, sphereR * 2);
+      ctx.restore();
+
+      // 3. Sculpted platinum micro-dot wave ribbons + richer selective anodized metallic glints (~26%)
       const rotY = phase * 0.28;
       const cosR = Math.cos(rotY);
       const sinR = Math.sin(rotY);
@@ -203,22 +237,24 @@ export const OrbitCoreCanvas: React.FC<{ state: OrbitState; size?: number }> = (
         const py = cy + y * sphereR * disp;
 
         const frontShade = Math.max(0.18, (z + 0.15) / 1.15);
-        let rCol = 96 + crest * 159;
+        let rCol = 104 + crest * 150;
         let gCol = rCol;
-        let bCol = Math.min(255, rCol + 3);
+        let bCol = Math.min(255, rCol + 4);
+        let sizeBoost = 1;
 
         const pocket =
-          0.5 + 0.5 * Math.sin(phi * 2.8 - phase * 0.75 + Math.cos(theta * 2.2 + phase * 0.5) * 1.35);
-        if (crest > 0.62 && ((pocket > 0.74 && seed > 0.35) || (seed > 0.90 && pocket > 0.52))) {
-          const tint = seed > 0.68 ? p2 : p1;
-          const mix = glintLvl * Math.min(1, (crest - 0.58) * 2.2);
+          0.5 + 0.5 * Math.sin(phi * 2.6 - phase * 0.78 + Math.cos(theta * 2.1 + phase * 0.52) * 1.35);
+        if (crest > 0.48 && ((pocket > 0.58 && seed > 0.24) || (seed > 0.80 && pocket > 0.40))) {
+          const tint = seed > 0.62 ? p2 : p1;
+          const mix = glintLvl * Math.min(1, (crest - 0.44) * 1.85);
           rCol = rCol * (1 - mix) + tint[0] * mix;
           gCol = gCol * (1 - mix) + tint[1] * mix;
           bCol = bCol * (1 - mix) + tint[2] * mix;
+          sizeBoost = 1.14;
         }
 
-        const alpha = Math.min(0.96, frontShade * (0.28 + crest * 0.72));
-        const dotSize = Math.max(0.65, (size / 64) * (0.62 + crest * 0.58));
+        const alpha = Math.min(0.98, frontShade * (0.28 + crest * 0.72) * (sizeBoost > 1 ? 1.12 : 1));
+        const dotSize = Math.max(0.65, (size / 64) * (0.62 + crest * 0.58) * sizeBoost);
 
         ctx.fillStyle = `rgba(${rCol | 0},${gCol | 0},${bCol | 0},${alpha.toFixed(2)})`;
         ctx.fillRect(px - dotSize * 0.5, py - dotSize * 0.5, dotSize, dotSize);
