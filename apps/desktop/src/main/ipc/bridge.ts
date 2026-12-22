@@ -13,6 +13,7 @@ import {
 import fs from "node:fs";
 import path from "node:path";
 import type {
+  ProposedAction,
   AppSettings,
   OrbitState,
   PermissionSnapshot,
@@ -60,6 +61,7 @@ import {
   type ScreenCaptureProvider,
   type ScreenCaptureResult,
 } from "../vision/screenVision";
+import { parseSpokenConfirm, spokenConfirmQuestion } from "../control/spokenConfirm";
 import { SystemTtsAdapter, WhisperSttAdapter } from "../voice/adapters";
 import { VoicePipeline } from "../voice/pipeline";
 
@@ -115,6 +117,13 @@ export class DesktopIpcBridge {
   private pendingTool: ToolCallInput | null = null;
   private pendingResume: AgentResumeState | null = null;
   private pendingReplay: ReplayPauseState | null = null;
+  /** Transcription started at a pause, before it is known that the person has finished. */
+  private earlyTranscript: { id: number; text: Promise<string>; abort: AbortController } | null = null;
+  /** Grows with every recording, so a late transcript of an older one is dropped. */
+  private recordingId = 0;
+  /** The confirmation on screen when the current recording began: only it can be answered. */
+  private recordingConfirmId: string | null = null;
+  private commandWasSpoken = false;
   private emergencyStopCtrl: EmergencyStopController;
   private dryRunCtrl = new DryRunController();
   private memoryStore: LocalMemoryStore;
@@ -446,9 +455,12 @@ export class DesktopIpcBridge {
     );
 
     ipcMain.handle("saydone:get-session", () => this.pipeline.getSnapshot());
-    ipcMain.handle("saydone:start-listening", () => this.pipeline.startListening());
+    ipcMain.handle("saydone:start-listening", () => this.startListening());
     ipcMain.handle("saydone:stop-listening", () => this.pipeline.stopListening());
-    ipcMain.handle("saydone:trigger-barge-in", () => this.pipeline.triggerBargeIn());
+    ipcMain.handle("saydone:trigger-barge-in", () => {
+      this.beginRecording();
+      return this.pipeline.triggerBargeIn();
+    });
     ipcMain.handle("saydone:emergency-stop", () =>
       this.emergencyStopCtrl.trigger("button"),
     );
@@ -500,33 +512,25 @@ export class DesktopIpcBridge {
     });
 
     ipcMain.handle("saydone:submit-command", async (_e, text: string) => {
+      this.commandWasSpoken = false;
       return this.handleCommand(text);
     });
 
     ipcMain.handle(
-      "saydone:submit-audio",
-      async (_e, audioBase64: string, mimeType: string) => {
-        this.pipeline.setState("thinking");
-        try {
-          const stt = new WhisperSttAdapter({
-            apiKey: this.decryptApiKey("openai"),
-          });
-          const bytes = new Uint8Array(Buffer.from(audioBase64, "base64"));
-          const transcript = await stt.transcribe(
-            bytes,
-            this.settings.language,
-            mimeType,
-          );
-          if (!transcript) {
-            return this.pipeline.markDone("Heard silence — try speaking again.");
-          }
-          return this.handleCommand(transcript);
-        } catch (err) {
-          return this.pipeline.markDone(
-            `STT unavailable: ${err instanceof Error ? err.message : String(err)}`,
-          );
-        }
+      "saydone:transcribe-early",
+      (_e, id: number, audioBase64: string, mimeType: string) => {
+        this.earlyTranscript?.abort.abort();
+        const abort = new AbortController();
+        const text = this.transcribe(audioBase64, mimeType, abort.signal);
+        text.catch(() => {});
+        this.earlyTranscript = { id, text, abort };
       },
+    );
+
+    ipcMain.handle(
+      "saydone:submit-audio",
+      async (_e, audioBase64: string, mimeType: string, earlyId?: number) =>
+        (await this.submitAudio(audioBase64, mimeType, earlyId)).session,
     );
 
     registerPhotoIpc({
@@ -541,149 +545,10 @@ export class DesktopIpcBridge {
     });
     registerBusinessIpc(this.businessManager);
 
-    ipcMain.handle(
-      "saydone:resolve-confirm",
-      async (_e, id: string, approved: boolean) => {
-        if (this.pendingHostConfirm && this.pendingHostConfirm.id === id) {
-          const pending = this.pendingHostConfirm;
-          this.pendingHostConfirm = null;
-          this.pipeline.setPendingConfirm(null);
-          pending.resolve(approved);
-          return this.pipeline.markDone(
-            approved ? "Approved external MCP action." : "Denied external MCP action.",
-          );
-        }
-
-        if (this.pendingReplay && this.pendingReplay.pendingAction.id === id) {
-          const replayState = this.pendingReplay;
-          this.pendingReplay = null;
-          if (!approved) {
-            this.pipeline.setPendingConfirm(null);
-            return this.pipeline.markDone("Replay cancelled — nothing was sent or changed.");
-          }
-          this.pipeline.setPendingConfirm(null);
-          this.pipeline.setState("acting");
-          const res = await this.runRecordingReplay(
-            replayState.recordingId,
-            replayState.params,
-            replayState.nextStepIndex,
-            true,
-          );
-          if (res.status === "needs_confirm") return this.pipeline.getSnapshot();
-          return this.pipeline.markDone(
-            res.status === "completed"
-              ? `Replayed ${res.completedSteps}/${res.totalSteps} step(s).`
-              : res.error ?? `Replay ${res.status}.`,
-          );
-        }
-
-        if (!this.pendingTool || this.pendingTool.id !== id) {
-          this.pipeline.setPendingConfirm(null);
-          this.pendingResume = null;
-          return this.pipeline.getSnapshot();
-        }
-        const tool = this.pendingTool;
-        const resumeState = this.pendingResume;
-        this.pendingTool = null;
-        this.pendingResume = null;
-
-        if (!approved) {
-          this.pipeline.setPendingConfirm(null);
-          return this.pipeline.markDone("Cancelled — nothing was sent or changed.");
-        }
-
-        this.pipeline.setPendingConfirm(null);
-        this.pipeline.setState("acting");
-
-        if (resumeState) {
-          const epoch = this.emergencyStopCtrl.getEpoch();
-          this.activeCommandEpoch = epoch;
-          const signal = this.pipeline.createTurnAbortSignal();
-          const apiKey = this.decryptApiKey(this.settings.provider.provider);
-          try {
-            const resumed = await resumeAgentTurn({
-              resumeState,
-              approved: true,
-              llm: {
-                config: this.settings.provider,
-                apiKey,
-                toneMode: this.settings.toneMode,
-                signal,
-                onStatus: (status) => {
-                  if (!signal.aborted) {
-                    this.pipeline.setAssistantReply(status);
-                  }
-                },
-              },
-              engine: this.engine,
-              tools: [...DEFAULT_OS_TOOLS, ...this.mcpManager.getAgentTools(), ...this.businessManager.getAgentTools()],
-              extraToolDispatcher: async (callInput, opts) => {
-                const bizRes = await this.businessManager.dispatchTool(callInput, {
-                  approvedByUser: opts?.approvedByUser,
-                  signal: opts?.signal,
-                });
-                if (bizRes) return bizRes;
-                return this.mcpManager.dispatchTool(callInput, {
-                  approvedByUser: opts?.approvedByUser,
-                  signal: opts?.signal,
-                  guardrails: this.settings.guardrails,
-                });
-              },
-              onTextDelta: (delta) => {
-                if (!signal.aborted) {
-                  this.pipeline.setAssistantReply(
-                    (this.pipeline.getSnapshot().assistantReply + delta).slice(-180),
-                  );
-                }
-              },
-            });
-            if (signal.aborted || resumed.stoppedReason === "aborted") {
-              return this.pipeline.getSnapshot();
-            }
-            if (resumed.pendingConfirm?.proposedAction) {
-              const pa = resumed.pendingConfirm.proposedAction;
-              this.pendingTool = {
-                id: pa.id,
-                tool: pa.tool,
-                title: pa.title,
-                target: pa.target,
-                summary: pa.summary,
-                payload: pa.payload,
-              };
-              this.pendingResume = resumed.resumeState ?? null;
-              this.pipeline.setPendingConfirm({
-                id: pa.id,
-                action: pa,
-                createdAt: Date.now(),
-              });
-              return this.pipeline.getSnapshot();
-            }
-            const reply = resumed.replyText.trim() || `Done — ${tool.title ?? tool.tool} completed.`;
-            return this.finishWithTts(reply);
-          } catch (err) {
-            if (signal.aborted || !this.emergencyStopCtrl.isEpochCurrent(epoch)) return this.pipeline.getSnapshot();
-            const msg = err instanceof Error ? err.message : String(err);
-            return this.pipeline.markDone(`Stopped after confirm: ${msg.slice(0, 120)}`);
-          }
-        }
-
-        const bizRes = await this.businessManager.dispatchTool(tool, {
-          approvedByUser: true,
-        });
-        const mcpRes =
-          bizRes ??
-          (await this.mcpManager.dispatchTool(tool, {
-            approvedByUser: true,
-            guardrails: this.settings.guardrails,
-          }));
-        const result = mcpRes ?? (await this.engine.dispatch(tool, { approvedByUser: true }));
-        const reply =
-          result.status === "executed"
-            ? `Done — ${tool.title ?? tool.tool} completed.`
-            : `Stopped: ${result.error ?? "action could not run"}`;
-        return this.finishWithTts(reply);
-      },
-    );
+    ipcMain.handle("saydone:resolve-confirm", (_e, id: string, approved: boolean) => {
+      this.commandWasSpoken = false;
+      return this.resolveConfirm(id, approved);
+    });
 
     ipcMain.handle(
       "saydone:target-highlight",
@@ -798,17 +663,253 @@ export class DesktopIpcBridge {
         nextStepIndex: res.nextStepIndex,
         pendingAction: res.pendingAction,
       };
-      this.pipeline.setPendingConfirm({
-        id: res.pendingAction.id,
-        action: res.pendingAction,
-        createdAt: Date.now(),
-      });
+      this.requestConfirm(res.pendingAction, rec.name);
     } else if (res.status === "completed") {
       this.pipeline.markDone(`Replayed ${res.completedSteps}/${res.totalSteps} step(s).`);
     } else if (res.status !== "aborted") {
       this.pipeline.markDone(res.error ?? `Replay ${res.status}.`);
     }
     return res;
+  }
+
+  private startListening(): VoiceSessionSnapshot {
+    this.beginRecording();
+    return this.pipeline.startListening();
+  }
+
+  private beginRecording(): void {
+    this.recordingId += 1;
+    this.recordingConfirmId = this.pipeline.getSnapshot().pendingConfirm?.id ?? null;
+  }
+
+  private transcribe(
+    audioBase64: string,
+    mimeType: string,
+    signal?: AbortSignal,
+    language = this.settings.language,
+  ): Promise<string> {
+    const stt = new WhisperSttAdapter({ apiKey: this.decryptApiKey("openai") });
+    return stt.transcribe(new Uint8Array(Buffer.from(audioBase64, "base64")), language, mimeType, signal);
+  }
+
+  /** Turns a finished recording into a command, or into the answer to the question on screen. */
+  private async submitAudio(
+    audioBase64: string,
+    mimeType: string,
+    earlyId?: number,
+    language?: string,
+  ): Promise<{ transcript: string; session: VoiceSessionSnapshot }> {
+    const recordingId = this.recordingId;
+    const confirmId = this.recordingConfirmId;
+    const epoch = this.emergencyStopCtrl.getEpoch();
+    const isCurrent = () =>
+      recordingId === this.recordingId && this.emergencyStopCtrl.isEpochCurrent(epoch);
+
+    const early = this.earlyTranscript;
+    this.earlyTranscript = null;
+    this.pipeline.setState("thinking");
+    let transcript = "";
+    try {
+      if (early && early.id === earlyId) {
+        transcript = await early.text.catch(() => "");
+      } else {
+        early?.abort.abort();
+      }
+      if (!transcript && isCurrent()) {
+        transcript = await this.transcribe(audioBase64, mimeType, undefined, language);
+      }
+    } catch (err) {
+      if (!isCurrent()) return { transcript: "", session: this.pipeline.getSnapshot() };
+      const reason = `STT unavailable: ${err instanceof Error ? err.message : String(err)}`;
+      return { transcript: "", session: this.finishWithoutCommand(reason) };
+    }
+    // Stopped, or a newer recording has begun: what was said earlier must not run now.
+    if (!isCurrent()) return { transcript, session: this.pipeline.getSnapshot() };
+    if (!transcript) {
+      return { transcript, session: this.finishWithoutCommand("Heard silence — try speaking again.") };
+    }
+
+    this.commandWasSpoken = true;
+    const pending = this.pipeline.getSnapshot().pendingConfirm;
+    if (!pending && confirmId) {
+      // An answer to a question that has closed meanwhile is not a new command.
+      return { transcript, session: this.pipeline.markDone("That question is already closed.") };
+    }
+    if (!pending) return { transcript, session: await this.handleCommand(transcript) };
+
+    const answer = parseSpokenConfirm(transcript, pending.action.risk === "critical");
+    if (answer === "no") return { transcript, session: await this.resolveConfirm(pending.id, false) };
+    if (answer === "yes" && pending.id === confirmId) {
+      return { transcript, session: await this.resolveConfirm(pending.id, true) };
+    }
+    return {
+      transcript,
+      session: this.finishWithoutCommand(
+        `Heard “${transcript.slice(0, 80)}”. Answer the question first: ` +
+          (pending.action.risk === "critical" ? "say “confirm” or “no”." : "say “yes” or “no”."),
+      ),
+    };
+  }
+
+  /** Shows a message without dropping a confirmation that still waits for an answer. */
+  private finishWithoutCommand(message: string): VoiceSessionSnapshot {
+    if (!this.pipeline.getSnapshot().pendingConfirm) return this.pipeline.markDone(message);
+    this.pipeline.setAssistantReply(message, "tier4_confirm_guard");
+    return this.pipeline.setState("confirm");
+  }
+
+  private requestConfirm(action: ProposedAction, command: string): void {
+    this.pipeline.setPendingConfirm({ id: action.id, action, createdAt: Date.now() });
+    if (this.commandWasSpoken) void this.askConfirmAloud(action, command);
+  }
+
+  /** Someone who gave the command by voice can also answer by voice. */
+  private async askConfirmAloud(action: ProposedAction, command: string): Promise<void> {
+    const signal = this.pipeline.createTurnAbortSignal();
+    const tts = new SystemTtsAdapter({ openAiApiKey: this.decryptApiKey("openai") });
+    const question = spokenConfirmQuestion(command, action.target, action.risk === "critical");
+    const out = await tts.speak(question, this.settings.voiceSlug, signal).catch(() => null);
+    if (!signal.aborted) this.pipeline.awaitSpokenAnswer(action.id, out?.audioBase64 ?? null);
+  }
+
+  private async resolveConfirm(id: string, approved: boolean): Promise<VoiceSessionSnapshot> {
+    if (this.pendingHostConfirm && this.pendingHostConfirm.id === id) {
+      const pending = this.pendingHostConfirm;
+      this.pendingHostConfirm = null;
+      this.pipeline.setPendingConfirm(null);
+      pending.resolve(approved);
+      return this.pipeline.markDone(
+        approved ? "Approved external MCP action." : "Denied external MCP action.",
+      );
+    }
+
+    // Stops the question if it is still being read out.
+    this.pipeline.createTurnAbortSignal();
+
+    if (this.pendingReplay && this.pendingReplay.pendingAction.id === id) {
+      const replayState = this.pendingReplay;
+      this.pendingReplay = null;
+      if (!approved) {
+        this.pipeline.setPendingConfirm(null);
+        return this.pipeline.markDone("Replay cancelled — nothing was sent or changed.");
+      }
+      this.pipeline.setPendingConfirm(null);
+      this.pipeline.setState("acting");
+      const res = await this.runRecordingReplay(
+        replayState.recordingId,
+        replayState.params,
+        replayState.nextStepIndex,
+        true,
+      );
+      if (res.status === "needs_confirm") return this.pipeline.getSnapshot();
+      return this.pipeline.markDone(
+        res.status === "completed"
+          ? `Replayed ${res.completedSteps}/${res.totalSteps} step(s).`
+          : res.error ?? `Replay ${res.status}.`,
+      );
+    }
+
+    if (!this.pendingTool || this.pendingTool.id !== id) {
+      this.pipeline.setPendingConfirm(null);
+      this.pendingResume = null;
+      return this.pipeline.getSnapshot();
+    }
+    const tool = this.pendingTool;
+    const resumeState = this.pendingResume;
+    this.pendingTool = null;
+    this.pendingResume = null;
+
+    if (!approved) {
+      this.pipeline.setPendingConfirm(null);
+      return this.pipeline.markDone("Cancelled — nothing was sent or changed.");
+    }
+
+    this.pipeline.setPendingConfirm(null);
+    this.pipeline.setState("acting");
+
+    if (resumeState) {
+      const epoch = this.emergencyStopCtrl.getEpoch();
+      this.activeCommandEpoch = epoch;
+      const signal = this.pipeline.createTurnAbortSignal();
+      const apiKey = this.decryptApiKey(this.settings.provider.provider);
+      try {
+        const resumed = await resumeAgentTurn({
+          resumeState,
+          approved: true,
+          llm: {
+            config: this.settings.provider,
+            apiKey,
+            toneMode: this.settings.toneMode,
+            signal,
+            onStatus: (status) => {
+              if (!signal.aborted) {
+                this.pipeline.setAssistantReply(status);
+              }
+            },
+          },
+          engine: this.engine,
+          tools: [...DEFAULT_OS_TOOLS, ...this.mcpManager.getAgentTools(), ...this.businessManager.getAgentTools()],
+          extraToolDispatcher: async (callInput, opts) => {
+            const bizRes = await this.businessManager.dispatchTool(callInput, {
+              approvedByUser: opts?.approvedByUser,
+              signal: opts?.signal,
+            });
+            if (bizRes) return bizRes;
+            return this.mcpManager.dispatchTool(callInput, {
+              approvedByUser: opts?.approvedByUser,
+              signal: opts?.signal,
+              guardrails: this.settings.guardrails,
+            });
+          },
+          onTextDelta: (delta) => {
+            if (!signal.aborted) {
+              this.pipeline.setAssistantReply(
+                (this.pipeline.getSnapshot().assistantReply + delta).slice(-180),
+              );
+            }
+          },
+        });
+        if (signal.aborted || resumed.stoppedReason === "aborted") {
+          return this.pipeline.getSnapshot();
+        }
+        if (resumed.pendingConfirm?.proposedAction) {
+          const pa = resumed.pendingConfirm.proposedAction;
+          this.pendingTool = {
+            id: pa.id,
+            tool: pa.tool,
+            title: pa.title,
+            target: pa.target,
+            summary: pa.summary,
+            payload: pa.payload,
+          };
+          this.pendingResume = resumed.resumeState ?? null;
+          this.requestConfirm(pa, this.pipeline.getSnapshot().transcript);
+          return this.pipeline.getSnapshot();
+        }
+        const reply = resumed.replyText.trim() || `Done — ${tool.title ?? tool.tool} completed.`;
+        return this.finishWithTts(reply);
+      } catch (err) {
+        if (signal.aborted || !this.emergencyStopCtrl.isEpochCurrent(epoch)) return this.pipeline.getSnapshot();
+        const msg = err instanceof Error ? err.message : String(err);
+        return this.pipeline.markDone(`Stopped after confirm: ${msg.slice(0, 120)}`);
+      }
+    }
+
+    const bizRes = await this.businessManager.dispatchTool(tool, {
+      approvedByUser: true,
+    });
+    const mcpRes =
+      bizRes ??
+      (await this.mcpManager.dispatchTool(tool, {
+        approvedByUser: true,
+        guardrails: this.settings.guardrails,
+      }));
+    const result = mcpRes ?? (await this.engine.dispatch(tool, { approvedByUser: true }));
+    const reply =
+      result.status === "executed"
+        ? `Done — ${tool.title ?? tool.tool} completed.`
+        : `Stopped: ${result.error ?? "action could not run"}`;
+    return this.finishWithTts(reply);
   }
 
   private async handleCommand(text: string): Promise<VoiceSessionSnapshot> {
@@ -905,11 +1006,7 @@ export class DesktopIpcBridge {
           payload: pa.payload,
         };
         this.pendingResume = turn.resumeState ?? null;
-        this.pipeline.setPendingConfirm({
-          id: pa.id,
-          action: pa,
-          createdAt: Date.now(),
-        });
+        this.requestConfirm(pa, this.pipeline.getSnapshot().transcript);
         return this.pipeline.getSnapshot();
       }
 
@@ -932,6 +1029,8 @@ export class DesktopIpcBridge {
 
   private async finishWithTts(reply: string): Promise<VoiceSessionSnapshot> {
     const signal = this.pipeline.createTurnAbortSignal();
+    // The text is ready now; speech takes a moment longer.
+    this.pipeline.setAssistantReply(reply);
     const tts = new SystemTtsAdapter({
       openAiApiKey: this.decryptApiKey("openai"),
     });
@@ -1009,23 +1108,9 @@ export class DesktopIpcBridge {
       getPermissions: () => this.getPermissionSnapshot(),
       getSession: () => this.pipeline.getSnapshot(),
       submitCommand: (text: string) => this.handleCommand(text),
-      submitAudio: async (audioBase64: string, mimeType: string, language?: string) => {
-        this.pipeline.setState("thinking");
-        const stt = new WhisperSttAdapter({
-          apiKey: this.decryptApiKey("openai"),
-        });
-        const bytes = new Uint8Array(Buffer.from(audioBase64, "base64"));
-        const transcript = await stt.transcribe(
-          bytes,
-          language ?? this.settings.language,
-          mimeType,
-        );
-        if (!transcript) {
-          return { transcript: "", session: this.pipeline.markDone("Heard silence — try speaking again.") };
-        }
-        const session = await this.handleCommand(transcript);
-        return { transcript, session };
-      },
+      startListening: () => this.startListening(),
+      submitAudio: (audioBase64: string, mimeType: string, language?: string) =>
+        this.submitAudio(audioBase64, mimeType, undefined, language),
       testTts: async (text: string, abortAfterMs?: number) => {
         const prevDisable = process.env.SAYDONE_DISABLE_TTS;
         delete process.env.SAYDONE_DISABLE_TTS;
@@ -1081,61 +1166,7 @@ export class DesktopIpcBridge {
         buildPromptContext: () => this.memoryStore.buildPromptContext(),
       },
       handleEscPress: (isAutoRepeat = false) => this.emergencyStopCtrl.handleEscPress(isAutoRepeat),
-      resolveConfirm: async (id: string, approved: boolean) => {
-        if (this.pendingReplay && this.pendingReplay.pendingAction.id === id) {
-          const replayState = this.pendingReplay;
-          this.pendingReplay = null;
-          if (!approved) {
-            this.pipeline.setPendingConfirm(null);
-            return this.pipeline.markDone("Replay cancelled — nothing was sent or changed.");
-          }
-          this.pipeline.setPendingConfirm(null);
-          this.pipeline.setState("acting");
-          await this.runRecordingReplay(replayState.recordingId, replayState.params, replayState.nextStepIndex, true);
-          return this.pipeline.getSnapshot();
-        }
-        if (!this.pendingTool || this.pendingTool.id !== id) {
-          this.pipeline.setPendingConfirm(null);
-          this.pendingResume = null;
-          return this.pipeline.getSnapshot();
-        }
-        const tool = this.pendingTool;
-        const resumeState = this.pendingResume;
-        this.pendingTool = null;
-        this.pendingResume = null;
-        if (!approved) {
-          this.pipeline.setPendingConfirm(null);
-          return this.pipeline.markDone("Cancelled — nothing was sent or changed.");
-        }
-        this.pipeline.setPendingConfirm(null);
-        this.pipeline.setState("acting");
-        if (resumeState) {
-          const signal = this.pipeline.createTurnAbortSignal();
-          const apiKey = this.decryptApiKey(this.settings.provider.provider);
-          const resumed = await resumeAgentTurn({
-            resumeState,
-            approved: true,
-            llm: {
-              config: this.settings.provider,
-              apiKey,
-              toneMode: this.settings.toneMode,
-              signal,
-            },
-            engine: this.engine,
-          });
-          if (signal.aborted || resumed.stoppedReason === "aborted") {
-            return this.pipeline.getSnapshot();
-          }
-          const reply = resumed.replyText.trim() || `Done — ${tool.title ?? tool.tool} completed.`;
-          return this.finishWithTts(reply);
-        }
-        const result = await this.engine.dispatch(tool, { approvedByUser: true });
-        const reply =
-          result.status === "executed"
-            ? `Done — ${tool.title ?? tool.tool} completed.`
-            : `Stopped: ${result.error ?? "action could not run"}`;
-        return this.finishWithTts(reply);
-      },
+      resolveConfirm: (id: string, approved: boolean) => this.resolveConfirm(id, approved),
       dispatchTool: (tool: ToolCallInput, opts?: { approvedByUser?: boolean }) =>
         this.engine.dispatch(tool, opts),
       getOverlayState: () => ({

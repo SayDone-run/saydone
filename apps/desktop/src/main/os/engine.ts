@@ -4,10 +4,13 @@ import path from "node:path";
 import { promisify } from "node:util";
 import type {
   ActionTier,
+  BoundingBox,
   GuardrailSettings,
   ProposedAction,
+  RiskLevel,
 } from "../../shared/types";
-import { CdpBrowserEngine } from "../browser/cdpEngine";
+import { CdpBrowserEngine, isPasswordFieldDescriptor } from "../browser/cdpEngine";
+import type { PageFormFillEntry } from "../browser/pageForm";
 import { DryRunController, isReadOnlyTool } from "../control/dryRun";
 import { FILE_TOOLS, FileOpsEngine, inspectFileToolRisk } from "../files";
 import { executePhotoTool, inspectPhotoToolRisk, PHOTO_TOOLS, type PhotoEngine } from "../photos";
@@ -30,6 +33,7 @@ import {
   type NativeWindowInfo,
 } from "./nativeUiAdapter";
 import { checkSensitiveSurface } from "./sensitiveSurface";
+import { quoteAppleScript, quotePowerShell } from "./shellQuote";
 
 const execFileAsync = promisify(execFile);
 
@@ -107,8 +111,20 @@ const TIER1_TOOLS = new Set([
   "native_click",
   "native_type",
   "native_scroll",
+  "native_drag",
   "native_hotkey",
 ]);
+
+/** Trash, Recycle Bin and their Russian and Ukrainian names. */
+const TRASH_LABEL = /(?<!\p{L})(?:trash|recycle bin|bin|wastebasket|корзин\p{L}*|кошик\p{L}*|смітник\p{L}*)(?!\p{L})/iu;
+
+function centerOf(b: BoundingBox): { x: number; y: number } {
+  return { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2) };
+}
+
+function contains(b: BoundingBox, p: { x: number; y: number }): boolean {
+  return p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height;
+}
 
 const UNIMPLEMENTED_TOOLS = new Set([
   "telegram_send",
@@ -142,6 +158,8 @@ const TIER2_TOOLS = new Set([
   "browser_snapshot",
   "browser_click",
   "browser_type",
+  "browser_form_read",
+  "browser_form_fill",
   "browser_scroll",
   "browser_read_page",
 ]);
@@ -387,17 +405,18 @@ export class NativeOsEngine {
       };
     }
 
-    if (
-      input.tool.trim().toLowerCase() === "browser_click" &&
-      this.browserEngine
-    ) {
+    const browserTool = input.tool.trim().toLowerCase();
+    const pressesEnter = browserTool === "browser_type" && Boolean(input.payload.pressEnter);
+    if ((browserTool === "browser_click" || pressesEnter) && this.browserEngine) {
       const rawTarget =
         typeof input.payload.target === "number" || typeof input.payload.target === "string"
           ? input.payload.target
           : String(input.payload.selector ?? input.payload.id ?? "");
       if (rawTarget !== "") {
-        const meta = await this.browserEngine.inspectTarget(rawTarget);
-        const targetEval = evaluateBrowserTargetRisk(meta, this.guardrails);
+        const meta = pressesEnter
+          ? await this.browserEngine.inspectEnter(rawTarget)
+          : await this.browserEngine.inspectTarget(rawTarget);
+        const targetEval = meta && evaluateBrowserTargetRisk(meta, this.guardrails);
         if (targetEval?.hardBlocked) {
           return {
             status: "blocked",
@@ -406,7 +425,7 @@ export class NativeOsEngine {
             evaluation: targetEval,
           };
         }
-        if (targetEval?.requiresConfirm && !options?.approvedByUser) {
+        if (meta && targetEval?.requiresConfirm && !options?.approvedByUser) {
           const proposedAction: ProposedAction = {
             id: input.id,
             tool: input.tool,
@@ -551,6 +570,156 @@ export class NativeOsEngine {
     }
 
     return active;
+  }
+
+  /** Finds an element of the active window by id or name, through accessibility or else by sight. */
+  private async locateForDrag(
+    query: { elementId?: string; name?: string },
+    elements: NativeUiElement[],
+    active: NativeWindowInfo,
+    options?: { isAborted?: () => boolean; signal?: AbortSignal },
+  ): Promise<{ label: string; point: { x: number; y: number } }> {
+    const el = findMatchingNativeElements(elements, query)[0];
+    if (el) {
+      if (el.isPassword || el.isSensitive) {
+        throw new Error(`Blocked (fail-closed): cannot drag a password or sensitive element ("${el.name || el.role}").`);
+      }
+      return { label: el.name || el.role, point: centerOf(el.bounds) };
+    }
+    if (query.name && this.visionAdapter) {
+      const located = await this.visionAdapter.captureAndAnalyze(query.name, {
+        mode: "locate",
+        target: query.name,
+        expectedWindow: active.title || active.appName,
+        signal: options?.signal,
+      });
+      this.assertNotAborted(options);
+      const point = located.suggestedPhysicalPoint ?? located.suggestedPoint;
+      if (located.targetFound !== false && point) {
+        return { label: located.targetLabel || query.name, point };
+      }
+    }
+    throw new Error(`"${query.name || query.elementId}" not found in "${active.title || active.appName}".`);
+  }
+
+  private async executeNativeDrag(
+    input: ToolCallInput,
+    active: NativeWindowInfo,
+    options?: { approvedByUser?: boolean; isAborted?: () => boolean; signal?: AbortSignal },
+  ): Promise<unknown> {
+    const text = (key: string) => {
+      const v = input.payload[key];
+      return typeof v === "string" && v.trim() ? v.trim() : undefined;
+    };
+    const dx = Number(input.payload.dx ?? 0);
+    const dy = Number(input.payload.dy ?? 0);
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) throw new Error("native_drag: dx and dy must be numbers.");
+
+    const from = { elementId: text("elementId"), name: text("name") };
+    const to = { elementId: text("toElementId"), name: text("toName") };
+    const toWindow = text("toWindow");
+    const byElement = Boolean(to.elementId || to.name);
+    if (!from.elementId && !from.name) throw new Error("native_drag requires name or elementId of what to drag.");
+    if ([byElement, Boolean(toWindow), dx !== 0 || dy !== 0].filter(Boolean).length !== 1) {
+      throw new Error("native_drag requires exactly one destination: toName, toWindow, or dx/dy.");
+    }
+
+    const tree = await this.nativeUiAdapter.getElementTree({ windowId: active.id, signal: options?.signal });
+    this.assertNotAborted(options);
+    const source = await this.locateForDrag(from, tree.elements, active, options);
+
+    const checkDropWindow = (win: NativeWindowInfo) => {
+      const sens = checkSensitiveSurface({ appName: win.appName, windowTitle: win.title, wmClass: win.wmClass });
+      if (sens.blocked) throw new Error(sens.reason ?? "Blocked (fail-closed): the target window is sensitive.");
+      // Dropping into a chat, a mail or a web page can send or upload the file.
+      return `Dropping "${source.label}" into "${win.title || win.appName}" can send, upload or move it and requires Confirm approval.`;
+    };
+
+    let target: { label: string; point: { x: number; y: number } };
+    let reason: string | undefined;
+    let risk: RiskLevel = "high";
+    if (toWindow) {
+      const needle = toWindow.toLowerCase();
+      const windows = await this.nativeUiAdapter.listWindows(options?.signal);
+      this.assertNotAborted(options);
+      const win = windows.find(
+        (w) => w.id !== active.id && `${w.title} ${w.appName} ${w.wmClass ?? ""}`.toLowerCase().includes(needle),
+      );
+      if (!win) throw new Error(`No other open window matches "${toWindow}".`);
+      reason = checkDropWindow(win);
+      target = { label: win.title || win.appName, point: centerOf(win.bounds) };
+      if (contains(active.bounds, target.point)) {
+        throw new Error(`"${target.label}" is covered by the active window. Place the windows side by side first.`);
+      }
+    } else if (byElement) {
+      target = await this.locateForDrag(to, tree.elements, active, options);
+    } else {
+      target = {
+        label: `${dx} px right, ${dy} px down`,
+        point: { x: source.point.x + Math.round(dx), y: source.point.y + Math.round(dy) },
+      };
+      if (!contains(active.bounds, target.point)) {
+        const windows = await this.nativeUiAdapter.listWindows(options?.signal);
+        this.assertNotAborted(options);
+        const under = windows.find((w) => w.id !== active.id && contains(w.bounds, target.point));
+        if (under) reason = checkDropWindow(under);
+      }
+    }
+
+    // A distance in pixels can also end on a named control, such as the trash.
+    const dropLabels = byElement
+      ? [target.label]
+      : toWindow
+        ? []
+        : tree.elements.filter((el) => contains(el.bounds, target.point)).map((el) => el.name);
+    if (dropLabels.some((label) => TRASH_LABEL.test(label))) {
+      reason = `Dragging "${source.label}" to the trash deletes it and requires Confirm approval.`;
+    }
+    for (const label of [source.label, ...dropLabels]) {
+      const risky = evaluateBrowserTargetRisk({ label, isPassword: isPasswordFieldDescriptor({ label }) }, this.guardrails);
+      if (risky?.hardBlocked) throw new Error(risky.reason);
+      if (risky?.requiresConfirm && risky.risk === "critical") risk = "critical";
+      if (risky?.requiresConfirm) reason ??= risky.reason;
+    }
+    if (reason && !options?.approvedByUser) {
+      return {
+        __needsConfirm: true as const,
+        proposedAction: {
+          id: input.id,
+          tool: input.tool,
+          title: `Drag "${source.label}"`,
+          target: `${source.label} → ${target.label}`,
+          summary: reason,
+          payload: input.payload,
+          tier: "tier4_confirm_guard" as const,
+          risk,
+          requiresConfirm: true,
+          reason,
+        },
+        evaluation: { requiresConfirm: true, hardBlocked: false, risk, category: "delete" as const, reason },
+      };
+    }
+
+    const fingerprint = async (win: NativeWindowInfo | null) =>
+      win && this.nativeUiAdapter.captureWindowFingerprint
+        ? this.nativeUiAdapter.captureWindowFingerprint(win, options?.signal)
+        : null;
+    const before = await fingerprint(active);
+    this.assertNotAborted(options);
+    await this.nativeUiAdapter.drag(source.point, target.point, options?.signal);
+    this.assertNotAborted(options);
+    const afterWin = await this.nativeUiAdapter.getActiveWindow(options?.signal);
+    const after = await fingerprint(afterWin);
+    return {
+      backend: this.nativeUiAdapter.backend,
+      dragged: source.label,
+      to: target.label,
+      from: source.point,
+      point: target.point,
+      verified: Boolean(afterWin),
+      screenChanged: before && after ? before !== after : undefined,
+      activeWindowAfter: afterWin ? { title: afterWin.title, appName: afterWin.appName } : null,
+    };
   }
 
   private async executeNativeTool(
@@ -736,7 +905,7 @@ export class NativeOsEngine {
       const targetEval = evaluateBrowserTargetRisk(
         {
           label: resolvedLabel,
-          isPassword: /\b(password|passcode|pin|cvv|cvc|otp|2fa)\b/i.test(resolvedLabel),
+          isPassword: isPasswordFieldDescriptor({ label: resolvedLabel }),
         },
         this.guardrails,
       );
@@ -812,7 +981,7 @@ export class NativeOsEngine {
       const pressEnter = Boolean(input.payload.pressEnter);
       const clearFirst = Boolean(input.payload.clearFirst);
 
-      if (name && /\b(password|passcode|pin|cvv|cvc|otp|2fa)\b/i.test(name)) {
+      if (name && isPasswordFieldDescriptor({ label: name })) {
         throw new Error(
           `Blocked (fail-closed): cannot type into password or sensitive field ("${name}").`,
         );
@@ -853,7 +1022,7 @@ export class NativeOsEngine {
             );
           }
           resolvedLabel = located.targetLabel || name;
-          if (/\b(password|passcode|pin|cvv|cvc|otp|2fa)\b/i.test(resolvedLabel)) {
+          if (isPasswordFieldDescriptor({ label: resolvedLabel })) {
             throw new Error(
               `Blocked (fail-closed): cannot type into password or sensitive field ("${resolvedLabel}").`,
             );
@@ -918,6 +1087,10 @@ export class NativeOsEngine {
         screenChanged: beforeFp && afterFp ? beforeFp !== afterFp : undefined,
         activeWindowAfter: afterWin ? { title: afterWin.title, appName: afterWin.appName } : null,
       };
+    }
+
+    if (tool === "native_drag") {
+      return this.executeNativeDrag(input, active, options);
     }
 
     if (tool === "native_scroll") {
@@ -1038,11 +1211,11 @@ export class NativeOsEngine {
         return { focused: appName, backend: "macos-open" };
       }
       if (this.platform === "win32") {
-        const safe = appName.replace(/'/g, "''");
+        const safe = quotePowerShell(appName);
         await this.runCmd("powershell.exe", [
           "-NoProfile",
           "-Command",
-          `$p = Get-Process -Name '${safe}' -ErrorAction SilentlyContinue | Select-Object -First 1; if ($p) { (New-Object -ComObject WScript.Shell).AppActivate($p.Id) } else { Start-Process '${safe}' }`,
+          `$p = Get-Process -Name ${safe} -ErrorAction SilentlyContinue | Select-Object -First 1; if ($p) { (New-Object -ComObject WScript.Shell).AppActivate($p.Id) } else { Start-Process ${safe} }`,
         ]);
         return { focused: appName, backend: "windows-powershell" };
       }
@@ -1071,7 +1244,7 @@ export class NativeOsEngine {
         return { opened: url, backend: "macos-open" };
       }
       if (this.platform === "win32") {
-        await this.runCmd("powershell.exe", ["-NoProfile", "-Command", `Start-Process '${url.replace(/'/g, "''")}'`]);
+        await this.runCmd("powershell.exe", ["-NoProfile", "-Command", `Start-Process ${quotePowerShell(url)}`]);
         return { opened: url, backend: "windows-powershell" };
       }
       await this.runCmd("xdg-open", [url]);
@@ -1126,7 +1299,7 @@ export class NativeOsEngine {
         await this.runCmd("powershell.exe", [
           "-NoProfile",
           "-Command",
-          `Set-Clipboard -Value '${text.replace(/'/g, "''")}'`,
+          `Set-Clipboard -Value ${quotePowerShell(text)}`,
         ]);
         return { copied: true, bytes: text.length, backend: "windows-powershell" };
       }
@@ -1143,20 +1316,27 @@ export class NativeOsEngine {
       const title = String(input.payload.title ?? "SayDone");
       const body = String(input.payload.body ?? input.summary ?? "");
       if (this.platform === "darwin") {
-        const escTitle = title.replace(/"/g, '\\"');
-        const escBody = body.replace(/"/g, '\\"');
-        await this.runCmd("osascript", ["-e", `display notification "${escBody}" with title "${escTitle}"`]);
+        await this.runCmd("osascript", ["-e", `display notification ${quoteAppleScript(body)} with title ${quoteAppleScript(title)}`]);
         return { notified: true, backend: "macos-osascript" };
       }
       if (this.platform === "win32") {
         await this.runCmd("powershell.exe", [
           "-NoProfile",
           "-Command",
-          `[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; Write-Output '${title.replace(/'/g, "''")}'`,
+          [
+            "$ErrorActionPreference = 'Stop'",
+            "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null",
+            "$xml = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)",
+            "$nodes = $xml.GetElementsByTagName('text')",
+            `$nodes.Item(0).AppendChild($xml.CreateTextNode(${quotePowerShell(title)})) | Out-Null`,
+            `$nodes.Item(1).AppendChild($xml.CreateTextNode(${quotePowerShell(body)})) | Out-Null`,
+            "$app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe'",
+            "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($app).Show([Windows.UI.Notifications.ToastNotification]::new($xml))",
+          ].join("; "),
         ]);
         return { notified: true, backend: "windows-toast" };
       }
-      await this.runCmd("notify-send", [title, body]);
+      await this.runCmd("notify-send", ["--", title, body]);
       return { notified: true, backend: "linux-notify-send" };
     }
 
@@ -1204,6 +1384,22 @@ export class NativeOsEngine {
           String(input.payload.text ?? ""),
           Boolean(input.payload.pressEnter),
         );
+      }
+      if (tool === "browser_form_read") {
+        return browser.readForm();
+      }
+      if (tool === "browser_form_fill") {
+        const entries = Array.isArray(input.payload.fields) ? input.payload.fields : [];
+        const valid = entries.filter(
+          (e): e is PageFormFillEntry =>
+            typeof e === "object" && e !== null &&
+            ["string", "number"].includes(typeof e.field) &&
+            ["string", "number", "boolean"].includes(typeof e.value),
+        );
+        if (valid.length === 0 || valid.length !== entries.length) {
+          throw new Error('Pass fields as [{ "field": number or label, "value": text }].');
+        }
+        return browser.fillForm(valid, signal);
       }
       if (tool === "browser_scroll") {
         const dir = String(input.payload.direction ?? "down") as
@@ -1274,7 +1470,7 @@ export class NativeOsEngine {
       const targetEval = evaluateBrowserTargetRisk(
         {
           label: labelForRisk,
-          isPassword: /\b(password|passcode|pin|cvv|cvc|otp|2fa)\b/i.test(labelForRisk),
+          isPassword: isPasswordFieldDescriptor({ label: labelForRisk }),
         },
         this.guardrails,
       );

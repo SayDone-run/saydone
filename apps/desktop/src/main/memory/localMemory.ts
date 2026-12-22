@@ -35,11 +35,19 @@ const SENSITIVE_TEXT_PATTERNS: Array<{ re: RegExp; reason: string }> = [
     reason: "Contains a card-like digit sequence.",
   },
   {
-    re: /\b(hemoglobin|haemoglobin|cholesterol|creatinine|blood\s*glucose|lab\s*result|patient\s*id|diagnosis|prescription|гемоглобин|анализ\s*крови|рецепт|диагноз)\b/iu,
+    re: /\b(hemoglobin|haemoglobin|cholesterol|creatinine|blood\s*glucose|lab\s*result|patient\s*id|diagnosis|prescription)\b/iu,
     reason: "Contains sensitive medical or lab document data.",
   },
   {
-    re: /\b(\d{3}-\d{2}-\d{4}|tax\s*return|form\s*w-?9|form\s*1040|opening\s*balance|closing\s*balance|банковская\s*выписка|налоговая\s*декларация)\b/iu,
+    re: /(?<!\p{L})(?:гемоглобин|холестерин|анализ\p{L}*\s*крови|рецепт\s*(?:врача|на\s*лекарств)|диагноз)/iu,
+    reason: "Contains sensitive medical or lab document data.",
+  },
+  {
+    re: /\b(\d{3}-\d{2}-\d{4}|tax\s*return|form\s*w-?9|form\s*1040|opening\s*balance|closing\s*balance)\b/iu,
+    reason: "Contains sensitive tax or bank statement data.",
+  },
+  {
+    re: /(?<!\p{L})(?:банковск\p{L}*\s*выписк|налогов\p{L}*\s*деклараци)/iu,
     reason: "Contains sensitive tax or bank statement data.",
   },
   {

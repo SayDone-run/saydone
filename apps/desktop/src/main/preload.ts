@@ -52,8 +52,10 @@ const api: SayDoneBridge = {
   deleteSchedule: (id) => ipcRenderer.invoke("saydone:schedules-delete", id),
   submitTextCommand: (text: string) =>
     ipcRenderer.invoke("saydone:submit-command", text),
-  submitAudio: (audioBase64: string, mimeType: string) =>
-    ipcRenderer.invoke("saydone:submit-audio", audioBase64, mimeType),
+  transcribeEarly: (id: number, audioBase64: string, mimeType: string) =>
+    ipcRenderer.invoke("saydone:transcribe-early", id, audioBase64, mimeType),
+  submitAudio: (audioBase64: string, mimeType: string, earlyId?: number) =>
+    ipcRenderer.invoke("saydone:submit-audio", audioBase64, mimeType, earlyId),
   updateWaveform: (levels: number[]) =>
     ipcRenderer.invoke("saydone:update-waveform", levels),
   resolveConfirm: (id: string, approved: boolean) =>

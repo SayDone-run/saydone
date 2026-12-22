@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { NativeOsEngine } from "../src/main/os/engine";
-import { normalizeXdotoolHotkey } from "../src/main/os/linuxNativeUiAdapter";
+import { LinuxNativeUiAdapter, normalizeXdotoolHotkey } from "../src/main/os/linuxNativeUiAdapter";
 import { MacOsNativeUiAdapter, parseMacOsHotkey } from "../src/main/os/macosNativeUiAdapter";
 import { parseWindowsHotkeyVks, WindowsNativeUiAdapter } from "../src/main/os/windowsNativeUiAdapter";
 import {
@@ -98,6 +98,7 @@ function createMockLinuxAdapter(overrides?: Partial<NativeUiAdapter>): NativeUiA
       },
     })),
     clickPoint: vi.fn(async () => {}),
+    drag: vi.fn(async () => {}),
     typeText: vi.fn(async () => {}),
     scroll: vi.fn(async () => {}),
     pressHotkey: vi.fn(async () => {}),
@@ -372,6 +373,91 @@ describe("Linux native app control (AT-SPI, vision fallback, confirm guard, sens
     expect(res.status).toBe("blocked");
     expect(res.error).toMatch(/Aborted|Stopped/i);
     expect(adapter.clickElement).not.toHaveBeenCalled();
+  });
+});
+
+describe("Dragging with the mouse", () => {
+  const chat = {
+    ...sampleWindow,
+    id: "chat",
+    title: "Telegram",
+    appName: "telegram-desktop",
+    wmClass: "telegram-desktop",
+    bounds: { x: 5000, y: 100, width: 400, height: 400 },
+  };
+  const trash = { ...sampleElements[1], id: "el_9", name: "Корзина", bounds: { x: 130, y: 400, width: 40, height: 40 } };
+  const adapterWith = (windows = [sampleWindow, chat]) =>
+    createMockLinuxAdapter({
+      listWindows: vi.fn(async () => windows),
+      getElementTree: vi.fn(async () => ({
+        window: sampleWindow,
+        elements: [...sampleElements, trash],
+        source: "at-spi" as const,
+        atSpiAvailable: true,
+        passwordFieldBounds: [],
+      })),
+    });
+  const setup = (windows?: (typeof sampleWindow)[]) => {
+    const adapter = adapterWith(windows);
+    return { adapter, engine: new NativeOsEngine({ platform: "linux", nativeUiAdapter: adapter }) };
+  };
+  const drag = (engine: NativeOsEngine, payload: Record<string, unknown>, approvedByUser = false) =>
+    engine.dispatch({ id: "d", tool: "native_drag", payload: { name: "Save Draft", ...payload } }, { approvedByUser });
+  const start = {
+    x: Math.round(sampleElements[1].bounds.x + sampleElements[1].bounds.width / 2),
+    y: Math.round(sampleElements[1].bounds.y + sampleElements[1].bounds.height / 2),
+  };
+
+  it("moves an element by a distance inside its window", async () => {
+    const { adapter, engine } = setup();
+    const res = await drag(engine, { dx: 10, dy: 0 });
+    expect(res.status, res.error).toBe("executed");
+    expect(adapter.drag).toHaveBeenCalledWith(start, { x: start.x + 10, y: start.y }, undefined);
+  });
+
+  it("asks before dropping on the trash, by name or by distance", async () => {
+    const { adapter, engine } = setup();
+    expect((await drag(engine, { toName: "Корзина" })).status).toBe("needs_confirm");
+    expect((await drag(engine, { dx: 150 - start.x, dy: 420 - start.y })).status).toBe("needs_confirm");
+    expect(adapter.drag).not.toHaveBeenCalled();
+    expect((await drag(engine, { toName: "Корзина" }, true)).status).toBe("executed");
+    expect(adapter.drag).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks before dropping into another window, by name or by distance", async () => {
+    const { adapter, engine } = setup();
+    expect((await drag(engine, { toWindow: "Telegram" })).status).toBe("needs_confirm");
+    expect((await drag(engine, { dx: 5200 - start.x, dy: 300 - start.y })).status).toBe("needs_confirm");
+    expect(adapter.drag).not.toHaveBeenCalled();
+  });
+
+  it("refuses sensitive windows and password fields even when approved", async () => {
+    const vault = { ...chat, title: "1Password", appName: "1password", wmClass: "1password" };
+    const { adapter, engine } = setup([sampleWindow, vault]);
+    for (const payload of [{ toWindow: "1Password" }, { dx: 5200 - start.x, dy: 300 - start.y }, { toName: "Master Password" }]) {
+      expect(["blocked", "error"]).toContain((await drag(engine, payload, true)).status);
+    }
+    expect(adapter.drag).not.toHaveBeenCalled();
+  });
+
+  it("needs exactly one destination", async () => {
+    const { adapter, engine } = setup();
+    expect((await drag(engine, {})).status).toBe("error");
+    expect((await drag(engine, { dx: 5, toName: "Корзина" })).status).toBe("error");
+    expect(adapter.drag).not.toHaveBeenCalled();
+  });
+
+  it("releases the button when a drag is stopped half-way", async () => {
+    const calls: string[][] = [];
+    const adapter = new LinuxNativeUiAdapter({
+      runProcess: async (_file, args) => {
+        calls.push(args);
+        if (args.includes("mousedown")) throw new Error("Aborted by user stop.");
+        return { stdout: Buffer.from(""), stderr: Buffer.from("") } as never;
+      },
+    });
+    await expect(adapter.drag({ x: 1, y: 1 }, { x: 50, y: 50 })).rejects.toThrow(/Aborted/);
+    expect(calls.at(-1)).toEqual(["mouseup", "1"]);
   });
 });
 

@@ -9,6 +9,7 @@ import { resolveActionTier, type ExecutionResult, type ToolCallInput } from "../
 const READ_ONLY_TOOLS = new Set([
   "browser_snapshot",
   "browser_read_page",
+  "browser_form_read",
   "browser_list_tabs",
   "active_window_read",
   "fs_list",

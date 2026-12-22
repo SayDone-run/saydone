@@ -323,9 +323,9 @@ function record(fileName: string, patch: Partial<PhotoIndexRecord> & { vector?: 
   const { vector = [0, 0, 0, 1], ...rest } = patch;
   return {
     id: fileName,
-    filePath: path.join(path.sep, "photos", fileName),
+    filePath: path.resolve(path.sep, "photos", fileName),
     fileName,
-    folderPath: path.join(path.sep, "photos"),
+    folderPath: path.resolve(path.sep, "photos"),
     mtimeMs: 0,
     sizeBytes: 1,
     thumbnailPath: null,
@@ -439,10 +439,10 @@ describe("photo search rules", () => {
 
   it("keeps a folder filter inside that folder", async () => {
     const inside = record("a.jpg", { visibleText: "склад" });
-    const sibling = { ...inside, filePath: path.join(path.sep, "photos-old", "a.jpg") };
+    const sibling = { ...inside, filePath: path.resolve(path.sep, "photos-old", "a.jpg") };
     const res = await searchPhotoIndex(
       [inside, sibling],
-      { query: "text склад", folder: path.join(path.sep, "photos") },
+      { query: "text склад", folder: path.resolve(path.sep, "photos") },
       noVisual(),
     );
     expect(res.hits.map((h) => h.filePath)).toEqual([inside.filePath]);

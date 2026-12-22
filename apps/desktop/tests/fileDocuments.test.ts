@@ -13,6 +13,9 @@ async function makeTmpDir(prefix = "saydone-files-test-"): Promise<string> {
   return fs.mkdtemp(path.join(os.tmpdir(), prefix));
 }
 
+/** A path as it appears inside JSON text (Windows backslashes are escaped there). */
+const jsonText = (value: string) => JSON.stringify(value).slice(1, -1);
+
 describe("PathGuard: cross-platform path safety & symlink escapes", () => {
   it("blocks .. traversal, null bytes, and system paths on Linux, macOS, and Windows", () => {
     expect(validateSafeFilePath("../../etc/passwd").ok).toBe(false);
@@ -76,7 +79,7 @@ describe("PathGuard: cross-platform path safety & symlink escapes", () => {
     const tmpDir = await makeTmpDir();
     try {
       const linkToEtc = path.join(tmpDir, "innocent.txt");
-      await fs.symlink("/etc/passwd", linkToEtc);
+      await fs.symlink(process.platform === "win32" ? "C:\\Windows\\win.ini" : "/etc/passwd", linkToEtc);
       const resEtc = validateSafeFilePath(linkToEtc);
       expect(resEtc.ok).toBe(false);
       expect(resEtc.reason).toMatch(/Blocked/i);
@@ -438,7 +441,7 @@ describe("File operations, confirmations, trash, undo, abort, and prompt injecti
       // Delete pauses at Confirm showing exact path, then moves to trash, then undo restores it
       const delConfirm = await engine.dispatch({ id: "del1", tool: "fs_delete", payload: { path: copyPath } });
       expect(delConfirm.status).toBe("needs_confirm");
-      expect(JSON.stringify(delConfirm.proposedAction?.payload)).toContain(copyPath);
+      expect(JSON.stringify(delConfirm.proposedAction?.payload)).toContain(jsonText(copyPath));
 
       runCmd.mockRejectedValueOnce(new Error("gio not installed"));
       const delDone = await engine.dispatch({ id: "del1", tool: "fs_delete", payload: { path: copyPath } }, { approvedByUser: true });
@@ -469,7 +472,7 @@ describe("File operations, confirmations, trash, undo, abort, and prompt injecti
         payload: { path: f1, content: "destroyed" },
       });
       expect(owConfirm.status).toBe("needs_confirm");
-      expect(JSON.stringify(owConfirm.proposedAction?.payload)).toContain(f1);
+      expect(JSON.stringify(owConfirm.proposedAction?.payload)).toContain(jsonText(f1));
       expect(await fs.readFile(f1, "utf8")).toBe("keep-me");
 
       const bulkConfirm = await engine.dispatch({
@@ -483,8 +486,8 @@ describe("File operations, confirmations, trash, undo, abort, and prompt injecti
         },
       });
       expect(bulkConfirm.status).toBe("needs_confirm");
-      expect(JSON.stringify(bulkConfirm.proposedAction?.payload)).toContain(f1);
-      expect(JSON.stringify(bulkConfirm.proposedAction?.payload)).toContain(f2);
+      expect(JSON.stringify(bulkConfirm.proposedAction?.payload)).toContain(jsonText(f1));
+      expect(JSON.stringify(bulkConfirm.proposedAction?.payload)).toContain(jsonText(f2));
     } finally {
       await fs.rm(tmpDir, { recursive: true, force: true });
     }

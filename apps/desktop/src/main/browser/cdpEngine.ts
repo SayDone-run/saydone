@@ -1,4 +1,14 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import {
+  fillFieldScript,
+  isConsentLabel,
+  matchFormField,
+  READ_FORM_SCRIPT,
+  type PageFormField,
+  type PageFormFillEntry,
+  type PageFormFillResult,
+  type RawPageFormField,
+} from "./pageForm";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
@@ -197,6 +207,10 @@ const BANKING_HOST_PATTERNS = [
   /(^|\.)citadele\./i,
   /(^|\.)privat24\.ua$/i,
   /(^|\.)monobank\.ua$/i,
+  /(^|\.)(privatbank|oschadbank|raiffeisen|pumb|sensebank)\.ua$/i,
+  /(^|\.)(sberbank|sber|tbank|tinkoff|vtb|alfabank|gazprombank|raiffeisen|psbank|sovcombank)\.ru$/i,
+  /(^|\.)(belarusbank|priorbank|belinvestbank|alfabank|belapb|mtbank|bgpb)\.by$/i,
+  /(^|\.)(kaspi|halykbank)\.kz$/i,
   /(^|\.)n26\.com$/i,
   /(^|\.)mercury\.com$/i,
   /(^|\.)schwab\.com$/i,
@@ -342,7 +356,7 @@ export function isPasswordFieldDescriptor(el: PasswordFieldDescriptor): boolean 
   if (/(?:^|[^a-z0-9])(password|passwd|passcode|pin|cvv|cvc|csc|otp|totp|2fa|mfa|card[\s_-]*number|cardnumber|credit[\s_-]*card|debit[\s_-]*card|card[\s_-]*exp|expir[a-z]*|security[\s_-]*code|verification[\s_-]*code|sms[\s_-]*code|one[\s_-]*time[\s_-]*code|seed[\s_-]*phrase|private[\s_-]*key)(?:$|[^a-z0-9])/i.test(combined)) {
     return true;
   }
-  if (/(?:^|[^а-яё])(парол[ьяеию]|пин[\s_-]*код|номер[\s_-]*карты|срок[\s_-]*действия|код[\s_-]*подтверждения|одноразовый[\s_-]*код)(?:$|[^а-яё])/iu.test(combined)) {
+  if (/(?<!\p{L})(парол\p{L}*|пин[\s_-]*код|пін[\s_-]*код|номер[\s_-]*(?:карты|картки)|срок[\s_-]*действия|код[\s_-]*(?:подтверждения|підтвердження|безопасности)|одноразов\p{L}*[\s_-]*код)(?!\p{L})/iu.test(combined)) {
     return true;
   }
 
@@ -1306,6 +1320,29 @@ export class CdpBrowserEngine {
   }
 
   /**
+   * What pressing Enter in a field would do: the button it triggers, or null when it only
+   * searches or adds nothing to send. Used to confirm before Enter submits a form or message.
+   */
+  public async inspectEnter(
+    target: string | number,
+  ): Promise<{ selector: string; label: string; tag: string; type: string } | null> {
+    if (!this.transport) return null;
+    const { selector } = await this.inspectTarget(target);
+    return this.evaluate(`(() => {
+      const found = (${DEEP_QUERY_FN})(${JSON.stringify(selector)});
+      if (!found) return null;
+      const el = found.el, form = el.form || el.closest('form');
+      const button = form && Array.from(form.elements).find((b) => b.type === 'submit' || b.type === 'image');
+      const label = button ? (button.getAttribute('aria-label') || button.innerText || button.value || '').replace(/\\s+/g, ' ').trim().slice(0, 80) : '';
+      const hints = [el.type, el.getAttribute('role'), el.getAttribute('enterkeyhint'), el.name, form && form.getAttribute('role'),
+        el.getAttribute('aria-label'), el.getAttribute('placeholder'), label].join(' ');
+      if (/search|query|combobox|поиск|искать|найти|пошук|знайти/i.test(hints) || el.name === 'q') return null;
+      if (el.tagName === 'TEXTAREA' || el.isContentEditable) return { selector: '', label: label || 'Send', tag: 'button', type: 'submit' };
+      return form ? { selector: '', label: label || 'Submit', tag: 'button', type: 'submit' } : null;
+    })()`);
+  }
+
+  /**
    * Read-only target highlight for Dry Run mode: resolves and highlights the
    * target element without performing any click, focus, or typing.
    */
@@ -1476,6 +1513,52 @@ export class CdpBrowserEngine {
       length: text.length,
       pressedEnter: Boolean(pressEnter),
       bbox: el.bbox,
+    };
+  }
+
+  /** Lists every field of the page's forms with its label, current value and choices. */
+  public async readForm(): Promise<{ url: string; fields: PageFormField[] }> {
+    await this.connectOrLaunch();
+    const url = await this.assertSafeCurrentPage();
+    const raw = await this.evaluate<RawPageFormField[]>(READ_FORM_SCRIPT);
+    const fields = raw.map(({ inputType, name, id, autocomplete, ...field }): PageFormField => {
+      if (isPasswordFieldDescriptor({ type: inputType, name, id, autocomplete, label: field.label })) {
+        return { field: field.field, label: field.label, type: field.type, value: "", required: field.required, protected: true };
+      }
+      return field.type === "checkbox" && isConsentLabel(field.label) ? { ...field, userDecision: true } : field;
+    });
+    return { url, fields };
+  }
+
+  /** Fills many fields at once and reports what the page really kept. Never submits. */
+  public async fillForm(
+    entries: PageFormFillEntry[],
+    signal?: AbortSignal,
+  ): Promise<{ submitted: false; results: PageFormFillResult[]; stillEmptyRequired: string[] }> {
+    const { fields } = await this.readForm();
+    const results: PageFormFillResult[] = [];
+    for (const entry of entries) {
+      if (signal?.aborted) throw new Error("Aborted by user stop.");
+      const { field, ambiguous } = matchFormField(fields, entry.field);
+      const base = { field: entry.field, label: field?.label ?? String(entry.field) };
+      if (!field) {
+        results.push(ambiguous ? { ...base, status: "ambiguous", options: ambiguous } : { ...base, status: "not_found" });
+      } else if (field.protected) {
+        results.push({ ...base, status: "protected" });
+      } else if (field.userDecision) {
+        results.push({ ...base, status: "needs_user" });
+      } else {
+        const done = await this.evaluate<Omit<PageFormFillResult, "field" | "label">>(fillFieldScript(field.field, entry.value));
+        results.push({ ...base, ...done });
+      }
+    }
+    const after = await this.readForm();
+    return {
+      submitted: false,
+      results,
+      stillEmptyRequired: after.fields
+        .filter((f) => f.required && !f.protected && (f.value === "" || (f.type === "checkbox" && f.value === "no")))
+        .map((f) => f.label),
     };
   }
 

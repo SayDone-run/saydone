@@ -45,7 +45,10 @@ const PASSWORD_MANAGER_PATTERNS: RegExp[] = [
 const BANKING_PATTERNS: RegExp[] = [
   /\b(online[-\s]?bank(?:ing)?|e-?bank(?:ing)?|i-?bank(?:ing)?|netbank(?:ing)?|mobile\s*bank(?:ing)?)\b/i,
   /\b(chase\s*bank|bank\s*of\s*america|wells\s*fargo|citibank|hsbc|barclays|revolut|wise\s*(?:business|account|transfer)?|swedbank|seb\s*bank|luminor|citadele|privat24|monobank|n26|mercury\s*bank|charles\s*schwab|fidelity|vanguard|interactive\s*brokers|ibkr)\b/i,
-  /\b(bank\s*account|wire\s*transfer|iban\s*transfer|swift\s*transfer|checking\s*account|savings\s*account|банковск|онлайн[-\s]?банк|интернет[-\s]?банк)\b/i,
+  /\b(bank\s*account|wire\s*transfer|iban\s*transfer|swift\s*transfer|checking\s*account|savings\s*account)\b/i,
+  // JavaScript's \b only knows Latin letters, so Cyrillic needs its own boundaries.
+  /(?<!\p{L})(?:банковск|(?:онлайн|интернет|мобильн\p{L}*|інтернет|мобільн\p{L}*)[-\s]?банк)/iu,
+  /(?<!\p{L})(?:сбербанк|сбер\s*онлайн|т-?банк|тинькофф|втб|альфа-?банк|газпромбанк|райффайзен|приватбанк|приват24|монобанк|ощадбанк|беларусбанк|приорбанк|белинвестбанк|каспи)(?!\p{L})/iu,
 ];
 
 const CRYPTO_WALLET_PATTERNS: RegExp[] = [
@@ -56,17 +59,18 @@ const CRYPTO_WALLET_PATTERNS: RegExp[] = [
 
 const PAYMENT_PATTERNS: RegExp[] = [
   /\b(stripe\s*checkout|paypal\s*checkout|apple\s*pay|google\s*pay|credit\s*card|debit\s*card|card\s*number|cvv|cvc|security\s*code|billing\s*details|payment\s*method|checkout\s*payment|pay\s*now)\b/i,
-  /\b(оплата\s*картой|данные\s*карты|номер\s*карты)\b/iu,
+  /(?<!\p{L})(?:оплата\s*(?:картой|заказа|карткою)|данные\s*карты|номер\s*(?:карты|картки)|дані\s*картки|срок\s*действия\s*карты)(?!\p{L})/iu,
 ];
 
 const TWO_FA_PATTERNS: RegExp[] = [
   /\b(2fa|mfa|totp|two[-\s]?factor|multi[-\s]?factor|authenticator|authy|yubico|yubikey|passkey|webauthn|one[-\s]?time\s*(?:code|password)|verification\s*code|security\s*key|recovery\s*codes?)\b/i,
-  /\b(двухфакторн|код\s*подтверждения|одноразовый\s*код)\b/iu,
+  /(?<!\p{L})(?:двухфакторн|двофакторн|код\s*(?:подтверждения|підтвердження|из\s*(?:смс|sms))|одноразов\p{L}*\s*(?:код|пароль))/iu,
 ];
 
 const PASSWORD_SURFACE_PATTERNS: RegExp[] = [
   /\b(enter\s*(?:your\s*)?password|master\s*password|unlock\s*(?:keyring|vault|wallet|database)|password\s*prompt|authentication\s*required|polkit|pinentry|sudo\s*password|change\s*password|reset\s*password)\b/i,
-  /\b(sign\s*in|log\s*in|login\s*screen|authenticate|введите\s*пароль|вход\s*в\s*аккаунт)\b/iu,
+  /\b(sign\s*in|log\s*in|login\s*screen|authenticate)\b/iu,
+  /(?<!\p{L})(?:(?:введите|введіть|смена|изменить|змінити|сбросить|восстановление|новый)\s*парол|мастер-?пароль|вход\s*в\s*(?:аккаунт|систему|личный\s*кабинет)|вхід\s*(?:в|до)\s*(?:акаунт|облікового))/iu,
 ];
 
 /**

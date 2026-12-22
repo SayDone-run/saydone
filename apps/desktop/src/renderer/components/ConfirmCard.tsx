@@ -62,7 +62,7 @@ export const ConfirmCard: React.FC<ConfirmCardProps> = ({
 
       <div className="confirm-footer">
         <span className="confirm-note">
-          Paused for confirmation — nothing has been sent or changed yet.
+          Nothing has been sent or changed yet. Press a button, or say “{action.risk === "critical" ? "confirm" : "yes"}” or “no”.
         </span>
         <div className="confirm-btns">
           <PillButton variant="secondary" onClick={() => onCancel(request.id)}>

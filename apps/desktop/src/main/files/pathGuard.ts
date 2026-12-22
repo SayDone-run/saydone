@@ -121,7 +121,7 @@ function resolveRealPath(absPath: string): string {
 
   for (let depth = 0; depth < 64; depth++) {
     try {
-      const real = fs.realpathSync(cursor);
+      const real = fs.realpathSync.native(cursor);
       return pending.length > 0 ? path.join(real, ...pending.reverse()) : real;
     } catch {
       const parent = path.dirname(cursor);
@@ -226,7 +226,9 @@ export function validateSafeFilePath(
   const homeDir = options?.homedir ?? os.homedir();
   const tmpDir = options?.tmpdir ?? os.tmpdir();
 
-  const isSyntheticWin = /^[a-zA-Z]:[\\/]/.test(trimmed);
+  // A Windows path checked on another OS. On Windows itself, links, junctions and short names
+  // (PROGRA~1) must be resolved like anywhere else.
+  const isSyntheticWin = process.platform !== "win32" && /^[a-zA-Z]:[\\/]/.test(trimmed);
   const expanded =
     trimmed === "~"
       ? homeDir
@@ -246,6 +248,18 @@ export function validateSafeFilePath(
   const homeLower = toPosixLower(options?.skipRealpath ? homeDir : resolveRealPath(homeDir));
   const tmpLower = toPosixLower(options?.skipRealpath ? tmpDir : resolveRealPath(tmpDir));
   const allowHomeRoot = Boolean(options?.allowHomeRoot);
+
+  // On Windows "/etc/hosts" resolves to "C:\\etc\\hosts", so check the path as written too.
+  if ((platform === "win32" || process.platform === "win32") && trimmed.startsWith("/")) {
+    const rawErr = checkNormalizedPath(toPosixLower(trimmed), {
+      allowHomeRoot,
+      homeLower,
+      tmpLower,
+      platform: "linux",
+      displayPath: trimmed,
+    });
+    if (rawErr) return { ok: false, resolved, realPath, reason: rawErr };
+  }
 
   // Check both the logical resolved path AND the symlink-resolved real path
   const logicalErr = checkNormalizedPath(toPosixLower(resolved), {

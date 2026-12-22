@@ -144,6 +144,8 @@ export interface VoiceSessionSnapshot {
   activeTier: ActionTier | null;
   pendingConfirm: ConfirmRequest | null;
   ttsAudioBase64?: string | null;
+  /** Set when the app should listen for a spoken answer to this confirmation. */
+  listenForConfirm?: string | null;
 }
 
 export type EmergencyStopSource = "double_esc" | "button" | "instant_command" | "api";
@@ -359,7 +361,9 @@ export interface SayDoneBridge {
   setSchedulePaused?(id: string, paused: boolean): Promise<{ ok: boolean; schedule?: ScheduleItem; error?: string }>;
   deleteSchedule?(id: string): Promise<{ ok: boolean; deleted: boolean }>;
   submitTextCommand(text: string): Promise<VoiceSessionSnapshot>;
-  submitAudio(audioBase64: string, mimeType: string): Promise<VoiceSessionSnapshot>;
+  /** Transcribes a recording that may turn out to be complete. Never acts on it. */
+  transcribeEarly(id: number, audioBase64: string, mimeType: string): Promise<void>;
+  submitAudio(audioBase64: string, mimeType: string, earlyId?: number): Promise<VoiceSessionSnapshot>;
   updateWaveform(levels: number[]): Promise<void>;
   resolveConfirm(id: string, approved: boolean): Promise<VoiceSessionSnapshot>;
   setOrbitState(state: OrbitState): Promise<VoiceSessionSnapshot>;

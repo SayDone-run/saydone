@@ -1,4 +1,5 @@
 import fsSync from "node:fs";
+import { quotePowerShell } from "../os/shellQuote";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -476,11 +477,11 @@ async function moveToSystemTrash(
   }
 
   if (platform === "win32") {
-    const safe = targetPath.replace(/'/g, "''");
+    const safe = quotePowerShell(targetPath);
     await runCmd("powershell.exe", [
       "-NoProfile",
       "-Command",
-      `Add-Type -AssemblyName Microsoft.VisualBasic; if (Test-Path -LiteralPath '${safe}' -PathType Container) { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory('${safe}', 'OnlyErrorDialogs', 'SendToRecycleBin') } else { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile('${safe}', 'OnlyErrorDialogs', 'SendToRecycleBin') }`,
+      `Add-Type -AssemblyName Microsoft.VisualBasic; if (Test-Path -LiteralPath ${safe} -PathType Container) { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory(${safe}, 'OnlyErrorDialogs', 'SendToRecycleBin') } else { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile(${safe}, 'OnlyErrorDialogs', 'SendToRecycleBin') }`,
     ]);
     return { trashed: true, method: "windows-recycle-bin" };
   }

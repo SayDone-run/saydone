@@ -14,6 +14,7 @@ export const metadata: Metadata = {
 };
 
 const installersReady = isAvailable("installers");
+const latest = (file: string) => `${SITE.releasesUrl}/latest/download/${file}`;
 
 const PLATFORMS = [
   {
@@ -22,6 +23,11 @@ const PLATFORMS = [
     title: "macOS",
     body: "Desktop app for Apple Silicon and Intel Macs. Controls Chrome, opens and focuses apps, works with local files and speaks replies through the macOS system voice.",
     requirement: "macOS (minimum version confirmed at release)",
+    files: [
+      { label: "Download for Apple Silicon", href: latest("SayDone-Mac-Apple-Silicon.dmg") },
+      { label: "Download for Intel", href: latest("SayDone-Mac-Intel.dmg") },
+    ],
+    firstRun: "First launch: open SayDone once, then go to System Settings → Privacy & Security and choose Open Anyway.",
   },
   {
     key: "win",
@@ -29,6 +35,8 @@ const PLATFORMS = [
     title: "Windows",
     body: "Desktop app for 64-bit Windows. Controls Chrome, opens and focuses apps, works with local files and speaks replies through the Windows system voice.",
     requirement: "Windows 10 or 11, 64-bit",
+    files: [{ label: "Download for Windows", href: latest("SayDone-Windows.exe") }],
+    firstRun: "First launch: if Windows shows a blue warning, choose More info → Run anyway.",
   },
   {
     key: "linux",
@@ -36,6 +44,11 @@ const PLATFORMS = [
     title: "Linux",
     body: "Desktop app for Linux. Our model and browser tests run here first. Replies are spoken through espeak-ng or speech-dispatcher when installed.",
     requirement: "64-bit Linux desktop",
+    files: [
+      { label: "Download AppImage", href: latest("SayDone-Linux.AppImage") },
+      { label: "Download .deb", href: latest("SayDone-Linux.deb") },
+    ],
+    firstRun: "First launch: allow the AppImage to run as a program, or install the .deb.",
   },
 ] as const;
 
@@ -75,13 +88,18 @@ export default function DownloadPage() {
                   <p className="panel-body">{p.body}</p>
                   <div className="spec-list" style={{ marginTop: "20px" }}>
                     <div className="spec-row"><span className="spec-label">Requirement</span><span className="meta-quiet">{p.requirement}</span></div>
-                    <div className="spec-row"><span className="spec-label">Installer</span><span className="meta-quiet">{installersReady ? "On GitHub Releases" : SOON_TEXT}</span></div>
+                    <div className="spec-row"><span className="spec-label">Installer</span><span className="meta-quiet">{installersReady ? "Free, direct download" : SOON_TEXT}</span></div>
                   </div>
                 </div>
                 {installersReady ? (
-                  <a href={SITE.releasesUrl} target="_blank" rel="noopener noreferrer" className="btn-white" style={{ width: "fit-content" }}>
-                    Download for {p.title} ↗
-                  </a>
+                  <div>
+                    <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
+                      {p.files.map((f) => (
+                        <a key={f.href} href={f.href} className="btn-white">{f.label}</a>
+                      ))}
+                    </div>
+                    <p className="meta-quiet" style={{ marginTop: "14px" }}>{p.firstRun}</p>
+                  </div>
                 ) : (
                   <div style={{ display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap" }}>
                     <span className="meta-quiet">{SOON_TEXT}</span>
@@ -116,7 +134,7 @@ export default function DownloadPage() {
           <h2 className="section-h2">Checksums with every installer.</h2>
           <p className="section-sub">
             {installersReady
-              ? "Each release on GitHub lists SHA-256 checksums next to the files so you can verify them before installing."
+              ? "SayDone is not signed with a paid Apple or Microsoft certificate, so your system warns you on first launch. Each release lists SHA-256 checksums so you can verify the files before installing."
               : "When installers are published, each release on GitHub will list SHA-256 checksums next to the files so you can verify them before installing. Coming soon."}
           </p>
           <div style={{ marginTop: "24px", display: "flex", alignItems: "center", gap: "10px" }}>
