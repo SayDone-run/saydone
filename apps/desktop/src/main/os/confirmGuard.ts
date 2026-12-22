@@ -250,3 +250,71 @@ export function evaluateActionRisk(
     reason: "Read-only or reversible native OS action.",
   };
 }
+
+export interface BrowserTargetMeta {
+  tag?: string;
+  type?: string;
+  label?: string;
+  selector?: string;
+  isPassword?: boolean;
+}
+
+const SENSITIVE_SUBMIT_EN =
+  /(?:^|[^a-z])(submit|send|delete|remove|trash|purge|buy|purchase|pay|checkout|place\s+order|confirm\s+order|order\s+now|publish|post\s+comment|transfer|wire)(?:$|[^a-z])/i;
+const SENSITIVE_SUBMIT_RU =
+  /(?:^|[^а-яё])(отправить|удалить|купить|оплатить|оформить\s+заказ|подтвердить\s+заказ|опубликовать|перевести)(?:$|[^а-яё])/iu;
+
+/**
+ * Evaluates a resolved browser DOM target before click/submit so submit, send,
+ * delete, and purchase actions on web pages always pause at the Confirm Guard.
+ */
+export function evaluateBrowserTargetRisk(
+  meta: BrowserTargetMeta,
+  guardrails: GuardrailSettings = DEFAULT_GUARDRAILS,
+): ConfirmEvaluation | null {
+  if (meta.isPassword) {
+    return {
+      requiresConfirm: true,
+      hardBlocked: true,
+      risk: "critical",
+      category: "payment",
+      reason: "Blocked (fail-closed): cannot interact with password, card, PIN, or OTP fields.",
+    };
+  }
+
+  const label = (meta.label ?? "").trim();
+  const selector = (meta.selector ?? "").trim();
+  const type = (meta.type ?? "").toLowerCase().trim();
+  const tag = (meta.tag ?? "").toLowerCase().trim();
+  const combined = `${label} ${selector}`;
+
+  if (type === "submit") {
+    return {
+      requiresConfirm: guardrails.alwaysConfirmPay || guardrails.alwaysConfirmSend,
+      hardBlocked: false,
+      risk: "high",
+      category: "form_submit",
+      reason: `Submitting form ("${label || selector}") requires explicit human confirmation.`,
+    };
+  }
+
+  const isClickable = !tag || tag === "button" || tag === "a" || tag === "input" || tag === "div" || tag === "span";
+  if (isClickable && (SENSITIVE_SUBMIT_EN.test(combined) || SENSITIVE_SUBMIT_RU.test(combined))) {
+    const isDelete = /(?:delete|remove|trash|purge|удалить)/iu.test(combined);
+    const isPay = /(?:buy|purchase|pay|checkout|order|transfer|wire|купить|оплатить|оформить|перевести)/iu.test(combined);
+    const requires = isDelete
+      ? guardrails.alwaysConfirmDelete
+      : isPay
+        ? guardrails.alwaysConfirmPay
+        : guardrails.alwaysConfirmSend;
+    return {
+      requiresConfirm: requires,
+      hardBlocked: false,
+      risk: isPay ? "critical" : "high",
+      category: isDelete ? "delete" : isPay ? "payment" : "send",
+      reason: `Action "${label || selector}" requires explicit human confirmation before executing.`,
+    };
+  }
+
+  return null;
+}

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_GUARDRAILS,
   evaluateActionRisk,
+  evaluateBrowserTargetRisk,
   validateSafeFsPath,
 } from "../src/main/os/confirmGuard";
 
@@ -74,5 +75,15 @@ describe("Tier 4 Confirm Policy Guard", () => {
     expect(res.requiresConfirm).toBe(false);
     expect(res.category).toBe("safe");
     expect(res.risk).toBe("low");
+  });
+
+  it("gates web submit, send, delete, and purchase buttons in EN and RU", () => {
+    expect(evaluateBrowserTargetRisk({ tag: "button", type: "submit", label: "Send message" })?.requiresConfirm).toBe(true);
+    expect(evaluateBrowserTargetRisk({ tag: "button", label: "Delete account" })?.requiresConfirm).toBe(true);
+    expect(evaluateBrowserTargetRisk({ tag: "button", label: "Buy now" })?.requiresConfirm).toBe(true);
+    expect(evaluateBrowserTargetRisk({ tag: "button", label: "Удалить запись" })?.requiresConfirm).toBe(true);
+    expect(evaluateBrowserTargetRisk({ tag: "button", label: "Отправить" })?.requiresConfirm).toBe(true);
+    expect(evaluateBrowserTargetRisk({ tag: "input", isPassword: true, label: "[Protected]" })?.hardBlocked).toBe(true);
+    expect(evaluateBrowserTargetRisk({ tag: "button", label: "Show release notes" })).toBeNull();
   });
 });

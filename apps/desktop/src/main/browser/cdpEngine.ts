@@ -333,14 +333,16 @@ export function isPasswordFieldDescriptor(el: PasswordFieldDescriptor): boolean 
   if (
     ac.includes("password") ||
     ac === "one-time-code" ||
-    ac === "cc-csc" ||
-    ac === "cc-number"
+    ac.startsWith("cc-")
   ) {
     return true;
   }
 
   const combined = `${el.name ?? ""} ${el.id ?? ""} ${el.label ?? ""}`.toLowerCase();
-  if (/(?:^|[^a-z0-9])(password|passwd|passcode|pin|cvv|cvc|otp|totp|2fa|seed[\s_-]*phrase|private[\s_-]*key)(?:$|[^a-z0-9])/i.test(combined)) {
+  if (/(?:^|[^a-z0-9])(password|passwd|passcode|pin|cvv|cvc|csc|otp|totp|2fa|mfa|card[\s_-]*number|cardnumber|credit[\s_-]*card|debit[\s_-]*card|card[\s_-]*exp|expir[a-z]*|security[\s_-]*code|verification[\s_-]*code|sms[\s_-]*code|one[\s_-]*time[\s_-]*code|seed[\s_-]*phrase|private[\s_-]*key)(?:$|[^a-z0-9])/i.test(combined)) {
+    return true;
+  }
+  if (/(?:^|[^а-яё])(парол[ьяеию]|пин[\s_-]*код|номер[\s_-]*карты|срок[\s_-]*действия|код[\s_-]*подтверждения|одноразовый[\s_-]*код)(?:$|[^а-яё])/iu.test(combined)) {
     return true;
   }
 
@@ -753,7 +755,8 @@ export class CdpBrowserEngine {
   private activeBrowserName: string = "Chromium";
 
   constructor(options?: CdpEngineOptions) {
-    this.port = options?.port ?? 9222;
+    const envPort = Number(process.env.SAYDONE_CDP_PORT);
+    this.port = options?.port ?? (Number.isFinite(envPort) && envPort > 0 ? envPort : 9222);
     this.preferredBrowser = options?.preferredBrowser;
     this.headless = options?.headless ?? false;
     this.userDataDir =
@@ -971,10 +974,18 @@ export class CdpBrowserEngine {
     }
 
     await this.connectOrLaunch();
-    const loaded = this.waitForEvent("Page.loadEventFired", 12000);
+    this.lastSnapshot = [];
+    const loaded = this.waitForEvent("Page.loadEventFired", 15000).catch(() => ({}));
     await this.send("Page.navigate", { url: normalized });
     await loaded;
     await sleep(250);
+    // Wait briefly if slow page is still loading DOM
+    for (let i = 0; i < 12; i++) {
+      const state = await this.evaluate<string>("document.readyState").catch(() => "complete");
+      if (state === "complete" || state === "interactive") break;
+      await sleep(250);
+    }
+    this.lastSnapshot = [];
 
     const info = await this.evaluate<{ url: string; title: string }>(
       "({ url: window.location.href, title: document.title || '' })",
@@ -1137,6 +1148,103 @@ export class CdpBrowserEngine {
     };
   }
 
+  /**
+   * Read-only inspection of a target element (without clicking or typing),
+   * used by the Confirm Guard to gate submit/send/delete/purchase actions.
+   */
+  public async inspectTarget(target: string | number): Promise<{
+    found: boolean;
+    selector: string;
+    label: string;
+    tag: string;
+    type: string;
+    isPassword: boolean;
+  }> {
+    const numericId =
+      typeof target === "number"
+        ? target
+        : /^\d+$/.test(target.trim())
+          ? Number(target.trim())
+          : null;
+    if (numericId !== null) {
+      const match = this.lastSnapshot.find((e) => e.id === numericId);
+      if (match) {
+        return {
+          found: true,
+          selector: match.selector,
+          label: match.label,
+          tag: match.tag,
+          type: match.type ?? "",
+          isPassword: Boolean(match.isPassword),
+        };
+      }
+    }
+    if (!this.transport) {
+      return {
+        found: false,
+        selector: String(target),
+        label: String(target),
+        tag: "",
+        type: "",
+        isPassword: false,
+      };
+    }
+    const sel = String(target).trim();
+    const resolved = await this.evaluate<{
+      found: boolean;
+      tag: string;
+      type: string;
+      name: string;
+      id: string;
+      autocomplete: string;
+      label: string;
+    }>(`(() => {
+      const found = (${DEEP_QUERY_FN})(${JSON.stringify(sel)});
+      if (!found) return { found: false };
+      const el = found.el;
+      const rawLabel = (
+        el.getAttribute('aria-label') ||
+        el.getAttribute('placeholder') ||
+        el.getAttribute('title') ||
+        el.innerText ||
+        el.textContent ||
+        el.getAttribute('value') ||
+        el.getAttribute('name') ||
+        el.id ||
+        el.tagName.toLowerCase()
+      ).replace(/\\s+/g, ' ').trim().slice(0, 80);
+      return {
+        found: true,
+        tag: el.tagName.toLowerCase(),
+        type: (el.getAttribute('type') || '').toLowerCase(),
+        name: el.getAttribute('name') || '',
+        id: el.id || '',
+        autocomplete: el.getAttribute('autocomplete') || '',
+        label: rawLabel,
+      };
+    })()`).catch(() => ({ found: false, tag: "", type: "", name: "", id: "", autocomplete: "", label: "" }));
+
+    if (!resolved || !resolved.found) {
+      return { found: false, selector: sel, label: sel, tag: "", type: "", isPassword: false };
+    }
+    const isPassword = isPasswordFieldDescriptor({
+      tag: resolved.tag,
+      type: resolved.type,
+      name: resolved.name,
+      id: resolved.id,
+      autocomplete: resolved.autocomplete,
+      label: resolved.label,
+    });
+    return {
+      found: true,
+      selector: sel,
+      label: isPassword ? "[Protected sensitive field]" : resolved.label,
+      tag: resolved.tag,
+      type: resolved.type,
+      isPassword,
+    };
+  }
+
   public async click(target: string | number): Promise<{
     clicked: boolean;
     label: string;
@@ -1250,7 +1358,16 @@ export class CdpBrowserEngine {
     if (pressEnter) {
       await sleep(120);
       await this.send("Input.dispatchKeyEvent", {
-        type: "keyDown",
+        type: "rawKeyDown",
+        key: "Enter",
+        code: "Enter",
+        windowsVirtualKeyCode: 13,
+        nativeVirtualKeyCode: 13,
+      });
+      await this.send("Input.dispatchKeyEvent", {
+        type: "char",
+        text: "\r",
+        unmodifiedText: "\r",
         key: "Enter",
         code: "Enter",
         windowsVirtualKeyCode: 13,
@@ -1362,7 +1479,7 @@ export class CdpBrowserEngine {
         .filter(Boolean)
         .slice(0, 15);
       const clone = document.body.cloneNode(true);
-      clone.querySelectorAll('script, style, noscript, svg, input[type="password"]').forEach((n) => n.remove());
+      clone.querySelectorAll('script, style, noscript, svg, input, textarea, select').forEach((n) => n.remove());
       const text = (clone.innerText || clone.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 6000);
       return {
         url: window.location.href,

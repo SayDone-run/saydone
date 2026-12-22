@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildProviderRequest,
   buildSystemPrompt,
+  resumeAgentTurn,
   runAgentTurn,
   streamCompletion,
 } from "../src/main/llm/provider";
@@ -166,18 +167,18 @@ describe("Unified LLM Provider (Ollama + BYOK) & Tool Loop", () => {
     const geminiReq = buildProviderRequest({
       config: {
         provider: "gemini",
-        model: "gemini-2.5-flash",
+        model: "gemini-3.1-flash-lite",
         baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
         hasStoredKey: true,
       },
-      apiKey: "AIza-test",
+      apiKey: "gemini-mock-key",
       toneMode: "polite",
       messages: [{ role: "user", content: "Inspect screen" }],
     });
     expect(geminiReq.url).toBe(
       "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
     );
-    expect(geminiReq.headers.Authorization).toBe("Bearer AIza-test");
+    expect(geminiReq.headers.Authorization).toBe("Bearer gemini-mock-key");
 
     const ghReq = buildProviderRequest({
       config: {
@@ -221,5 +222,205 @@ describe("Unified LLM Provider (Ollama + BYOK) & Tool Loop", () => {
     });
     expect(keyedCustom.url).toBe("https://llm.example.com/v1/chat/completions");
     expect(keyedCustom.headers.Authorization).toBe("Bearer custom-secret");
+  });
+
+  it("retries on HTTP 503 and falls back to another Gemini free-tier model", async () => {
+    const encoder = new TextEncoder();
+    const seenModels: string[] = [];
+    const mockFetch = async (_url: unknown, init?: RequestInit) => {
+      const parsed = JSON.parse(String(init?.body ?? "{}")) as { model?: string };
+      seenModels.push(parsed.model ?? "");
+      if (parsed.model === "gemini-3.1-flash-lite") {
+        return new Response("High demand", { status: 503 }) as unknown as Response;
+      }
+      const sse = [
+        "data: " + JSON.stringify({ choices: [{ delta: { content: "Recovered via fallback." } }] }),
+        "data: [DONE]",
+      ].join("\n") + "\n";
+      const stream = new ReadableStream({
+        start(c) {
+          c.enqueue(encoder.encode(sse));
+          c.close();
+        },
+      });
+      return new Response(stream, { status: 200 }) as unknown as Response;
+    };
+
+    const chunks: string[] = [];
+    for await (const c of streamCompletion({
+      config: {
+        provider: "gemini",
+        model: "gemini-3.1-flash-lite",
+        baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+        hasStoredKey: true,
+      },
+      apiKey: "gemini-mock-key",
+      toneMode: "direct",
+      messages: [{ role: "user", content: "Ping" }],
+      fetchImpl: mockFetch as typeof fetch,
+    })) {
+      if (c.deltaText) chunks.push(c.deltaText);
+    }
+
+    expect(chunks.join("")).toBe("Recovered via fallback.");
+    expect(seenModels.filter((m) => m === "gemini-3.1-flash-lite").length).toBe(3);
+    expect(seenModels).toContain("gemini-4-hydrogen");
+  }, 15000);
+
+  it("stops cleanly on loop detection and maxSteps limit", async () => {
+    const encoder = new TextEncoder();
+    const makeToolSse = (name: string, args: string) =>
+      new ReadableStream({
+        start(c) {
+          c.enqueue(
+            encoder.encode(
+              [
+                "data: " +
+                  JSON.stringify({
+                    choices: [{ delta: { tool_calls: [{ index: 0, id: "tc_1", function: { name, arguments: args } }] } }],
+                  }),
+                "data: [DONE]",
+              ].join("\n") + "\n",
+            ),
+          );
+          c.close();
+        },
+      });
+
+    const engine = new NativeOsEngine({ platform: "linux" });
+    const loopRes = await runAgentTurn({
+      llm: {
+        config: { provider: "xai", model: "grok-3-mini", hasStoredKey: true },
+        apiKey: "k",
+        toneMode: "direct",
+        messages: [{ role: "user", content: "Loop test" }],
+        fetchImpl: (async () =>
+          new Response(makeToolSse("browser_list_tabs", "{}"), { status: 200 })) as unknown as typeof fetch,
+      },
+      engine,
+      maxSteps: 8,
+    });
+    expect(loopRes.stoppedReason).toBe("loop_detected");
+    expect(loopRes.replyText).toMatch(/loop|repeated/i);
+
+    let stepIdx = 0;
+    const maxStepRes = await runAgentTurn({
+      llm: {
+        config: { provider: "xai", model: "grok-3-mini", hasStoredKey: true },
+        apiKey: "k",
+        toneMode: "direct",
+        messages: [{ role: "user", content: "Max steps test" }],
+        fetchImpl: (async () =>
+          new Response(makeToolSse("browser_list_tabs", JSON.stringify({ keepPinned: ++stepIdx })), {
+            status: 200,
+          })) as unknown as typeof fetch,
+      },
+      engine,
+      maxSteps: 2,
+    });
+    expect(maxStepRes.stoppedReason).toBe("max_steps");
+    expect(maxStepRes.replyText).toMatch(/step limit/i);
+  });
+
+  it("resumes multi-step agent turn after user approves Confirm", async () => {
+    const encoder = new TextEncoder();
+    let callCount = 0;
+    const mockFetch = async () => {
+      callCount += 1;
+      const sse =
+        callCount === 1
+          ? [
+              "data: " +
+                JSON.stringify({
+                  choices: [
+                    {
+                      delta: {
+                        tool_calls: [
+                          {
+                            index: 0,
+                            id: "call_confirm_1",
+                            function: {
+                              name: "telegram_send",
+                              arguments: JSON.stringify({ recipient: "Alex", message: "Hi" }),
+                            },
+                            extra_content: { google: { thought_signature: "sig_abc" } },
+                          },
+                        ],
+                      },
+                    },
+                  ],
+                }),
+              "data: [DONE]",
+            ].join("\n") + "\n"
+          : [
+              "data: " + JSON.stringify({ choices: [{ delta: { content: "Sent to Alex and finished remaining steps." } }] }),
+              "data: [DONE]",
+            ].join("\n") + "\n";
+
+      return new Response(
+        new ReadableStream({
+          start(c) {
+            c.enqueue(encoder.encode(sse));
+            c.close();
+          },
+        }),
+        { status: 200 },
+      ) as unknown as Response;
+    };
+
+    const engine = new NativeOsEngine({ platform: "linux" });
+    const paused = await runAgentTurn({
+      llm: {
+        config: { provider: "gemini", model: "gemini-3.1-flash-lite", hasStoredKey: true },
+        apiKey: "gemini-mock-key",
+        toneMode: "direct",
+        messages: [{ role: "user", content: "Send Hi to Alex then confirm completion" }],
+        fetchImpl: mockFetch as typeof fetch,
+      },
+      engine,
+    });
+    expect(paused.stoppedReason).toBe("needs_confirm");
+    expect(paused.resumeState).toBeDefined();
+
+    const resumed = await resumeAgentTurn({
+      resumeState: paused.resumeState!,
+      approved: true,
+      llm: {
+        config: { provider: "gemini", model: "gemini-3.1-flash-lite", hasStoredKey: true },
+        apiKey: "gemini-mock-key",
+        toneMode: "direct",
+        fetchImpl: mockFetch as typeof fetch,
+      },
+      engine,
+    });
+    expect(resumed.stoppedReason).toBe("completed");
+    expect(resumed.replyText).toContain("Sent to Alex");
+    expect(callCount).toBe(2);
+  });
+
+  it("aborts an in-flight agent turn promptly via AbortSignal", async () => {
+    const controller = new AbortController();
+    const mockFetch = async (_url: unknown, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(Object.assign(new Error("Aborted"), { name: "AbortError" })));
+      });
+
+    const engine = new NativeOsEngine({ platform: "linux" });
+    const t0 = Date.now();
+    const promise = runAgentTurn({
+      llm: {
+        config: { provider: "gemini", model: "gemini-3.1-flash-lite", hasStoredKey: true },
+        apiKey: "gemini-mock-key",
+        toneMode: "direct",
+        messages: [{ role: "user", content: "Long chain" }],
+        signal: controller.signal,
+        fetchImpl: mockFetch as typeof fetch,
+      },
+      engine,
+    });
+    setTimeout(() => controller.abort(), 30);
+    const res = await promise;
+    expect(res.stoppedReason).toBe("aborted");
+    expect(Date.now() - t0).toBeLessThan(500);
   });
 });

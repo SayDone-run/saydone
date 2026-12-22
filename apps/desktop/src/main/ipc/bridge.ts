@@ -19,7 +19,7 @@ import type {
 } from "../../shared/types";
 import { CdpBrowserEngine } from "../browser/cdpEngine";
 import { TargetOverlayManager } from "../overlay/targetOverlayManager";
-import { runAgentTurn } from "../llm/provider";
+import { resumeAgentTurn, runAgentTurn, type AgentResumeState } from "../llm/provider";
 import { DEFAULT_GUARDRAILS } from "../os/confirmGuard";
 import { NativeOsEngine, type ToolCallInput } from "../os/engine";
 import { SystemTtsAdapter, WhisperSttAdapter } from "../voice/adapters";
@@ -53,6 +53,7 @@ export class DesktopIpcBridge {
   private browserEngine: CdpBrowserEngine;
   private overlayManager?: TargetOverlayManager;
   private pendingTool: ToolCallInput | null = null;
+  private pendingResume: AgentResumeState | null = null;
   private getWindow: () => BrowserWindow | null;
 
   constructor(
@@ -239,10 +240,13 @@ export class DesktopIpcBridge {
       async (_e, id: string, approved: boolean) => {
         if (!this.pendingTool || this.pendingTool.id !== id) {
           this.pipeline.setPendingConfirm(null);
+          this.pendingResume = null;
           return this.pipeline.getSnapshot();
         }
         const tool = this.pendingTool;
+        const resumeState = this.pendingResume;
         this.pendingTool = null;
+        this.pendingResume = null;
 
         if (!approved) {
           this.pipeline.setPendingConfirm(null);
@@ -251,6 +255,59 @@ export class DesktopIpcBridge {
 
         this.pipeline.setPendingConfirm(null);
         this.pipeline.setState("acting");
+
+        if (resumeState) {
+          const signal = this.pipeline.createTurnAbortSignal();
+          const apiKey = this.decryptApiKey(this.settings.provider.provider);
+          try {
+            const resumed = await resumeAgentTurn({
+              resumeState,
+              approved: true,
+              llm: {
+                config: this.settings.provider,
+                apiKey,
+                toneMode: this.settings.toneMode,
+                signal,
+              },
+              engine: this.engine,
+              onTextDelta: (delta) => {
+                if (!signal.aborted) {
+                  this.pipeline.setAssistantReply(
+                    (this.pipeline.getSnapshot().assistantReply + delta).slice(-180),
+                  );
+                }
+              },
+            });
+            if (signal.aborted || resumed.stoppedReason === "aborted") {
+              return this.pipeline.getSnapshot();
+            }
+            if (resumed.pendingConfirm?.proposedAction) {
+              const pa = resumed.pendingConfirm.proposedAction;
+              this.pendingTool = {
+                id: pa.id,
+                tool: pa.tool,
+                title: pa.title,
+                target: pa.target,
+                summary: pa.summary,
+                payload: pa.payload,
+              };
+              this.pendingResume = resumed.resumeState ?? null;
+              this.pipeline.setPendingConfirm({
+                id: pa.id,
+                action: pa,
+                createdAt: Date.now(),
+              });
+              return this.pipeline.getSnapshot();
+            }
+            const reply = resumed.replyText.trim() || `Done — ${tool.title ?? tool.tool} completed.`;
+            return this.finishWithTts(reply);
+          } catch (err) {
+            if (signal.aborted) return this.pipeline.getSnapshot();
+            const msg = err instanceof Error ? err.message : String(err);
+            return this.pipeline.markDone(`Stopped after confirm: ${msg.slice(0, 120)}`);
+          }
+        }
+
         const result = await this.engine.dispatch(tool, { approvedByUser: true });
         const reply =
           result.status === "executed"
@@ -322,6 +379,7 @@ export class DesktopIpcBridge {
           summary: pa.summary,
           payload: pa.payload,
         };
+        this.pendingResume = turn.resumeState ?? null;
         this.pipeline.setPendingConfirm({
           id: pa.id,
           action: pa,

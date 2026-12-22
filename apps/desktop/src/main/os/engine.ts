@@ -11,6 +11,7 @@ import { CdpBrowserEngine } from "../browser/cdpEngine";
 import {
   DEFAULT_GUARDRAILS,
   evaluateActionRisk,
+  evaluateBrowserTargetRisk,
   validateSafeFsPath,
   type ConfirmEvaluation,
 } from "./confirmGuard";
@@ -207,6 +208,48 @@ export class NativeOsEngine {
         proposedAction,
         evaluation,
       };
+    }
+
+    if (
+      input.tool.trim().toLowerCase() === "browser_click" &&
+      this.browserEngine
+    ) {
+      const rawTarget =
+        typeof input.payload.target === "number" || typeof input.payload.target === "string"
+          ? input.payload.target
+          : String(input.payload.selector ?? input.payload.id ?? "");
+      if (rawTarget !== "") {
+        const meta = await this.browserEngine.inspectTarget(rawTarget);
+        const targetEval = evaluateBrowserTargetRisk(meta, this.guardrails);
+        if (targetEval?.hardBlocked) {
+          return {
+            status: "blocked",
+            tier: "tier4_confirm_guard",
+            error: targetEval.reason,
+            evaluation: targetEval,
+          };
+        }
+        if (targetEval?.requiresConfirm && !options?.approvedByUser) {
+          const proposedAction: ProposedAction = {
+            id: input.id,
+            tool: input.tool,
+            title: input.title ?? `Confirm click "${meta.label || String(rawTarget)}"`,
+            target: meta.label || String(rawTarget),
+            summary: targetEval.reason,
+            payload: input.payload,
+            tier: "tier4_confirm_guard",
+            risk: targetEval.risk,
+            requiresConfirm: true,
+            reason: targetEval.reason,
+          };
+          return {
+            status: "needs_confirm",
+            tier: "tier4_confirm_guard",
+            proposedAction,
+            evaluation: targetEval,
+          };
+        }
+      }
     }
 
     const execTier = resolveActionTier(input.tool, false);
