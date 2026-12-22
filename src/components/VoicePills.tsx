@@ -84,9 +84,6 @@ export function VoicePills({ voices = COSMIC_VOICES, describe = true }: { voices
             <div className="vpill-mid">
               <div className="vpill-head">
                 <h3 className="vpill-name">{voice.name}</h3>
-                <span className="vpill-tag">
-                  {voice.gender} · {voice.timbre.split(",")[0]}
-                </span>
               </div>
               <div className="vpill-wave" aria-hidden="true">
                 {WAVE.map((h, i) => (
@@ -95,7 +92,7 @@ export function VoicePills({ voices = COSMIC_VOICES, describe = true }: { voices
               </div>
               {describe ? <p className="vpill-desc">Best for {voice.role.toLowerCase()}</p> : null}
             </div>
-            <div className="vpill-lang" role="group" aria-label={voice.name + " preview language"}>
+            <div className={lang === "ru" ? "vpill-lang ru" : "vpill-lang"} role="group" aria-label={voice.name + " preview language"}>
               {(["en", "ru"] as const).map((l) => (
                 <button
                   key={l}
