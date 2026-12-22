@@ -140,6 +140,6 @@ describe("4-Tier Native OS Engine (macOS, Windows & Linux)", () => {
     });
     expect(tier3.status).toBe("executed");
     expect(tier3.tier).toBe("tier3_screen_vision");
-    expect(captureAndAnalyze).toHaveBeenCalledWith("Find the export button");
+    expect(captureAndAnalyze).toHaveBeenCalledWith("Find the export button", expect.objectContaining({ mode: "inspect" }));
   });
 });

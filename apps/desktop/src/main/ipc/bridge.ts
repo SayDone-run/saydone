@@ -27,6 +27,15 @@ import { TargetOverlayManager } from "../overlay/targetOverlayManager";
 import { resumeAgentTurn, runAgentTurn, type AgentResumeState } from "../llm/provider";
 import { DEFAULT_GUARDRAILS } from "../os/confirmGuard";
 import { NativeOsEngine, type ToolCallInput } from "../os/engine";
+import { checkSensitiveSurface } from "../os/sensitiveSurface";
+import {
+  LinuxX11CaptureProvider,
+  matchesExpectedWindow,
+  RealScreenVisionService,
+  type CapturedWindowInfo,
+  type ScreenCaptureProvider,
+  type ScreenCaptureResult,
+} from "../vision/screenVision";
 import { SystemTtsAdapter, WhisperSttAdapter } from "../voice/adapters";
 import { VoicePipeline } from "../voice/pipeline";
 
@@ -117,21 +126,21 @@ export class DesktopIpcBridge {
       },
     });
 
+    const captureProvider = this.createScreenCaptureProvider();
+    const visionService = new RealScreenVisionService({
+      captureProvider,
+      getLlmConfig: () => ({
+        config: this.settings.provider,
+        apiKey: this.decryptApiKey(this.settings.provider.provider),
+        toneMode: this.settings.toneMode,
+      }),
+      getMaskPasswordFields: () => this.settings.guardrails.maskPasswordFields,
+    });
+
     this.engine = new NativeOsEngine({
       browserEngine: this.browserEngine,
       guardrails: this.settings.guardrails,
-      visionAdapter: {
-        captureAndAnalyze: async (prompt: string) => {
-          const sources = await desktopCapturer.getSources({
-            types: ["screen"],
-            thumbnailSize: { width: 1280, height: 720 },
-          });
-          return {
-            summary: `Captured ${sources.length} display(s) for Smart Screen Vision: ${prompt}`,
-            maskedFields: this.settings.guardrails.maskPasswordFields ? 1 : 0,
-          };
-        },
-      },
+      visionAdapter: visionService,
     });
 
     this.emergencyStopCtrl = new EmergencyStopController({
@@ -670,6 +679,128 @@ export class DesktopIpcBridge {
     this.emergencyStopCtrl.dispose();
     this.overlayManager?.destroy();
     await this.browserEngine.close();
+  }
+
+  private createScreenCaptureProvider(): ScreenCaptureProvider {
+    if (process.platform === "linux") {
+      return new LinuxX11CaptureProvider();
+    }
+
+    // Electron cross-platform capture provider (prefers active window via desktopCapturer)
+    return {
+      getActiveWindow: async (): Promise<CapturedWindowInfo | null> => {
+        try {
+          const activeRes = await this.engine.dispatch({
+            id: `active_win_${Date.now()}`,
+            tool: "active_window_read",
+            payload: {},
+          });
+          const activeApp =
+            activeRes.status === "executed" &&
+            activeRes.output &&
+            typeof activeRes.output === "object" &&
+            "activeApp" in activeRes.output
+              ? String((activeRes.output as { activeApp?: string }).activeApp ?? "").trim()
+              : "";
+          if (!activeApp) return null;
+          const primary = screen.getPrimaryDisplay();
+          return {
+            appName: activeApp,
+            windowTitle: activeApp,
+            bounds: { ...primary.bounds },
+            scaleFactor: primary.scaleFactor,
+          };
+        } catch {
+          return null;
+        }
+      },
+      captureActiveWindow: async (options): Promise<ScreenCaptureResult> => {
+        const activeRes = await this.engine.dispatch({
+          id: `active_win_${Date.now()}`,
+          tool: "active_window_read",
+          payload: {},
+        });
+        const activeApp =
+          activeRes.status === "executed" &&
+          activeRes.output &&
+          typeof activeRes.output === "object" &&
+          "activeApp" in activeRes.output
+            ? String((activeRes.output as { activeApp?: string }).activeApp ?? "").trim()
+            : "";
+
+        const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+        const activeInfo: CapturedWindowInfo = {
+          appName: activeApp,
+          windowTitle: activeApp,
+          bounds: { ...display.bounds },
+          scaleFactor: display.scaleFactor,
+        };
+
+        const sens = checkSensitiveSurface({
+          appName: activeInfo.appName,
+          windowTitle: activeInfo.windowTitle,
+        });
+        if (sens.blocked) {
+          throw new Error(sens.reason ?? "Blocked (fail-closed): sensitive surface detected.");
+        }
+        if (options?.expectedWindow && !matchesExpectedWindow(activeInfo, options.expectedWindow)) {
+          throw new Error(
+            `Wrong active window: expected "${options.expectedWindow}", but active window is "${activeInfo.windowTitle || activeInfo.appName}".`,
+          );
+        }
+
+        const thumbSize = {
+          width: Math.min(1920, Math.round(display.bounds.width * display.scaleFactor)),
+          height: Math.min(1080, Math.round(display.bounds.height * display.scaleFactor)),
+        };
+
+        // Prefer matching window source first, fall back to active display source
+        const windowSources = await desktopCapturer.getSources({
+          types: ["window"],
+          thumbnailSize: thumbSize,
+        });
+        const matchedWindow = activeApp
+          ? windowSources.find((s) => s.name.toLowerCase().includes(activeApp.toLowerCase()))
+          : undefined;
+
+        if (matchedWindow && !matchedWindow.thumbnail.isEmpty()) {
+          const png = matchedWindow.thumbnail.toPNG();
+          const sz = matchedWindow.thumbnail.getSize();
+          return {
+            png,
+            imageWidth: sz.width,
+            imageHeight: sz.height,
+            captureBounds: { ...display.bounds },
+            boundsSpace: "logical",
+            scaleFactor: display.scaleFactor,
+            scope: "window",
+            activeWindow: { ...activeInfo, windowTitle: matchedWindow.name || activeInfo.windowTitle },
+          };
+        }
+
+        const screenSources = await desktopCapturer.getSources({
+          types: ["screen"],
+          thumbnailSize: thumbSize,
+        });
+        const matchedDisplay =
+          screenSources.find((s) => s.display_id === String(display.id)) ?? screenSources[0];
+        if (!matchedDisplay || matchedDisplay.thumbnail.isEmpty()) {
+          throw new Error("Screen capture returned no display image.");
+        }
+        const png = matchedDisplay.thumbnail.toPNG();
+        const sz = matchedDisplay.thumbnail.getSize();
+        return {
+          png,
+          imageWidth: sz.width,
+          imageHeight: sz.height,
+          captureBounds: { ...display.bounds },
+          boundsSpace: "logical",
+          scaleFactor: display.scaleFactor,
+          scope: "display",
+          activeWindow: activeInfo,
+        };
+      },
+    };
   }
 
   private decryptApiKey(provider: ProviderId): string | undefined {

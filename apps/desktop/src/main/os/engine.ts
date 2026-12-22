@@ -42,11 +42,39 @@ export interface ExecutionResult {
   evaluation?: ConfirmEvaluation;
 }
 
+export interface ScreenVisionAnalyzeOptions {
+  mode?: "inspect" | "locate";
+  target?: string;
+  expectedWindow?: string;
+  signal?: AbortSignal;
+}
+
 export interface ScreenVisionAdapter {
-  captureAndAnalyze(prompt: string): Promise<{
+  captureAndAnalyze(
+    prompt: string,
+    options?: ScreenVisionAnalyzeOptions,
+  ): Promise<{
     summary: string;
+    description?: string;
     suggestedPoint?: { x: number; y: number };
+    suggestedPhysicalPoint?: { x: number; y: number };
+    suggestedBox?: { x: number; y: number; width: number; height: number };
+    targetFound?: boolean;
+    targetLabel?: string;
     maskedFields: number;
+    scope?: "window" | "display";
+    imageSize?: { width: number; height: number };
+    captureBounds?: { x: number; y: number; width: number; height: number };
+    scaleFactor?: number;
+    activeWindow?: { appName: string; windowTitle: string; wmClass?: string };
+    elements?: Array<{
+      label: string;
+      role?: string;
+      point?: { x: number; y: number };
+      physicalPoint?: { x: number; y: number };
+    }>;
+    model?: string;
+    provider?: string;
   }>;
 }
 
@@ -170,9 +198,9 @@ export class NativeOsEngine {
    */
   public async dispatch(
     input: ToolCallInput,
-    options?: { approvedByUser?: boolean; isAborted?: () => boolean },
+    options?: { approvedByUser?: boolean; isAborted?: () => boolean; signal?: AbortSignal },
   ): Promise<ExecutionResult> {
-    if (options?.isAborted?.() || this.isAbortedCheck?.()) {
+    if (options?.isAborted?.() || this.isAbortedCheck?.() || options?.signal?.aborted) {
       return {
         status: "blocked",
         tier: "tier4_confirm_guard",
@@ -275,7 +303,20 @@ export class NativeOsEngine {
         const output = await this.executeTier2(input);
         return { status: "executed", tier: execTier, output, evaluation };
       }
-      const output = await this.executeTier3(input);
+      const output = await this.executeTier3(input, options);
+      if (output && typeof output === "object" && "__needsConfirm" in output) {
+        const confirmObj = output as {
+          __needsConfirm: true;
+          proposedAction: ProposedAction;
+          evaluation: ConfirmEvaluation;
+        };
+        return {
+          status: "needs_confirm",
+          tier: "tier4_confirm_guard",
+          proposedAction: confirmObj.proposedAction,
+          evaluation: confirmObj.evaluation,
+        };
+      }
       return { status: "executed", tier: "tier3_screen_vision", output, evaluation };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -573,13 +614,87 @@ export class NativeOsEngine {
     throw new Error(`Unsupported Tier 2 tool: ${tool}`);
   }
 
-  private async executeTier3(input: ToolCallInput): Promise<unknown> {
-    if (this.visionAdapter) {
-      const prompt = String(
-        input.payload.prompt ?? input.summary ?? `Inspect ${input.target ?? "screen"}`,
-      );
-      return this.visionAdapter.captureAndAnalyze(prompt);
+  private async executeTier3(
+    input: ToolCallInput,
+    options?: { approvedByUser?: boolean; signal?: AbortSignal },
+  ): Promise<unknown> {
+    if (!this.visionAdapter) {
+      throw new Error("Smart Screen Vision adapter is not initialized.");
     }
-    throw new Error("Smart Screen Vision adapter is not initialized.");
+    const tool = input.tool.trim().toLowerCase();
+    const expectedWindow =
+      typeof input.payload.expectedWindow === "string"
+        ? input.payload.expectedWindow
+        : typeof input.payload.app === "string"
+          ? input.payload.app
+          : undefined;
+
+    if (tool === "screen_vision_click" || tool === "screen_vision_type") {
+      const target = String(
+        input.payload.target ?? input.payload.prompt ?? input.target ?? "",
+      ).trim();
+      if (!target) {
+        throw new Error(`Missing target description for ${tool}`);
+      }
+      const analysis = await this.visionAdapter.captureAndAnalyze(target, {
+        mode: "locate",
+        target,
+        expectedWindow,
+        signal: options?.signal,
+      });
+      if (analysis.targetFound === false || !analysis.suggestedPoint) {
+        throw new Error(
+          `Target "${target}" was not found on the captured screen (${analysis.summary}).`,
+        );
+      }
+
+      const labelForRisk = analysis.targetLabel || target;
+      const targetEval = evaluateBrowserTargetRisk(
+        {
+          label: labelForRisk,
+          isPassword: /\b(password|passcode|pin|cvv|cvc|otp|2fa)\b/i.test(labelForRisk),
+        },
+        this.guardrails,
+      );
+      if (targetEval?.hardBlocked) {
+        throw new Error(targetEval.reason);
+      }
+      if (targetEval?.requiresConfirm && !options?.approvedByUser) {
+        return {
+          __needsConfirm: true as const,
+          proposedAction: {
+            id: input.id,
+            tool: input.tool,
+            title: input.title ?? `Confirm ${tool} "${labelForRisk}"`,
+            target: labelForRisk,
+            summary: targetEval.reason,
+            payload: input.payload,
+            tier: "tier4_confirm_guard" as const,
+            risk: targetEval.risk,
+            requiresConfirm: true,
+            reason: targetEval.reason,
+          },
+          evaluation: targetEval,
+        };
+      }
+
+      return {
+        ...analysis,
+        tool,
+        target: labelForRisk,
+        ...(tool === "screen_vision_type"
+          ? { textLength: String(input.payload.text ?? "").length }
+          : {}),
+      };
+    }
+
+    const prompt = String(
+      input.payload.prompt ?? input.summary ?? `Inspect ${input.target ?? "screen"}`,
+    );
+    return this.visionAdapter.captureAndAnalyze(prompt, {
+      mode: "inspect",
+      expectedWindow,
+      signal: options?.signal,
+    });
   }
 }
