@@ -119,11 +119,43 @@ export const DEFAULT_OS_TOOLS: ToolDefinition[] = [
 
 const DEFAULT_ENDPOINTS: Record<ProviderId, string> = {
   ollama: "http://127.0.0.1:11434/api/chat",
-  xai: "https://api.x.ai/v1/chat/completions",
+  lmstudio: "http://127.0.0.1:1234/v1/chat/completions",
+  groq: "https://api.groq.com/openai/v1/chat/completions",
+  gemini: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+  openrouter: "https://openrouter.ai/api/v1/chat/completions",
+  "github-models": "https://models.inference.ai.azure.com/chat/completions",
   openai: "https://api.openai.com/v1/chat/completions",
   anthropic: "https://api.anthropic.com/v1/messages",
-  openrouter: "https://openrouter.ai/api/v1/chat/completions",
+  xai: "https://api.x.ai/v1/chat/completions",
+  custom: "http://127.0.0.1:8080/v1/chat/completions",
 };
+
+function resolveEndpoint(provider: ProviderId, baseUrl?: string): string {
+  const raw = baseUrl?.trim();
+  if (!raw) return DEFAULT_ENDPOINTS[provider];
+  const clean = raw.replace(/\/+$/, "");
+  if (provider === "ollama") {
+    return clean.endsWith("/api/chat") ? clean : `${clean}/api/chat`;
+  }
+  if (provider === "anthropic") {
+    return clean.endsWith("/messages") ? clean : `${clean}/messages`;
+  }
+  return clean.endsWith("/chat/completions") ? clean : `${clean}/chat/completions`;
+}
+
+function isLocalUrl(url: string): boolean {
+  try {
+    const { hostname } = new URL(url);
+    return (
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname === "::1" ||
+      hostname.endsWith(".local")
+    );
+  } catch {
+    return false;
+  }
+}
 
 export function buildSystemPrompt(toneMode: ToneMode): string {
   const mode = TONE_MODES.find((t) => t.id === toneMode) ?? TONE_MODES[0];
@@ -142,7 +174,7 @@ export function buildSystemPrompt(toneMode: ToneMode): string {
 export function buildProviderRequest(options: LlmRequestOptions): PreparedHttpRequest {
   const { config, apiKey, toneMode, messages, tools } = options;
   const systemPrompt = buildSystemPrompt(toneMode);
-  const url = config.baseUrl?.trim() || DEFAULT_ENDPOINTS[config.provider];
+  const url = resolveEndpoint(config.provider, config.baseUrl);
 
   if (config.provider === "ollama") {
     return {
@@ -198,13 +230,16 @@ export function buildProviderRequest(options: LlmRequestOptions): PreparedHttpRe
     };
   }
 
-  if (!apiKey) {
+  const keyOptional =
+    config.provider === "lmstudio" ||
+    (config.provider === "custom" && (isLocalUrl(url) || !apiKey));
+  if (!apiKey && !keyOptional) {
     throw new Error(`${config.provider.toUpperCase()} API key is required (BYOK).`);
   }
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
-    Authorization: `Bearer ${apiKey}`,
+    ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
   };
   if (config.provider === "openrouter") {
     headers["HTTP-Referer"] = "https://saydone.run";

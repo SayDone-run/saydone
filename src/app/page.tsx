@@ -2,6 +2,7 @@ import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { HomeFaqSection } from "@/components/HomeFaqSection";
+import { ModelPickerSection } from "@/components/ModelPickerSection";
 import { MottoCanvas } from "@/components/MottoCanvas";
 import { OrbitCoreSection } from "@/components/OrbitCoreSection";
 import { LiveDemosSection } from "@/components/LiveDemosSection";
@@ -263,6 +264,8 @@ export default function HomePage() {
       </section>
 
       <HowItWorksSection />
+
+      <ModelPickerSection />
 
       <HomeFaqSection />
 

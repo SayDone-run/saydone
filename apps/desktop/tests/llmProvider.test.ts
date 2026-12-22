@@ -130,4 +130,96 @@ describe("Unified LLM Provider (Ollama + BYOK) & Tool Loop", () => {
       message: "On my way",
     });
   });
+
+  it("builds LM Studio local OpenAI-compatible request without API key", () => {
+    const req = buildProviderRequest({
+      config: {
+        provider: "lmstudio",
+        model: "qwen2.5-7b-instruct",
+        baseUrl: "http://127.0.0.1:1234/v1",
+        hasStoredKey: false,
+      },
+      toneMode: "direct",
+      messages: [{ role: "user", content: "Open Downloads" }],
+    });
+    expect(req.url).toBe("http://127.0.0.1:1234/v1/chat/completions");
+    expect(req.headers.Authorization).toBeUndefined();
+    expect(req.body.model).toBe("qwen2.5-7b-instruct");
+    expect(req.body.stream).toBe(true);
+  });
+
+  it("builds Groq Free, Gemini Free, and GitHub Models OpenAI-compatible requests", () => {
+    const groqReq = buildProviderRequest({
+      config: {
+        provider: "groq",
+        model: "llama-3.3-70b-versatile",
+        baseUrl: "https://api.groq.com/openai/v1",
+        hasStoredKey: true,
+      },
+      apiKey: "gsk-test",
+      toneMode: "direct",
+      messages: [{ role: "user", content: "Check calendar" }],
+    });
+    expect(groqReq.url).toBe("https://api.groq.com/openai/v1/chat/completions");
+    expect(groqReq.headers.Authorization).toBe("Bearer gsk-test");
+
+    const geminiReq = buildProviderRequest({
+      config: {
+        provider: "gemini",
+        model: "gemini-2.5-flash",
+        baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+        hasStoredKey: true,
+      },
+      apiKey: "AIza-test",
+      toneMode: "polite",
+      messages: [{ role: "user", content: "Inspect screen" }],
+    });
+    expect(geminiReq.url).toBe(
+      "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+    );
+    expect(geminiReq.headers.Authorization).toBe("Bearer AIza-test");
+
+    const ghReq = buildProviderRequest({
+      config: {
+        provider: "github-models",
+        model: "gpt-4o-mini",
+        baseUrl: "https://models.inference.ai.azure.com",
+        hasStoredKey: true,
+      },
+      apiKey: "ghp-test",
+      toneMode: "direct",
+      messages: [{ role: "user", content: "Summarize notes" }],
+    });
+    expect(ghReq.url).toBe("https://models.inference.ai.azure.com/chat/completions");
+    expect(ghReq.headers.Authorization).toBe("Bearer ghp-test");
+  });
+
+  it("builds Custom OpenAI-compatible URL request with optional key", () => {
+    const localCustom = buildProviderRequest({
+      config: {
+        provider: "custom",
+        model: "my-local-model",
+        baseUrl: "http://127.0.0.1:8080/v1",
+        hasStoredKey: false,
+      },
+      toneMode: "direct",
+      messages: [{ role: "user", content: "Ping" }],
+    });
+    expect(localCustom.url).toBe("http://127.0.0.1:8080/v1/chat/completions");
+    expect(localCustom.headers.Authorization).toBeUndefined();
+
+    const keyedCustom = buildProviderRequest({
+      config: {
+        provider: "custom",
+        model: "my-hosted-model",
+        baseUrl: "https://llm.example.com/v1",
+        hasStoredKey: true,
+      },
+      apiKey: "custom-secret",
+      toneMode: "direct",
+      messages: [{ role: "user", content: "Ping" }],
+    });
+    expect(keyedCustom.url).toBe("https://llm.example.com/v1/chat/completions");
+    expect(keyedCustom.headers.Authorization).toBe("Bearer custom-secret");
+  });
 });

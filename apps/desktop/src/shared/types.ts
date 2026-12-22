@@ -8,12 +8,19 @@ export type OrbitState =
 
 export type ToneMode = "polite" | "direct" | "unfiltered";
 
+export type ProviderGroup = "free-local" | "free-cloud" | "flagship-custom";
+
 export type ProviderId =
   | "ollama"
-  | "xai"
+  | "lmstudio"
+  | "groq"
+  | "gemini"
+  | "openrouter"
+  | "github-models"
   | "openai"
   | "anthropic"
-  | "openrouter";
+  | "xai"
+  | "custom";
 
 export type RiskLevel = "low" | "medium" | "high" | "critical";
 

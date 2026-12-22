@@ -15,15 +15,12 @@ import type {
   ProviderId,
   ToneMode,
 } from "../../shared/types";
+import {
+  getProviderPreset,
+  PROVIDER_GROUPS,
+  PROVIDER_PRESETS,
+} from "../../shared/providers";
 import { COSMIC_VOICES, SUPPORTED_LANGUAGES, TONE_MODES } from "../../shared/voices";
-
-const PROVIDERS: { id: ProviderId; label: string; defaultModel: string }[] = [
-  { id: "ollama", label: "Ollama", defaultModel: "llama3.2" },
-  { id: "xai", label: "Grok", defaultModel: "grok-3-mini" },
-  { id: "openai", label: "OpenAI", defaultModel: "gpt-4.1-mini" },
-  { id: "anthropic", label: "Claude", defaultModel: "claude-sonnet-4" },
-  { id: "openrouter", label: "Router", defaultModel: "auto" },
-];
 
 interface SettingsDrawerProps {
   settings: AppSettings;
@@ -41,7 +38,12 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   onClose,
 }) => {
   const [apiKeyDraft, setApiKeyDraft] = useState("");
-  const isOllama = settings.provider.provider === "ollama";
+  const activePreset = getProviderPreset(settings.provider.provider);
+  const showEndpointField =
+    activePreset.id === "ollama" ||
+    activePreset.id === "lmstudio" ||
+    activePreset.id === "custom";
+  const showApiKeyField = activePreset.requiresKey || activePreset.id === "custom";
 
   return (
     <div className="settings-drawer" role="region" aria-label="SayDone Settings">
@@ -61,33 +63,58 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           <div className="settings-card">
             <div className="section-label">
               <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                <Cpu size={13} /> Model Provider (Offline / BYOK)
+                <Cpu size={13} /> Model Provider
               </span>
-              <span style={{ color: isOllama ? "#F5F5F7" : "#D2D2D7", fontSize: 10.5 }}>
-                {isOllama ? "FREE OFFLINE" : "ENCRYPTED LOCAL KEY"}
-              </span>
+              <span className="prov-badge">{activePreset.badge}</span>
             </div>
 
-            <div className="provider-row">
-              {PROVIDERS.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  className={`prov-chip ${settings.provider.provider === p.id ? "active" : ""}`}
-                  onClick={() =>
-                    onUpdate({
-                      provider: {
-                        ...settings.provider,
-                        provider: p.id,
-                        model: p.defaultModel,
-                      },
-                    })
-                  }
-                >
-                  {p.label}
-                </button>
+            <div className="provider-groups">
+              {PROVIDER_GROUPS.map((grp) => (
+                <div key={grp.id} className="provider-group">
+                  <div className="provider-group-label">{grp.label}</div>
+                  <div className="provider-chips">
+                    {PROVIDER_PRESETS.filter((p) => p.group === grp.id).map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className={`prov-chip ${settings.provider.provider === p.id ? "active" : ""}`}
+                        onClick={() =>
+                          onUpdate({
+                            provider: {
+                              ...settings.provider,
+                              provider: p.id,
+                              model: p.defaultModel,
+                              baseUrl: p.baseUrl,
+                            },
+                          })
+                        }
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
+
+            {activePreset.quickModels.length > 0 && (
+              <div className="quick-models">
+                {activePreset.quickModels.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className={`quick-model-chip ${settings.provider.model === m ? "active" : ""}`}
+                    onClick={() =>
+                      onUpdate({
+                        provider: { ...settings.provider, model: m },
+                      })
+                    }
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <div className="field-row">
               <div className="field">
@@ -102,11 +129,13 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 />
               </div>
 
-              {isOllama ? (
+              {showEndpointField && (
                 <div className="field">
-                  <label>Local Ollama Endpoint</label>
+                  <label>
+                    {activePreset.id === "custom" ? "OpenAI-Compatible Base URL" : "Local Endpoint"}
+                  </label>
                   <input
-                    value={settings.provider.baseUrl ?? "http://127.0.0.1:11434"}
+                    value={settings.provider.baseUrl ?? activePreset.baseUrl}
                     onChange={(e) =>
                       onUpdate({
                         provider: { ...settings.provider, baseUrl: e.target.value },
@@ -114,13 +143,26 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     }
                   />
                 </div>
-              ) : (
-                <div className="field">
-                  <label>API Key (Electron safeStorage)</label>
+              )}
+
+              {showApiKeyField && (
+                <div
+                  className="field"
+                  style={showEndpointField ? { gridColumn: "1 / -1" } : undefined}
+                >
+                  <label>
+                    {activePreset.id === "custom"
+                      ? "API Key (optional · Electron safeStorage)"
+                      : "API Key (Electron safeStorage)"}
+                  </label>
                   <input
                     type="password"
                     placeholder={
-                      settings.provider.hasStoredKey ? "•••••••••••• (saved locally)" : "Paste BYOK key..."
+                      settings.provider.hasStoredKey
+                        ? "•••••••••••• (saved locally)"
+                        : activePreset.id === "custom"
+                          ? "Optional Bearer key..."
+                          : "Paste API key..."
                     }
                     value={apiKeyDraft}
                     onChange={(e) => setApiKeyDraft(e.target.value)}

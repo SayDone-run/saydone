@@ -24,8 +24,8 @@ import { VoicePipeline } from "../voice/pipeline";
 const DEFAULT_SETTINGS: AppSettings = {
   provider: {
     provider: "ollama",
-    model: "llama3.2",
-    baseUrl: "http://127.0.0.1:11434/api/chat",
+    model: "qwen2.5:7b",
+    baseUrl: "http://127.0.0.1:11434",
     hasStoredKey: false,
   },
   voiceSlug: "nova",
