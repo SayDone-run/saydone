@@ -99,6 +99,7 @@ export class McpClientManager extends EventEmitter {
   private servers = new Map<string, McpServerConfig>();
   private runtimes = new Map<string, McpServerRuntimeState>();
   private connections = new Map<string, ActiveConnection>();
+  private connectSeq = new Map<string, number>();
   private reconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private toolIndex = new Map<string, { serverId: string; tool: McpDiscoveredTool }>();
   private extraSecretProvider?: () => string[];
@@ -324,11 +325,40 @@ export class McpClientManager extends EventEmitter {
     return { imported, errors };
   }
 
+  private nextConnectSeq(serverId: string): number {
+    const next = (this.connectSeq.get(serverId) ?? 0) + 1;
+    this.connectSeq.set(serverId, next);
+    return next;
+  }
+
+  private async closeConnection(active: ActiveConnection): Promise<void> {
+    active.closing = true;
+    try {
+      await active.client.close();
+    } catch {
+      // ignore close errors
+    }
+    try {
+      await active.transport.close();
+    } catch {
+      // ignore close errors
+    }
+  }
+
+  private async closeActiveConnection(serverId: string): Promise<void> {
+    const active = this.connections.get(serverId);
+    if (!active) return;
+    this.connections.delete(serverId);
+    await this.closeConnection(active);
+  }
+
   public async connectServer(serverId: string, signal?: AbortSignal): Promise<void> {
     const cfg = this.servers.get(serverId);
     if (!cfg) throw new Error(`Unknown MCP server: ${serverId}`);
+    const seq = this.nextConnectSeq(serverId);
     this.clearReconnectTimer(serverId);
-    await this.disconnectServer(serverId);
+    await this.closeActiveConnection(serverId);
+    if (this.disposed || this.connectSeq.get(serverId) !== seq) return;
 
     this.updateRuntime(serverId, {
       status: "connecting",
@@ -336,15 +366,22 @@ export class McpClientManager extends EventEmitter {
     });
 
     const timeoutMs = clampTimeout(cfg.timeoutMs);
+    let active: ActiveConnection | undefined;
 
     try {
       const { client, transport } = await this.openTransportAndClient(cfg, timeoutMs, signal);
-      const active: ActiveConnection = { client, transport, closing: false };
+      active = { client, transport, closing: false };
+      if (this.disposed || this.connectSeq.get(serverId) !== seq) {
+        await this.closeConnection(active);
+        return;
+      }
       this.connections.set(serverId, active);
 
+      const currentActive = active;
       const handleUnexpectedClose = (reason?: string) => {
-        if (active.closing || this.disposed) return;
-        if (this.connections.get(serverId) !== active) return;
+        if (currentActive.closing || this.disposed) return;
+        if (this.connections.get(serverId) !== currentActive) return;
+        if (this.connectSeq.get(serverId) !== seq) return;
         this.connections.delete(serverId);
         const safeErr = this.redact(reason || "Server process exited unexpectedly.");
         const currentAttempts = (this.runtimes.get(serverId)?.reconnectAttempts ?? 0);
@@ -359,9 +396,11 @@ export class McpClientManager extends EventEmitter {
         }
       };
 
-      transport.onclose = () => handleUnexpectedClose("Connection closed unexpectedly.");
-      transport.onerror = (err) => {
-        if (active.closing || this.disposed) return;
+      // Use client.onclose/onerror so Protocol._onclose() still runs and rejects pending RPCs immediately
+      client.onclose = () => handleUnexpectedClose("Connection closed unexpectedly.");
+      client.onerror = (err) => {
+        if (currentActive.closing || this.disposed) return;
+        if (this.connectSeq.get(serverId) !== seq) return;
         const msg = this.redact(err instanceof Error ? err.message : String(err));
         this.updateRuntime(serverId, { error: msg });
       };
@@ -373,6 +412,14 @@ export class McpClientManager extends EventEmitter {
         signal,
         `Listing tools from "${cfg.name}" timed out after ${timeoutMs}ms`,
       );
+
+      if (this.disposed || this.connectSeq.get(serverId) !== seq || this.connections.get(serverId) !== currentActive) {
+        if (this.connections.get(serverId) === currentActive) {
+          this.connections.delete(serverId);
+        }
+        await this.closeConnection(currentActive);
+        return;
+      }
 
       const rawTools = Array.isArray(listed.tools) ? listed.tools : [];
       const discovered: McpDiscoveredTool[] = rawTools
@@ -405,7 +452,15 @@ export class McpClientManager extends EventEmitter {
       });
       this.rebuildToolIndex();
     } catch (err) {
-      await this.disconnectServer(serverId);
+      if (active) {
+        if (this.connections.get(serverId) === active) {
+          this.connections.delete(serverId);
+        }
+        await this.closeConnection(active);
+      }
+      if (this.disposed || this.connectSeq.get(serverId) !== seq) {
+        return;
+      }
       const safeErr = this.redact(err instanceof Error ? err.message : String(err));
       this.updateRuntime(serverId, {
         status: "error",
@@ -417,20 +472,9 @@ export class McpClientManager extends EventEmitter {
   }
 
   public async disconnectServer(serverId: string): Promise<void> {
-    const active = this.connections.get(serverId);
-    if (!active) return;
-    active.closing = true;
-    this.connections.delete(serverId);
-    try {
-      await active.client.close();
-    } catch {
-      // ignore close errors
-    }
-    try {
-      await active.transport.close();
-    } catch {
-      // ignore close errors
-    }
+    this.nextConnectSeq(serverId);
+    this.clearReconnectTimer(serverId);
+    await this.closeActiveConnection(serverId);
   }
 
   /**
@@ -593,7 +637,9 @@ export class McpClientManager extends EventEmitter {
       if (!aborted && /closed|broken pipe|EPIPE|ECONNRESET|exit/i.test(msg)) {
         const current = this.connections.get(cfg.id);
         if (current === active && !active.closing) {
-          void this.disconnectServer(cfg.id);
+          active.closing = true;
+          this.connections.delete(cfg.id);
+          void this.closeConnection(active);
           this.updateRuntime(cfg.id, { status: "error", error: msg, tools: [] });
           this.rebuildToolIndex();
           if (cfg.enabled) {
@@ -645,14 +691,23 @@ export class McpClientManager extends EventEmitter {
         { capabilities: {} },
       );
 
-      await this.withTimeoutAndAbort(
-        async () => {
-          await client.connect(transport);
-        },
-        timeoutMs,
-        signal,
-        `Connecting to stdio extension "${cfg.name}" timed out after ${timeoutMs}ms`,
-      );
+      try {
+        await this.withTimeoutAndAbort(
+          async () => {
+            await client.connect(transport);
+          },
+          timeoutMs,
+          signal,
+          `Connecting to stdio extension "${cfg.name}" timed out after ${timeoutMs}ms`,
+        );
+      } catch (err) {
+        try {
+          await transport.close();
+        } catch {
+          // ignore
+        }
+        throw err;
+      }
       return { client, transport };
     }
 

@@ -310,6 +310,27 @@ async function main() {
     report.meta.permissions = perms;
     record("macos_permissions_api", perms && typeof perms.hotkeyRegistered === "boolean" ? "PASS" : "FAIL", perms);
 
+    // Check denied/not-granted Accessibility & Screen Recording produce honest errors without crashing
+    if (perms && perms.accessibility !== "granted") {
+      const deniedNative = await api("/dispatch-tool", {
+        tool: { id: "perm_native_1", tool: "native_inspect", payload: {} },
+      });
+      const errText = String(deniedNative?.error ?? "");
+      const honestDenied =
+        deniedNative?.status === "error" &&
+        /accessibility|system settings/i.test(errText);
+      record("denied_permissions_honest_errors", honestDenied ? "PASS" : "FAIL", {
+        permissions: perms,
+        nativeInspectStatus: deniedNative?.status,
+        nativeInspectError: errText,
+      });
+    } else {
+      record("denied_permissions_honest_errors", "NOT_TESTABLE", {
+        reason: "Accessibility permission is already granted on this runner",
+        permissions: perms,
+      });
+    }
+
     await sleep(600);
     const shotHud = captureScreen("saydone-mac-hud.png");
     if (shotHud) report.screenshots.push(shotHud);

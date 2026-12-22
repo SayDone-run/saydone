@@ -223,12 +223,16 @@ describe("MCP Client Manager (real stdio server): confirm, crash, timeout, abort
       expect(timedOut?.status).toBe("error");
       expect(timedOut?.error).toMatch(/timed out/i);
 
+      const crashStart = Date.now();
       const crashed = await manager.dispatchTool({ id: "c8", tool: "mcp__fixture__crash_now", payload: {} }, { approvedByUser: true, guardrails: DEFAULT_GUARDRAILS });
+      const crashElapsedMs = Date.now() - crashStart;
       expect(crashed?.status).toBe("error");
+      expect(crashElapsedMs).toBeLessThan(1500);
       await new Promise((r) => setTimeout(r, 80));
       expect(["error", "reconnecting"]).toContain(manager.getSnapshot().servers[0].runtime.status);
 
-      await manager.connectServer("fixture");
+      // Concurrent connectServer calls (e.g. overlapping auto-reconnect + manual reconnect) must settle cleanly as connected
+      await Promise.all([manager.connectServer("fixture"), manager.connectServer("fixture")]);
       expect(manager.getSnapshot().servers[0].runtime.status).toBe("connected");
     } finally {
       delete process.env.SUPER_PRIVATE_HOST_KEY;
