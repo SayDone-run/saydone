@@ -61,7 +61,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   const showApiKeyField = activePreset.requiresKey || activePreset.id === "custom";
 
   return (
-    <div className="settings-drawer" role="region" aria-label="SayDone Settings">
+    <div className={`settings-drawer ${activeTab === "extensions" ? "settings-drawer-dark" : ""}`} role="region" aria-label="SayDone Settings">
       <div className="settings-top">
         <div className="settings-heading">
           <span className="settings-title">SayDone Control Center</span>

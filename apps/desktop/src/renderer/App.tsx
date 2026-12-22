@@ -304,6 +304,8 @@ export const App: React.FC = () => {
           onClearBrowserData={async () => {
             await window.saydone?.clearBrowserData?.();
           }}
+          initialTab={previewMode === "extensions" ? "extensions" : "general"}
+          previewExtensionsDemo={previewMode === "extensions"}
           onClose={() => setSettingsOpen(false)}
         />
       )}

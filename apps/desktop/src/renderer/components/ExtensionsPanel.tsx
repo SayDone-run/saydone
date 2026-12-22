@@ -538,7 +538,7 @@ export const ExtensionsPanel: React.FC<ExtensionsPanelProps> = ({ previewDemo })
                         )}
                         <button
                           type="button"
-                          className={`switch ${srv.enabled ? "on" : ""}`}
+                          className={`ext-switch ${srv.enabled ? "on" : ""}`}
                           onClick={() => void handleToggleServer(srv.id, !srv.enabled)}
                           aria-pressed={srv.enabled}
                           title={srv.enabled ? "Disable extension" : "Enable extension"}
@@ -810,7 +810,7 @@ export const ExtensionsPanel: React.FC<ExtensionsPanelProps> = ({ previewDemo })
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
               <Terminal size={13} /> Verified Starter Servers
             </span>
-            <span className="prov-badge">Click to inspect command</span>
+            <span className="prov-badge">5 verified</span>
           </div>
 
           <div className="ext-preset-list">
@@ -909,14 +909,14 @@ export const ExtensionsPanel: React.FC<ExtensionsPanelProps> = ({ previewDemo })
             </span>
           </div>
 
-          <div className="toggle-row">
+          <div className="ext-toggle-row">
             <div>
               <strong>Expose safe browser tools locally</strong>
               <span>127.0.0.1 only · Bearer token + Confirm Guard enforced</span>
             </div>
             <button
               type="button"
-              className={`switch ${snapshot.host.enabled ? "on" : ""}`}
+              className={`ext-switch ${snapshot.host.enabled ? "on" : ""}`}
               onClick={() => void handleToggleHost(!snapshot.host.enabled)}
               aria-pressed={snapshot.host.enabled}
             />
@@ -936,7 +936,7 @@ export const ExtensionsPanel: React.FC<ExtensionsPanelProps> = ({ previewDemo })
                 <button
                   type="button"
                   className="prov-chip"
-                  style={{ height: 24, padding: "0 8px", fontSize: 11 }}
+                  style={{ height: 24, padding: "0 8px", fontSize: 11, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 4 }}
                   onClick={() => void handleCopyToken()}
                 >
                   {copiedToken ? <Check size={11} /> : <Copy size={11} />}{" "}
@@ -945,7 +945,7 @@ export const ExtensionsPanel: React.FC<ExtensionsPanelProps> = ({ previewDemo })
                 <button
                   type="button"
                   className="prov-chip"
-                  style={{ height: 24, padding: "0 8px", fontSize: 11 }}
+                  style={{ height: 24, padding: "0 8px", fontSize: 11, whiteSpace: "nowrap" }}
                   onClick={() => void handleRegenerateToken()}
                 >
                   Rotate
