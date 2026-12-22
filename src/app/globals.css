@@ -2317,14 +2317,26 @@ a.slab:hover {
 .vpill-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
 .vpill{position:relative;display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 8px 8px 10px;border-radius:999px;background:linear-gradient(180deg,rgba(38,40,46,.72),rgba(14,15,19,.78));border:1px solid rgba(214,218,226,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 8px 24px rgba(0,0,0,.35);backdrop-filter:blur(14px) saturate(115%);-webkit-backdrop-filter:blur(14px) saturate(115%);min-width:0;transition:border-color .2s ease}
 .vpill.playing{border-color:rgba(232,235,240,.42)}
-.vpill-badge{flex:0 0 46px;width:46px;height:46px;border-radius:999px;background:#050507;border:1px solid rgba(214,218,226,.14);display:inline-flex;align-items:center;justify-content:center;position:relative;overflow:hidden;isolation:isolate;transition:border-color .3s ease,box-shadow .3s ease}
-/* Colour that flows inside the circle while the voice is speaking. */
-.vpill-badge::before,.vpill-badge::after{content:"";position:absolute;inset:-30%;border-radius:50%;opacity:0;transition:opacity .35s ease;animation:vpill-flow 2.4s linear infinite paused}
-.vpill-badge::before{background:conic-gradient(from 0deg,#ff3d81,#ff9f1c,#ffe14d,#2ee6a6,#22b8ff,#7a5cff,#ff3d81);filter:blur(5px) saturate(1.25)}
-.vpill-badge::after{background:radial-gradient(circle at 32% 30%,rgba(255,255,255,.75),transparent 34%),radial-gradient(circle at 70% 68%,rgba(122,92,255,.9),transparent 42%),radial-gradient(circle at 30% 74%,rgba(34,184,255,.85),transparent 40%);mix-blend-mode:soft-light;animation-duration:1.5s;animation-direction:reverse}
-.vpill.playing .vpill-badge{border-color:rgba(255,255,255,.5);box-shadow:0 0 18px rgba(122,92,255,.5)}
-.vpill.playing .vpill-badge::before,.vpill.playing .vpill-badge::after{opacity:1;animation-play-state:running}
-@keyframes vpill-flow{0%{transform:rotate(0) scale(1)}50%{transform:rotate(180deg) scale(1.18)}100%{transform:rotate(360deg) scale(1)}}
+.vpill-badge{flex:0 0 46px;width:46px;height:46px;border-radius:999px;background:#0b0716;border:1px solid rgba(214,218,226,.18);display:inline-flex;align-items:center;justify-content:center;position:relative;overflow:hidden;isolation:isolate;transition:border-color .3s ease,box-shadow .3s ease}
+/* Light inside the ball: dim at rest, flowing while the voice speaks. */
+.vpill-badge i{position:absolute;border-radius:50%;opacity:.5;transition:opacity .4s ease;animation:4s ease-in-out infinite paused;will-change:transform}
+.orb-blue{left:-25%;top:18%;width:150%;height:40%;background:radial-gradient(closest-side,#8fb4f2,rgba(98,140,222,.85) 45%,transparent)}
+.orb-amber{left:4%;top:38%;width:92%;height:46%;background:radial-gradient(closest-side,#f0a83c,rgba(214,92,26,.9) 52%,transparent)}
+.orb-mint{left:22%;top:58%;width:56%;height:28%;background:radial-gradient(closest-side,#a9f0dc,rgba(110,205,190,.8) 45%,transparent)}
+.vpill-badge svg{position:relative;width:100%;height:100%;opacity:.75;transition:opacity .3s ease}
+.vpill-badge path{transform-box:fill-box;transform-origin:center;transform:scaleY(.5);animation:orb-wave .7s ease-in-out infinite paused}
+.vpill.playing .vpill-badge{border-color:rgba(160,190,245,.55);box-shadow:0 0 16px rgba(98,140,222,.35),0 3px 16px rgba(230,120,40,.28)}
+.vpill.playing .vpill-badge i{opacity:1;animation-play-state:running}
+.vpill.playing .vpill-badge svg{opacity:1}
+.vpill.playing .vpill-badge path{animation-play-state:running}
+.vpill-badge .orb-blue{animation-name:orb-blue;animation-duration:2.6s}
+.vpill-badge .orb-amber{animation-name:orb-amber;animation-duration:2.1s}
+.vpill-badge .orb-mint{animation-name:orb-mint;animation-duration:1.7s}
+.vpill-badge .orb-w2{animation-duration:.52s}
+@keyframes orb-blue{0%,100%{transform:translate(-8%,0) rotate(-6deg)}50%{transform:translate(8%,-34%) rotate(8deg) scaleY(1.25)}}
+@keyframes orb-amber{0%,100%{transform:translateX(-14%) scale(1)}50%{transform:translate(14%,-12%) scale(1.12,1.3)}}
+@keyframes orb-mint{0%,100%{transform:translateX(18%) scale(.9)}50%{transform:translate(-22%,-22%) scale(1.35,1.2)}}
+@keyframes orb-wave{0%,100%{transform:scaleY(.5)}40%{transform:scaleY(1.1)}70%{transform:scaleY(.7)}}
 .vpill-mid{flex:1 1 auto;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:12px}
 .vpill-head{min-width:0}
 .vpill-name{font-size:16px;font-weight:500;letter-spacing:-.02em;color:var(--ink);margin:0;line-height:1.15}
@@ -2344,7 +2356,7 @@ a.slab:hover {
 .home-voices{padding:72px 0 8px}
 @media (max-width:900px){.vpill-grid{grid-template-columns:1fr}}
 @media (max-width:480px){.vpill-mid{grid-template-columns:minmax(0,1fr)}.vpill-wave{height:14px}.vpill-desc{display:none}.vpill-badge{flex-basis:40px;width:40px;height:40px}.vpill{gap:8px}}
-@media (prefers-reduced-motion:reduce){.vpill-wave span,.vpill.playing .vpill-wave span,.vpill-badge::before,.vpill-badge::after{animation:none}}
+@media (prefers-reduced-motion:reduce){.vpill-wave span,.vpill.playing .vpill-wave span,.vpill-badge i,.vpill-badge path{animation:none!important}}
 
 .home-voices .section-h2{margin-bottom:22px}
 .home-voices-cta{margin-top:20px;display:flex;justify-content:center}
