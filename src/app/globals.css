@@ -2314,15 +2314,23 @@ a.slab:hover {
 
 
 /* ── compact voice pills ── */
-.vpill-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
-.vpill{position:relative;display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 8px 8px 10px;border-radius:999px;background:linear-gradient(180deg,rgba(38,40,46,.72),rgba(14,15,19,.78));border:1px solid rgba(214,218,226,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 8px 24px rgba(0,0,0,.35);backdrop-filter:blur(14px) saturate(115%);-webkit-backdrop-filter:blur(14px) saturate(115%);min-width:0;transition:border-color .2s ease}
-.vpill.playing{border-color:rgba(232,235,240,.42)}
-.vpill-badge{flex:0 0 46px;width:46px;height:46px;border-radius:999px;background:#0b0716;border:1px solid rgba(214,218,226,.18);display:inline-flex;align-items:center;justify-content:center;position:relative;overflow:hidden;isolation:isolate;transition:border-color .3s ease,box-shadow .3s ease}
+/* Soft light behind the plates, so the glass has something to let through. */
+.vpill-grid{position:relative;isolation:isolate;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 18px}
+.vpill-grid::before{content:"";position:absolute;z-index:-1;inset:-40px -24px;pointer-events:none;background:radial-gradient(ellipse 46% 210px at 72% 190px,rgba(244,142,100,.85),rgba(190,88,50,.4) 48%,transparent 75%),radial-gradient(ellipse 52% 190px at 16% 480px,rgba(150,166,190,.75),rgba(84,98,122,.35) 50%,transparent 76%),radial-gradient(ellipse 30% 120px at 92% 560px,rgba(98,140,222,.55),transparent 74%);background-size:100% 700px;background-repeat:repeat-y;-webkit-mask-image:linear-gradient(transparent,#000 70px,#000 calc(100% - 70px),transparent);mask-image:linear-gradient(transparent,#000 70px,#000 calc(100% - 70px),transparent)}
+/* Clear glass frame with a dark smoky panel set into it. */
+.vpill{position:relative;isolation:isolate;display:flex;align-items:center;gap:12px;min-height:84px;padding:14px 18px;border-radius:32px;min-width:0;background:linear-gradient(135deg,rgba(255,255,255,.17),rgba(255,255,255,.05) 45%,rgba(255,255,255,.13));box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),inset 0 1px 0 rgba(255,255,255,.4),0 14px 34px rgba(0,0,0,.4);backdrop-filter:blur(5px) saturate(135%) brightness(1.12);-webkit-backdrop-filter:blur(5px) saturate(135%) brightness(1.12)}
+.vpill::before,.vpill::after{content:"";position:absolute;z-index:-1;inset:7px;border-radius:26px;pointer-events:none}
+.vpill::before{background:radial-gradient(ellipse 62% 90% at 30% -8%,rgba(150,147,166,.62),transparent 72%),radial-gradient(ellipse 40% 80% at 88% 0,rgba(132,130,150,.42),transparent 72%),#09090b;box-shadow:inset 0 1px 1px rgba(255,255,255,.28),inset 0 0 12px rgba(160,160,180,.16),0 1px 6px rgba(0,0,0,.5)}
+.vpill::after{opacity:0;transition:opacity .45s ease;background:radial-gradient(ellipse 48% 120% at 8% 60%,rgba(236,128,74,.34),transparent 74%),radial-gradient(ellipse 60% 100% at 34% -10%,rgba(143,180,242,.34),transparent 72%)}
+.vpill.playing::after{opacity:1}
+.vpill.playing{box-shadow:inset 0 0 0 1px rgba(255,255,255,.34),inset 0 1px 0 rgba(255,255,255,.6),0 14px 34px rgba(0,0,0,.4)}
+.vpill-badge{flex:0 0 52px;width:52px;height:52px;border-radius:999px;background:#0b0716;border:1px solid rgba(214,218,226,.18);display:inline-flex;align-items:center;justify-content:center;position:relative;overflow:hidden;isolation:isolate;transition:border-color .3s ease,box-shadow .3s ease}
 /* Light inside the ball: dim at rest, flowing while the voice speaks. */
 .vpill-badge i{position:absolute;border-radius:50%;opacity:.5;transition:opacity .4s ease;animation:4s ease-in-out infinite paused;will-change:transform}
 .orb-blue{left:-25%;top:18%;width:150%;height:40%;background:radial-gradient(closest-side,#8fb4f2,rgba(98,140,222,.85) 45%,transparent)}
 .orb-amber{left:4%;top:38%;width:92%;height:46%;background:radial-gradient(closest-side,#f0a83c,rgba(214,92,26,.9) 52%,transparent)}
 .orb-mint{left:22%;top:58%;width:56%;height:28%;background:radial-gradient(closest-side,#a9f0dc,rgba(110,205,190,.8) 45%,transparent)}
+.vpill-badge::after{content:"";position:absolute;z-index:2;inset:0;border-radius:50%;background:radial-gradient(ellipse 34% 13% at 34% 12%,rgba(255,255,255,.85),transparent),radial-gradient(ellipse 12% 9% at 80% 24%,rgba(255,255,255,.7),transparent),radial-gradient(ellipse 30% 9% at 62% 92%,rgba(190,215,255,.65),transparent),radial-gradient(circle,transparent 60%,rgba(150,185,245,.3) 68%,rgba(255,255,255,.12) 71%);box-shadow:inset 0 0 0 1px rgba(200,220,255,.4),inset 0 0 7px rgba(160,190,245,.45)}
 .vpill-badge svg{position:relative;width:100%;height:100%;opacity:.75;transition:opacity .3s ease}
 .vpill-badge path{transform-box:fill-box;transform-origin:center;transform:scaleY(.5);animation:orb-wave .7s ease-in-out infinite paused}
 .vpill.playing .vpill-badge{border-color:rgba(160,190,245,.55);box-shadow:0 0 16px rgba(98,140,222,.35),0 3px 16px rgba(230,120,40,.28)}
@@ -2347,26 +2355,26 @@ a.slab:hover {
 .vpill.playing .vpill-wave span{background:#E9ECF1;animation:vpill-talk .62s ease-in-out infinite}
 @keyframes vpill-rest{0%,100%{transform:scaleY(.55)}50%{transform:scaleY(.9)}}
 @keyframes vpill-talk{0%,100%{transform:scaleY(.3)}35%{transform:scaleY(1.15)}70%{transform:scaleY(.6)}}
-/* Glass language switch: both pieces are ray-traced glass, the lens glides to the chosen language. */
-.vpill-lang{position:relative;flex:0 0 80px;width:80px;height:38px;display:flex;align-items:center;justify-content:space-between;padding:0 4px;border-radius:999px;background:url(/images/glass-tray.webp) center/100% 100% no-repeat;filter:drop-shadow(0 4px 8px rgba(0,0,0,.45))}
-.vpill-lang::before{content:"";position:absolute;z-index:1;left:3px;top:4px;width:38px;height:30px;background:url(/images/glass-lens.webp) center/100% 100% no-repeat;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55));pointer-events:none;transition:transform .42s cubic-bezier(.3,1.45,.5,1)}
-.vpill-lang.ru::before{transform:translateX(36px)}
-.vpill-lang:active::before{scale:1.1 .94}
-.vpill-lang button{position:relative;width:36px;height:30px;padding:0;border:0;border-radius:999px;background:none;color:#A2A7B0;font:inherit;font-size:11px;font-weight:500;letter-spacing:.01em;cursor:pointer;transition:color .25s ease,font-size .3s ease}
+/* Faint glass pill; a small bar on a hairline marks the chosen language. */
+.vpill-lang{position:relative;flex:0 0 84px;width:84px;height:38px;display:flex;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.035));box-shadow:inset 0 0 0 1px rgba(255,255,255,.13),inset 0 1px 0 rgba(255,255,255,.16)}
+.vpill-lang::before{content:"";position:absolute;left:16px;right:16px;bottom:9px;height:1px;background:rgba(255,255,255,.2)}
+.vpill-lang::after{content:"";position:absolute;left:22px;bottom:8px;width:14px;height:3px;border-radius:1px;background:#fff;box-shadow:0 0 8px rgba(255,255,255,.55);transition:transform .38s cubic-bezier(.3,1.35,.5,1)}
+.vpill-lang.ru::after{transform:translateX(26px)}
+.vpill-lang button{position:relative;flex:1;height:100%;padding:0 0 8px;border:0;border-radius:999px;background:none;color:rgba(255,255,255,.5);font:inherit;font-size:12px;font-weight:400;letter-spacing:0;cursor:pointer;transition:color .25s ease}
+.vpill-lang button:first-child{padding-left:12px}
+.vpill-lang button:last-child{padding-right:12px}
 /* Small to look at, still easy to hit with a finger. */
-.vpill-lang button::after{content:"";position:absolute;inset:-9px 0}
-.vpill-lang button:first-child::after{left:-8px}
-.vpill-lang button:last-child::after{right:-5px}
-.vpill-lang button:hover{color:var(--ink)}
-/* The lens enlarges the letters under it. */
-.vpill-lang button.on{color:#fff;font-size:12.5px;font-weight:600}
-@media (prefers-reduced-motion:reduce){.vpill-lang::before{transition:none}}
+.vpill-lang button::after{content:"";position:absolute;inset:-5px 0}
+.vpill-lang button:hover,.vpill-lang button.on{color:#fff}
+@media (prefers-reduced-motion:reduce){.vpill-lang::after{transition:none}}
 .vpill-play{flex:0 0 48px;width:48px;height:48px;border-radius:999px;border:0;background:#F5F6F8;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .14s ease}
 .vpill-play:hover{transform:scale(1.04)}
 .vpill-play:focus-visible,.vpill-lang button:focus-visible{outline:2px solid #F5F6F8;outline-offset:2px}
 .home-voices{padding:72px 0 8px}
 @media (max-width:900px){.vpill-grid{grid-template-columns:1fr}}
-@media (max-width:480px){.vpill-mid{grid-template-columns:minmax(0,1fr)}.vpill-wave{height:14px}.vpill-desc{display:none}.vpill-badge{flex-basis:40px;width:40px;height:40px}.vpill{gap:8px}}
+/* On wide screens the light fades out before the edge of the list. */
+@media (min-width:901px){.vpill-grid::before{inset:-40px -60px;background-image:radial-gradient(ellipse 38% 210px at 70% 190px,rgba(244,142,100,.85),rgba(190,88,50,.4) 48%,transparent 75%),radial-gradient(ellipse 34% 200px at 27% 480px,rgba(150,166,190,.75),rgba(84,98,122,.35) 50%,transparent 76%),radial-gradient(ellipse 22% 130px at 82% 560px,rgba(98,140,222,.6),transparent 74%)}.vpill-desc{color:#9297A1}}
+@media (max-width:480px){.vpill-mid{grid-template-columns:minmax(0,1fr)}.vpill-wave{height:14px}.vpill-desc{display:none}.vpill-badge{flex-basis:50px;width:50px;height:50px}.vpill{gap:11px;padding:14px 16px}.vpill-play{flex-basis:44px;width:44px;height:44px}}
 @media (prefers-reduced-motion:reduce){.vpill-wave span,.vpill.playing .vpill-wave span,.vpill-badge i,.vpill-badge path{animation:none!important}}
 
 .home-voices .section-h2{margin-bottom:22px}
