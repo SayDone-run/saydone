@@ -2,10 +2,14 @@ import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import {
+  AlignmentType,
+  BorderStyle,
   Document,
   HeadingLevel,
+  LineRuleType,
   Packer,
   Paragraph,
+  ShadingType,
   Table,
   TableCell,
   TableRow,
@@ -140,28 +144,63 @@ function tryComputeSimpleFormulaResult(ws: ExcelJS.Worksheet, formula: string): 
 }
 
 /** Turns **bold** marks into bold text. */
-function boldRuns(line: string, bold = false): TextRun[] {
-  return line.split(/\*\*(.+?)\*\*/).flatMap((text, i) => (text ? [new TextRun({ text, bold: bold || i % 2 === 1 })] : []));
+function boldRuns(line: string, bold = false, color?: string): TextRun[] {
+  return line.split(/\*\*(.+?)\*\*/).flatMap((text, i) => (text ? [new TextRun({ text, bold: bold || i % 2 === 1, ...(color ? { color } : {}) })] : []));
 }
 
+const INK = "1F2937";
+const ACCENT = "1F3A6E";
+const RULE = { style: BorderStyle.SINGLE, size: 6, color: "D5DAE3" };
+const NO_RULE = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
+
+/** Numbers and sums of money ("1,200", "40 EUR", "€ 480"): they stand on the right of a column. */
+const isAmount = (v: unknown) => /\d/.test(String(v)) && /^[\s\d.,%+\-−€$£₽₴]*(?:[A-Z]{3}|euros?|hours?|h)?[\s\d.,€$£₽₴]*$/i.test(String(v ?? "").replace(/\*\*/g, ""));
+/** The closing row of an invoice or a budget. */
+const isTotalRow = (cells: unknown[]) => /^\W*(grand total|total|sum|итого|всего|разом|усього|gesamt|summe|suma|totale)(?!\p{L})/iu.test(String(cells.find((c) => String(c ?? "").trim()) ?? ""));
+
 function wordTable(rows: unknown[][], header: boolean): Table {
-  const margins = { top: 80, bottom: 80, left: 120, right: 120 };
+  const columns = Math.max(...rows.map((r) => r.length));
+  const body = header ? rows.slice(1) : rows;
+  const right = Array.from({ length: columns }, (_, c) => {
+    const filled = body.map((r) => r[c]).filter((v) => String(v ?? "").trim());
+    return c > 0 && filled.length > 0 && filled.every(isAmount);
+  });
   return new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
-    rows: rows.map(
-      (cells, i) =>
-        new TableRow({
-          children: cells.map(
-            (cell) =>
-              new TableCell({
-                margins,
-                children: [new Paragraph({ children: boldRuns(cell === null || cell === undefined ? "" : String(cell), header && i === 0) })],
+    borders: { top: NO_RULE, left: NO_RULE, right: NO_RULE, bottom: RULE, insideHorizontal: RULE, insideVertical: NO_RULE },
+    rows: rows.map((cells, i) => {
+      const head = header && i === 0;
+      const total = !head && i === rows.length - 1 && isTotalRow(cells);
+      return new TableRow({
+        tableHeader: head,
+        cantSplit: true,
+        children: Array.from({ length: columns }, (_, c) => {
+          const text = String(cells[c] ?? "");
+          return new TableCell({
+            margins: { top: 110, bottom: 110, left: 150, right: 150 },
+            ...(head || total ? { shading: { type: ShadingType.CLEAR, color: "auto", fill: head ? ACCENT : "EEF2F9" } } : {}),
+            children: [
+              new Paragraph({
+                alignment: right[c] ? AlignmentType.RIGHT : AlignmentType.LEFT,
+                spacing: { before: 0, after: 0 },
+                children: boldRuns(text, head || total, head ? "FFFFFF" : undefined),
               }),
-          ),
+            ],
+          });
         }),
-    ),
+      });
+    }),
   });
 }
+
+const DOC_STYLES = {
+  default: {
+    document: { run: { font: "Calibri", size: 22, color: INK }, paragraph: { spacing: { line: 288, lineRule: LineRuleType.AUTO, after: 120 } } },
+    heading1: { run: { font: "Calibri", size: 44, bold: true, color: ACCENT }, paragraph: { spacing: { before: 0, after: 200, line: 240, lineRule: LineRuleType.AUTO } } },
+    heading2: { run: { font: "Calibri", size: 28, bold: true, color: ACCENT }, paragraph: { spacing: { before: 280, after: 100, line: 240, lineRule: LineRuleType.AUTO }, keepNext: true } },
+    heading3: { run: { font: "Calibri", size: 24, bold: true, color: INK }, paragraph: { spacing: { before: 200, after: 80, line: 240, lineRule: LineRuleType.AUTO }, keepNext: true } },
+  },
+};
 
 async function createDocxFile(resolvedPath: string, payload: CreateDocumentPayload): Promise<void> {
   const children: Array<Paragraph | Table> = [];
@@ -171,7 +210,6 @@ async function createDocxFile(resolvedPath: string, payload: CreateDocumentPaylo
       new Paragraph({
         text: payload.title,
         heading: HeadingLevel.HEADING_1,
-        spacing: { after: 200 },
       }),
     );
   }
@@ -184,7 +222,7 @@ async function createDocxFile(resolvedPath: string, payload: CreateDocumentPaylo
           : h.level === 3
             ? HeadingLevel.HEADING_3
             : HeadingLevel.HEADING_1;
-      children.push(new Paragraph({ text: h.text, heading: level, spacing: { before: 160, after: 120 } }));
+      children.push(new Paragraph({ text: h.text, heading: level }));
     }
   }
 
@@ -207,11 +245,14 @@ async function createDocxFile(resolvedPath: string, payload: CreateDocumentPaylo
       i = end - 1;
       continue;
     }
+    // The gaps between paragraphs come from the style, so empty lines are not needed.
+    if (!line.trim()) continue;
     const heading = /^(#{1,3})\s+(.+)$/.exec(line);
+    const bullet = heading ? null : /^\s*[-*•]\s+(.+)$/.exec(line);
     children.push(
       new Paragraph({
-        children: boldRuns(heading ? heading[2] : line),
-        spacing: { after: 120 },
+        children: boldRuns(heading?.[2] ?? bullet?.[1] ?? line),
+        ...(bullet ? { bullet: { level: 0 }, spacing: { after: 60 } } : {}),
         ...(heading ? { heading: [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3][heading[1].length - 1] } : {}),
       }),
     );
@@ -227,7 +268,8 @@ async function createDocxFile(resolvedPath: string, payload: CreateDocumentPaylo
   }
 
   const doc = new Document({
-    sections: [{ children }],
+    styles: DOC_STYLES,
+    sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1300, bottom: 1300, left: 1300, right: 1300 } } }, children }],
   });
 
   const buffer = await Packer.toBuffer(doc);
@@ -307,7 +349,44 @@ async function createXlsxFile(resolvedPath: string, payload: CreateDocumentPaylo
     }),
   );
 
+  styleSheet(ws);
   await wb.xlsx.writeFile(resolvedPath);
+}
+
+/** Header colour, column widths, right-aligned numbers and a marked total, as a person would do it. */
+function styleSheet(ws: ExcelJS.Worksheet): void {
+  const last = ws.rowCount;
+  if (last < 2) return;
+  const fill = (argb: string): ExcelJS.Fill => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
+  const first = ws.getRow(1);
+  const header = first.font?.bold === true || (first.actualCellCount > 1 && Array.isArray(first.values) && first.values.every((v) => v === undefined || (typeof v === "string" && !/^\d/.test(v))));
+  ws.eachRow((row, n) => {
+    const head = header && n === 1;
+    const total = n === last && isTotalRow(Array.isArray(row.values) ? row.values.slice(1) : []);
+    row.height = head ? 24 : 20;
+    row.eachCell({ includeEmpty: false }, (cell) => {
+      const v = cell.value;
+      const isNumber = typeof v === "number" || (v !== null && typeof v === "object" && "formula" in v);
+      cell.font = { name: "Calibri", size: 11, bold: head || total, color: { argb: head ? "FFFFFFFF" : `FF${INK}` } };
+      cell.alignment = { vertical: "middle", horizontal: isNumber ? "right" : undefined, indent: isNumber ? 0 : 1 };
+      cell.border = { bottom: { style: "thin", color: { argb: "FFD5DAE3" } } };
+      if (head) cell.fill = fill(`FF${ACCENT}`);
+      else if (total) cell.fill = fill("FFEEF2F9");
+      if (isNumber && !cell.numFmt) cell.numFmt = "#,##0.##";
+    });
+  });
+  for (let c = 1; c <= ws.columnCount; c++) {
+    const column = ws.getColumn(c);
+    let longest = 0;
+    let numbers = false;
+    column.eachCell((cell) => {
+      longest = Math.max(longest, String(cell.text ?? "").length);
+      if (Number(cell.row) > 1 && cell.alignment?.horizontal === "right") numbers = true;
+    });
+    column.width = Math.min(48, Math.max(12, longest + 6));
+    if (numbers && header) ws.getCell(1, c).alignment = { vertical: "middle", horizontal: "right" };
+  }
+  if (header) ws.views = [{ state: "frozen", ySplit: 1 }];
 }
 
 async function createSimplePdfFile(resolvedPath: string, payload: CreateDocumentPayload): Promise<{ unicodeFontUsed: boolean }> {

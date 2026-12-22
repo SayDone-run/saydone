@@ -68,7 +68,7 @@ export const FILE_DOCUMENT_TOOLS: ToolDefinition[] = [
       properties: {
         path: { type: "string", description: "Full destination path with extension (.txt, .md, .csv, .docx, .xlsx, .pdf)" },
         title: { type: "string", description: "Optional document title (used in .docx, .pdf, .md, .txt)" },
-        content: { type: "string", description: "Plain text body (for .txt, .md, .docx, .pdf, .csv)" },
+        content: { type: "string", description: "Text body. In .docx, lines written as ## Heading, - item, **bold** and | a | b | tables become real Word headings, lists and tables" },
         paragraphs: {
           type: "array",
           items: { type: "string" },

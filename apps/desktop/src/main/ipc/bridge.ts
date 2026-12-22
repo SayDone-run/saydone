@@ -773,7 +773,11 @@ export class DesktopIpcBridge {
     const signal = this.pipeline.createTurnAbortSignal();
     const tts = new SystemTtsAdapter({ openAiApiKey: this.decryptApiKey("openai") });
     const question = spokenConfirmQuestion(command, action.target, action.risk === "critical");
-    const out = await tts.speak(question, this.settings.voiceSlug, signal).catch(() => null);
+    const [out] = await Promise.all([
+      tts.speak(question, this.settings.voiceSlug, signal).catch(() => null),
+      // Without a system voice this returns at once, and the window, still busy with the command, would miss the call to listen.
+      new Promise((resolve) => setTimeout(resolve, 400)),
+    ]);
     if (!signal.aborted) this.pipeline.awaitSpokenAnswer(action.id, out?.audioBase64 ?? null);
   }
 
@@ -956,6 +960,9 @@ export class DesktopIpcBridge {
 
     const apiKey = this.decryptApiKey(this.settings.provider.provider);
 
+    const openPage = await this.browserEngine.openPageUrl();
+    if (signal.aborted) return this.pipeline.getSnapshot();
+
     try {
       const turn = await runAgentTurn({
         llm: {
@@ -965,6 +972,7 @@ export class DesktopIpcBridge {
           messages: [{ role: "user", content: text }],
           systemNote: [
             this.dryRunCtrl.isEnabled() ? DRY_RUN_SYSTEM_NOTE : "",
+            openPage ? `Open in the browser now: ${JSON.stringify(openPage.split(/[?#]/)[0].slice(0, 200))}. "Here", "this page", "this site" and "this shop" mean it: work there with browser_form_read or browser_snapshot, do not go to another address.` : "",
             this.memoryStore.buildPromptContext(),
             this.businessManager.buildSystemPromptNote() ?? "",
           ].filter(Boolean).join("\n\n") || undefined,

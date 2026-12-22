@@ -385,7 +385,7 @@ export function buildSystemPrompt(toneMode: ToneMode): string {
     "To type into the program that is already open, call native_type with only the text. To open a program, call app_focus.",
     "Prefer Tier 1 native OS APIs and Tier 2 filesystem/browser tools before falling back to Tier 3 Smart Screen Vision.",
     "Browser workflow: use browser_navigate to open a URL, browser_snapshot to inspect interactive elements before clicking or typing by description, browser_click / browser_type to interact, browser_scroll to scroll, and browser_read_page to read or summarize a page.",
-    "Web forms: call browser_form_read, then browser_form_fill once with every value the user gave. Never invent a value: ask for missing required ones. Tell the user which fields were not accepted, and leave agreement ticks and the final submit to them.",
+    "Web forms: call browser_form_read, then browser_form_fill once with every value the user gave. Never invent a value: ask for missing required ones. Tell the user which fields were not accepted, and leave agreement ticks to them. Press the final button only if the user asked for the finished thing (to send, to create the account); the app then asks them to approve.",
     "A long message can hold a story around the request. Find what the user asks for and do all of it; put only what they asked for into documents and messages, never the story itself.",
     "Never read, enter, or interact with password, PIN, credit card, CVV, or OTP/2FA fields.",
     "Never execute external sends, form submissions, file deletions, purchases, payments, or destructive shell commands without the Confirm safety gate.",

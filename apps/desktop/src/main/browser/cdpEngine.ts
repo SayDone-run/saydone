@@ -1007,6 +1007,13 @@ export class CdpBrowserEngine {
     return (await this.evaluate<string>("window.location.href")) ?? "";
   }
 
+  /** Address of the page the assistant's browser shows now; never starts a browser. */
+  public async openPageUrl(): Promise<string | null> {
+    if (!this.transport) return null;
+    const url = await Promise.race([this.getCurrentUrl().catch(() => ""), sleep(800).then(() => "")]);
+    return /^https?:/i.test(url) && !checkSensitiveUrl(url).blocked ? url : null;
+  }
+
   private async assertSafeCurrentPage(): Promise<string> {
     const url = await this.getCurrentUrl();
     if (url === "about:blank") return url;
@@ -1619,6 +1626,7 @@ export class CdpBrowserEngine {
       actionLabel: `Scrolling ${direction}`,
       state: "acting",
       elementTag: "page",
+      hidden: true,
       timestamp: Date.now(),
     });
 
@@ -1704,6 +1712,8 @@ export class CdpBrowserEngine {
       actionLabel: `Reading "${(data.title || "page").slice(0, 36)}"`,
       state: "thinking",
       elementTag: "document",
+      // The whole page is meant, so a frame around a part of it would mislead.
+      hidden: true,
       timestamp: Date.now(),
     });
 
