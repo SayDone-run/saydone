@@ -3,6 +3,7 @@ import {
   BrowserWindow,
   desktopCapturer,
   ipcMain,
+  screen,
   safeStorage,
   systemPreferences,
 } from "electron";
@@ -64,6 +65,7 @@ export class DesktopIpcBridge {
     this.overlayManager?.setEnabled(this.settings.followActiveTarget);
 
     this.browserEngine = new CdpBrowserEngine({
+      getDisplayScale: (sx, sy) => screen.getDisplayNearestPoint({ x: Math.round(sx), y: Math.round(sy) }).scaleFactor,
       onTargetHighlight: (payload) => {
         if (this.settings.followActiveTarget) {
           this.overlayManager?.highlight(payload);

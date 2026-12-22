@@ -33,8 +33,7 @@ export function OrbitCoreSection() {
         <div className="orbit-stage">
           <OrbitCoreCanvas state={active} className="orbit-canvas" label={"Orbit Core companion: " + cur.name} />
           <div className="orbit-status" aria-live="polite">
-            <span className="orbit-dot" style={{ background: cur.color, boxShadow: "0 0 6px " + cur.color }} />
-            <span>{cur.name}</span>
+            <span className="orbit-status-word">{cur.name}</span>
             {auto && <span className="orbit-auto">· auto preview</span>}
           </div>
         </div>
@@ -51,7 +50,6 @@ export function OrbitCoreSection() {
                   aria-pressed={s.key === active}
                   onClick={() => { setAuto(false); setActive(s.key); }}
                 >
-                  <span className="orbit-dot" style={{ background: s.color, boxShadow: s.key === active ? "0 0 6px " + s.color : "none" }} />
                   <span className="orbit-state-text">
                     <span className="orbit-state-name">{s.name}</span>
                     <span className="orbit-state-desc">{s.desc}</span>

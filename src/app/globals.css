@@ -1117,15 +1117,16 @@ a.slab:hover {
 .orbit-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 64px; align-items: center; }
 .orbit-stage { display: flex; flex-direction: column; align-items: center; gap: 18px; }
 .orbit-canvas { width: 100%; max-width: 560px; aspect-ratio: 1 / 1; display: block; }
-.orbit-status { display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px; border: 1px solid var(--hairline); border-radius: 999px; font-size: 13px; letter-spacing: 0.04em; color: var(--ink); background: rgba(255,255,255,0.03); }
-.orbit-auto { color: var(--ink-3); }
-.orbit-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; display: inline-block; }
+.orbit-status { display: inline-flex; align-items: baseline; gap: 8px; font-size: 15px; font-weight: 400; letter-spacing: -0.015em; color: var(--ink-2); }
+.orbit-status-word { color: transparent; background: linear-gradient(100deg, #989DA6 0%, #989DA6 35%, #F5F6F8 50%, #989DA6 65%, #989DA6 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; animation: orbit-word-shimmer 3.8s linear infinite; }
+@keyframes orbit-word-shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+@media (prefers-reduced-motion: reduce) { .orbit-status-word { animation: none; color: #E4E6EA; background: none; } }
+.orbit-auto { color: var(--ink-3); font-size: 13px; }
 .orbit-kicker { font-size: 12px; letter-spacing: 0.18em; color: var(--ink-2); margin: 0 0 16px; }
 .orbit-title { font-size: clamp(34px, 4.2vw, 56px); line-height: 1.12; letter-spacing: -0.02em; margin: 0 0 16px; padding-bottom: 0.08em; color: var(--ink); }
 .orbit-sub { color: var(--ink-2); font-size: 17px; line-height: 1.55; margin: 0 0 32px; max-width: 520px; }
 .orbit-states { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .orbit-state { width: 100%; display: flex; align-items: flex-start; gap: 14px; text-align: left; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--hairline-soft); background: rgba(255,255,255,0.015); color: var(--ink); cursor: pointer; font: inherit; transition: border-color .25s, background .25s; }
-.orbit-state .orbit-dot { margin-top: 7px; }
 .orbit-state:hover { border-color: var(--hairline); }
 .orbit-state.is-active { border-color: rgba(255,255,255,0.22); background: rgba(255,255,255,0.05); }
 .orbit-state:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
@@ -1140,7 +1141,6 @@ a.slab:hover {
   .orbit-sub { font-size: 15px; margin-bottom: 18px; }
   .orbit-states { grid-template-columns: 1fr 1fr; gap: 6px; }
   .orbit-state { padding: 10px 10px; gap: 8px; border-radius: 12px; }
-  .orbit-state .orbit-dot { margin-top: 6px; }
   .orbit-state-name { font-size: 14px; }
   .orbit-state-desc { font-size: 12px; }
 }
@@ -2016,14 +2016,10 @@ a.slab:hover {
 
 /* monochrome shimmer polish */
 .demo-stage, .dc-finder, .dc-browser, .dd-route-card { border-color: transparent !important; background: linear-gradient(#08080A,#08080A) padding-box, linear-gradient(135deg, rgba(255,255,255,0.22), rgba(255,255,255,0.05) 50%, rgba(255,255,255,0.16)) border-box !important; }
-.orbit-dot { background: radial-gradient(circle at 35% 30%, #fff, #b9bec6 55%, #5d6168) !important; box-shadow: none !important; }
-.orbit-state.is-active .orbit-dot, .orbit-status .orbit-dot { box-shadow: 0 0 0 3px rgba(255,255,255,0.10), 0 0 10px rgba(255,255,255,0.55) !important; animation: sd-mono-pulse 2.4s ease-in-out infinite; }
-.orbit-state:not(.is-active) .orbit-dot { opacity: .45; }
 .orbit-state.is-active { border-color: transparent; background: linear-gradient(rgba(16,16,19,1),rgba(16,16,19,1)) padding-box, linear-gradient(135deg, rgba(255,255,255,0.4), rgba(255,255,255,0.06) 50%, rgba(255,255,255,0.3)) border-box; }
 @keyframes sd-mono-pulse { 50% { opacity: .55; } }
 .hiw-band, .demos-band { position: relative; isolation: isolate; }
 .hiw-band::before, .demos-band::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(700px 360px at 50% 30%, rgba(232,236,242,0.07), transparent 70%), radial-gradient(0.55px 0.55px at 50% 50%, rgba(255,255,255,0.085) 0.5px, transparent 0.85px) 0 0/10px 10px; }
-@media (prefers-reduced-motion: reduce) { .orbit-dot { animation: none !important; } }
 
 /* Home FAQ accordion */
 .home-faq .hfaq-list{max-width:820px;margin-top:28px;border-top:1px solid rgba(255,255,255,.1)}

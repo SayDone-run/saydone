@@ -20,10 +20,10 @@ describe("Orbit Core Target Follower Overlay State", () => {
 
     expect(ok).toBe(true);
     expect(store.getState().activeTarget).toMatchObject({
-      x: 121,
-      y: 240,
-      width: 300,
-      height: 45,
+      x: 120.6,
+      y: 240.2,
+      width: 300.4,
+      height: 44.8,
       actionLabel: 'Clicking "Search"',
       state: "acting",
     });

@@ -50,10 +50,6 @@ export class OverlayStateStore {
     }
     const normalized: TargetHighlightPayload = {
       ...payload,
-      x: Math.round(payload.x),
-      y: Math.round(payload.y),
-      width: Math.max(12, Math.round(payload.width)),
-      height: Math.max(12, Math.round(payload.height)),
       timestamp: payload.timestamp ?? Date.now(),
     };
     this.activeTarget = normalized;

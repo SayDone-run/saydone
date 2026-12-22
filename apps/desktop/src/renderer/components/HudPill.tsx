@@ -12,11 +12,13 @@ const STATE_META: Record<OrbitState, { label: string; color: string }> = {
   done: { label: "Done", color: "#F5F5F7" },
 };
 
+const LIVE_STATES = new Set<OrbitState>(["listening", "thinking", "acting"]);
+
 const TIER_LABELS: Record<string, string> = {
-  tier1_native_api: "Tier 1 · Native OS",
-  tier2_fs_browser: "Tier 2 · FS & Browser",
-  tier3_screen_vision: "Tier 3 · Smart Vision",
-  tier4_confirm_guard: "Tier 4 · Confirm Gate",
+  tier1_native_api: "Native OS",
+  tier2_fs_browser: "Files & browser",
+  tier3_screen_vision: "Smart Vision",
+  tier4_confirm_guard: "Needs your OK",
 };
 
 interface HudPillProps {
@@ -47,15 +49,14 @@ export const HudPill: React.FC<HudPillProps> = ({
 
       <div className="hud-center">
         <div className="hud-meta-row">
-          <span className="state-pill">
-            <span className="state-dot" style={{ background: meta.color }} />
+          <span
+            className={`hud-state${LIVE_STATES.has(session.state) ? " is-live" : ""}`}
+            aria-live="polite"
+          >
             {meta.label}
           </span>
-          <span className="barge-badge">
-            Barge-in {session.bargeInLatencyMs}ms
-          </span>
-          <span className="tier-chip">
-            {session.activeTier ? TIER_LABELS[session.activeTier] : `${voiceName} · 48kHz`}
+          <span className="hud-detail">
+            {session.activeTier ? TIER_LABELS[session.activeTier] : voiceName}
           </span>
         </div>
 
@@ -81,8 +82,8 @@ export const HudPill: React.FC<HudPillProps> = ({
               />
             ))}
           </div>
-          <span style={{ fontSize: 11, color: "var(--ink-3)" }}>
-            {session.assistantReply || "Native OS APIs active · Zero cursor hijack"}
+          <span className="hud-helper">
+            {session.assistantReply || "Ready when you are"}
           </span>
         </div>
       </div>

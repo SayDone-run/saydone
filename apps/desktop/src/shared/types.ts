@@ -84,6 +84,13 @@ export interface TargetHighlightPayload {
   state: OrbitState;
   elementTag?: string;
   timestamp?: number;
+  /** Element's own corner radius in screen DIP. */
+  radius?: number;
+  /** Live position update for the current target (no glide animation). */
+  tracking?: boolean;
+  /** Bounds cannot be trusted right now: hide the outline. */
+  hidden?: boolean;
+  hideReason?: string;
 }
 
 export interface BoundingBox {

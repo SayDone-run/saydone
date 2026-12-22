@@ -9,6 +9,7 @@ import type {
   BrowserSnapshotElement,
   TargetHighlightPayload,
 } from "../../shared/types";
+import { outlineVisibility, pageZoom, toScreenRect, type Rect } from "../../shared/targetGeometry";
 
 export type ChromiumBrowserName =
   | "Chrome"
@@ -37,6 +38,7 @@ export interface WindowMetrics {
   outerHeight: number;
   innerWidth: number;
   innerHeight: number;
+  devicePixelRatio?: number;
 }
 
 export interface PasswordFieldDescriptor {
@@ -57,6 +59,8 @@ export interface CdpEngineOptions {
   windowBounds?: { x: number; y: number; width: number; height: number };
   onTargetHighlight?: (payload: TargetHighlightPayload) => void;
   onTargetClear?: () => void;
+  /** Scale factor of the display showing the browser window (DIP -> device px). */
+  getDisplayScale?: (screenX: number, screenY: number) => number;
 }
 
 const BROWSER_CANDIDATES_BY_PLATFORM: Record<
@@ -350,15 +354,9 @@ export function isPasswordFieldDescriptor(el: PasswordFieldDescriptor): boolean 
 export function viewportToScreenBbox(
   viewportRect: BoundingBox,
   metrics: WindowMetrics,
+  displayScale = 1,
 ): BoundingBox {
-  const chromeLeft = Math.max(0, Math.round((metrics.outerWidth - metrics.innerWidth) / 2));
-  const chromeTop = Math.max(0, Math.round(metrics.outerHeight - metrics.innerHeight));
-  return {
-    x: Math.round(metrics.screenX + chromeLeft + viewportRect.x),
-    y: Math.round(metrics.screenY + chromeTop + viewportRect.y),
-    width: Math.max(1, Math.round(viewportRect.width)),
-    height: Math.max(1, Math.round(viewportRect.height)),
-  };
+  return toScreenRect(viewportRect, metrics, displayScale);
 }
 
 interface CdpTransport {
@@ -527,6 +525,102 @@ async function connectCdpWebSocket(wsUrl: string): Promise<CdpTransport> {
   });
 }
 
+export interface TrackSample {
+  connected: boolean;
+  href: string;
+  rect: Rect | null;
+  visibleRect: Rect | null;
+  radius: number;
+  metrics: WindowMetrics | null;
+}
+
+/** In-page: find a selector in the document, open shadow roots and same-origin iframes. */
+const DEEP_QUERY_FN = String.raw`function (sel) {
+  const search = (root, frames) => {
+    let el = null;
+    try { el = root.querySelector(sel); } catch (e) { return null; }
+    if (el) return { el, frames };
+    for (const n of root.querySelectorAll('*')) {
+      if (n.shadowRoot) { const r = search(n.shadowRoot, frames); if (r) return r; }
+      if (n.tagName === 'IFRAME') {
+        let doc = null;
+        try { doc = n.contentDocument; } catch (e) { doc = null; }
+        if (doc) { const r = search(doc, frames.concat([n])); if (r) return r; }
+      }
+    }
+    return null;
+  };
+  return search(document, []);
+}`;
+
+/** In-page: bounds in top-level viewport CSS px, visible part after scroll/iframe clipping, radius, metrics. */
+const MEASURE_FN = String.raw`function (t) {
+  // innerWidth/innerHeight are rounded CSS px; at page zoom that rounding shifts the outline.
+  // visualViewport gives the fractional size; add back any scrollbar it excludes.
+  const de = document.documentElement, vv = window.visualViewport;
+  const vw = vv ? vv.width * vv.scale + (window.innerWidth - de.clientWidth) : window.innerWidth;
+  const vh = vv ? vv.height * vv.scale + (window.innerHeight - de.clientHeight) : window.innerHeight;
+  const metrics = {
+    screenX: window.screenX || window.screenLeft || 0,
+    screenY: window.screenY || window.screenTop || 0,
+    outerWidth: window.outerWidth || vw, outerHeight: window.outerHeight || vh,
+    innerWidth: vw, innerHeight: vh,
+    devicePixelRatio: window.devicePixelRatio || 1,
+  };
+  const dead = { connected: false, href: location.href, rect: null, visibleRect: null, radius: 0, metrics };
+  const el = t && t.el;
+  if (!el || !el.isConnected) return dead;
+  let clip = { l: -Infinity, t: -Infinity, r: Infinity, b: Infinity };
+  const clipTo = (l, tp, rr, bb) => { clip = { l: Math.max(clip.l, l), t: Math.max(clip.t, tp), r: Math.min(clip.r, rr), b: Math.min(clip.b, bb) }; };
+  const up = (n) => n.parentElement || (n.getRootNode && n.getRootNode() instanceof ShadowRoot ? n.getRootNode().host : null);
+  const clipAncestors = (node, ox, oy) => {
+    for (let p = up(node); p; p = up(p)) {
+      const cs = p.ownerDocument.defaultView.getComputedStyle(p);
+      if (/(auto|scroll|hidden|clip)/.test(cs.overflowX + ' ' + cs.overflowY) && p !== p.ownerDocument.documentElement && p !== p.ownerDocument.body) {
+        const pr = p.getBoundingClientRect();
+        const l = ox + pr.left + p.clientLeft, tp = oy + pr.top + p.clientTop;
+        clipTo(l, tp, l + p.clientWidth, tp + p.clientHeight);
+      }
+    }
+  };
+  let ox = 0, oy = 0;
+  for (const f of (t.frames || [])) {
+    if (!f.isConnected) return dead;
+    clipAncestors(f, ox, oy);
+    const fr = f.getBoundingClientRect();
+    const fcs = f.ownerDocument.defaultView.getComputedStyle(f);
+    const fx = ox + fr.left + f.clientLeft + parseFloat(fcs.paddingLeft || '0');
+    const fy = oy + fr.top + f.clientTop + parseFloat(fcs.paddingTop || '0');
+    clipTo(fx, fy, fx + f.contentWindow.innerWidth, fy + f.contentWindow.innerHeight);
+    ox = fx; oy = fy;
+  }
+  clipAncestors(el, ox, oy);
+  const r = el.getBoundingClientRect();
+  const x = r.left + ox, y = r.top + oy, w = r.width, h = r.height;
+  clipTo(0, 0, vw, vh);
+  const vl = Math.max(x, clip.l), vt = Math.max(y, clip.t), vr = Math.min(x + w, clip.r), vb = Math.min(y + h, clip.b);
+  const visibleRect = { x: vl, y: vt, width: Math.max(0, vr - vl), height: Math.max(0, vb - vt) };
+  const rad = parseFloat(el.ownerDocument.defaultView.getComputedStyle(el).borderTopLeftRadius) || 0;
+  return { connected: true, href: location.href, rect: { x, y, width: w, height: h }, visibleRect, radius: Math.min(rad, Math.min(w, h) / 2), metrics };
+}`;
+
+/** In-page: rAF loop only while an action runs; reports on change (+200ms heartbeat); stopped by __sdTrackStop. */
+const TRACKER_FN = String.raw`function (measure) {
+  if (window.__sdTrackStop) window.__sdTrackStop();
+  let alive = true, last = '', lastSent = 0;
+  const tick = (now) => {
+    if (!alive) return;
+    const key = JSON.stringify(measure(window.__sdTarget));
+    if (key !== last || now - lastSent > 200) {
+      last = key; lastSent = now;
+      try { window.__sdTrackReport(key); } catch (e) {}
+    }
+    requestAnimationFrame(tick);
+  };
+  window.__sdTrackStop = () => { alive = false; window.__sdTrackStop = null; };
+  requestAnimationFrame(tick);
+}`;
+
 function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }
@@ -550,6 +644,7 @@ const SNAPSHOT_SCRIPT = `(() => {
     outerHeight: window.outerHeight || vh,
     innerWidth: vw,
     innerHeight: vh,
+    devicePixelRatio: window.devicePixelRatio || 1,
   };
 
   const makeSelector = (el) => {
@@ -642,6 +737,12 @@ export class CdpBrowserEngine {
   private windowBounds: { x: number; y: number; width: number; height: number };
   private onTargetHighlight?: (payload: TargetHighlightPayload) => void;
   private onTargetClear?: () => void;
+  private getDisplayScale?: (screenX: number, screenY: number) => number;
+  private tracking: { label: string; tag: string; lastAt: number; timer: ReturnType<typeof setInterval> | null } | null = null;
+  private bindingReady = false;
+  private persistent = new Map<string, Set<(params: Record<string, unknown>) => void>>();
+  /** Linger after an action before the live outline stops (ms). */
+  public trackingLingerMs = 500;
 
   private transport: CdpTransport | null = null;
   private spawnedProcess: ChildProcess | null = null;
@@ -661,6 +762,7 @@ export class CdpBrowserEngine {
     this.windowBounds = options?.windowBounds ?? { x: 0, y: 0, width: 1280, height: 720 };
     this.onTargetHighlight = options?.onTargetHighlight;
     this.onTargetClear = options?.onTargetClear;
+    this.getDisplayScale = options?.getDisplayScale;
   }
 
   public setHighlightHandlers(handlers: {
@@ -783,6 +885,8 @@ export class CdpBrowserEngine {
           entry.resolve(msg.result);
         }
       } else if (msg.method) {
+        const always = this.persistent.get(msg.method);
+        if (always) for (const cb of always) cb(msg.params ?? {});
         const listeners = this.eventListeners.get(msg.method);
         if (listeners) {
           for (const cb of listeners) cb(msg.params ?? {});
@@ -929,7 +1033,7 @@ export class CdpBrowserEngine {
         type: el.type,
         isPassword,
         viewportBbox: el.viewportBbox,
-        bbox: viewportToScreenBbox(el.viewportBbox, raw.metrics),
+        bbox: viewportToScreenBbox(el.viewportBbox, raw.metrics, this.displayScaleFor(raw.metrics)),
       };
     });
 
@@ -944,6 +1048,7 @@ export class CdpBrowserEngine {
     isPassword: boolean;
     viewportBbox: BoundingBox;
     bbox: BoundingBox;
+    radius: number;
   }> {
     let selector: string;
     let fallbackLabel = String(target);
@@ -973,13 +1078,14 @@ export class CdpBrowserEngine {
       label: string;
       viewportBbox: BoundingBox;
       metrics: WindowMetrics;
+      radius: number;
     }>(`(() => {
-      const el = document.querySelector(${JSON.stringify(selector)});
-      if (!el) return { found: false };
+      const found = (${DEEP_QUERY_FN})(${JSON.stringify(selector)});
+      if (!found) return { found: false };
+      const el = found.el;
       el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
-      const rect = el.getBoundingClientRect();
-      const vw = window.innerWidth || 1280;
-      const vh = window.innerHeight || 720;
+      window.__sdTarget = found;
+      const m = (${MEASURE_FN})(found);
       const rawLabel = (
         el.getAttribute('aria-label') ||
         el.getAttribute('placeholder') ||
@@ -998,20 +1104,9 @@ export class CdpBrowserEngine {
         id: el.id || '',
         autocomplete: el.getAttribute('autocomplete') || '',
         label: rawLabel,
-        viewportBbox: {
-          x: Math.round(rect.left),
-          y: Math.round(rect.top),
-          width: Math.round(rect.width),
-          height: Math.round(rect.height),
-        },
-        metrics: {
-          screenX: window.screenX || window.screenLeft || 0,
-          screenY: window.screenY || window.screenTop || 0,
-          outerWidth: window.outerWidth || vw,
-          outerHeight: window.outerHeight || vh,
-          innerWidth: vw,
-          innerHeight: vh,
-        },
+        viewportBbox: m.rect,
+        metrics: m.metrics,
+        radius: m.radius,
       };
     })()`);
 
@@ -1037,7 +1132,8 @@ export class CdpBrowserEngine {
       tag: resolved.tag,
       isPassword: false,
       viewportBbox: resolved.viewportBbox,
-      bbox: viewportToScreenBbox(resolved.viewportBbox, resolved.metrics),
+      bbox: viewportToScreenBbox(resolved.viewportBbox, resolved.metrics, this.displayScaleFor(resolved.metrics)),
+      radius: (resolved.radius || 0) * pageZoom(resolved.metrics, this.displayScaleFor(resolved.metrics)),
     };
   }
 
@@ -1054,11 +1150,13 @@ export class CdpBrowserEngine {
 
     this.onTargetHighlight?.({
       ...el.bbox,
+      radius: el.radius,
       actionLabel: `Clicking "${el.label}"`,
       state: "acting",
       elementTag: el.tag,
       timestamp: Date.now(),
     });
+    await this.startTracking(`Clicking "${el.label}"`, el.tag);
 
     if (this.actionDelayMs > 0) {
       await sleep(this.actionDelayMs);
@@ -1087,6 +1185,7 @@ export class CdpBrowserEngine {
       clickCount: 1,
     });
 
+    await this.finishTracking();
     return { clicked: true, label: el.label, selector: el.selector, bbox: el.bbox };
   }
 
@@ -1108,11 +1207,13 @@ export class CdpBrowserEngine {
 
     this.onTargetHighlight?.({
       ...el.bbox,
+      radius: el.radius,
       actionLabel: `Typing into "${el.label}"`,
       state: "acting",
       elementTag: el.tag,
       timestamp: Date.now(),
     });
+    await this.startTracking(`Typing into "${el.label}"`, el.tag);
 
     if (this.actionDelayMs > 0) {
       await sleep(this.actionDelayMs);
@@ -1164,6 +1265,7 @@ export class CdpBrowserEngine {
       });
     }
 
+    await this.finishTracking();
     return {
       typed: true,
       label: el.label,
@@ -1193,6 +1295,7 @@ export class CdpBrowserEngine {
       outerHeight: window.outerHeight || window.innerHeight || 720,
       innerWidth: window.innerWidth || 1280,
       innerHeight: window.innerHeight || 720,
+          devicePixelRatio: window.devicePixelRatio || 1,
     })`);
 
     const centerBox = viewportToScreenBbox(
@@ -1273,6 +1376,7 @@ export class CdpBrowserEngine {
           outerHeight: window.outerHeight || window.innerHeight || 720,
           innerWidth: window.innerWidth || 1280,
           innerHeight: window.innerHeight || 720,
+          devicePixelRatio: window.devicePixelRatio || 1,
         },
       };
     })()`);
@@ -1303,11 +1407,95 @@ export class CdpBrowserEngine {
     };
   }
 
+  private displayScaleFor(m: WindowMetrics): number {
+    const s = this.getDisplayScale?.(m.screenX, m.screenY);
+    return s && s > 0 ? s : 1;
+  }
+
+  /** Turn one live tracker sample into an outline update, or a hide when bounds can't be trusted. */
+  public handleTrackSample(sample: TrackSample): TargetHighlightPayload | null {
+    if (!this.tracking) return null;
+    this.tracking.lastAt = Date.now();
+    const blocked = !sample.href || (sample.href !== "about:blank" && checkSensitiveUrl(sample.href).blocked);
+    if (blocked) {
+      this.stopTrackingNow();
+      this.onTargetClear?.();
+      return null;
+    }
+    const vis = outlineVisibility({
+      rect: sample.connected ? sample.rect : null,
+      visibleRect: sample.visibleRect,
+      viewport: { width: sample.metrics?.innerWidth ?? 0, height: sample.metrics?.innerHeight ?? 0 },
+      connected: sample.connected,
+    });
+    const scale = sample.metrics ? this.displayScaleFor(sample.metrics) : 1;
+    const base = sample.rect && sample.metrics ? toScreenRect(sample.rect, sample.metrics, scale) : { x: 0, y: 0, width: 0, height: 0 };
+    const payload: TargetHighlightPayload = {
+      ...base,
+      radius: (sample.radius ?? 0) * (sample.metrics ? pageZoom(sample.metrics, scale) : 1),
+      actionLabel: this.tracking.label,
+      state: "acting",
+      elementTag: this.tracking.tag,
+      timestamp: Date.now(),
+      tracking: true,
+      hidden: !vis.show,
+      hideReason: vis.show ? undefined : vis.reason,
+    };
+    this.onTargetHighlight?.(payload);
+    return payload;
+  }
+
+  /** Test hook: mark a target as being tracked without a browser. */
+  public beginTrackingForTest(label: string, tag = "input"): void {
+    this.tracking = { label, tag, lastAt: Date.now(), timer: null };
+  }
+
+  private async startTracking(label: string, tag: string): Promise<void> {
+    this.stopTrackingNow();
+    this.tracking = { label, tag, lastAt: Date.now(), timer: null };
+    if (!this.bindingReady) {
+      await this.send("Runtime.addBinding", { name: "__sdTrackReport" });
+      const set = new Set<(p: Record<string, unknown>) => void>();
+      set.add((p) => {
+        if (p.name !== "__sdTrackReport") return;
+        try {
+          this.handleTrackSample(JSON.parse(String(p.payload)) as TrackSample);
+        } catch {
+          // ignore malformed sample
+        }
+      });
+      this.persistent.set("Runtime.bindingCalled", set);
+      this.bindingReady = true;
+    }
+    await this.evaluate("(" + TRACKER_FN + ")(" + MEASURE_FN + ")");
+    // Stale guard: no sample for 600ms (navigation, frozen tab) -> hide; never draw a guess.
+    this.tracking.timer = setInterval(() => {
+      if (this.tracking && Date.now() - this.tracking.lastAt > 600) {
+        this.onTargetHighlight?.({ x: 0, y: 0, width: 0, height: 0, actionLabel: this.tracking.label, state: "acting", tracking: true, hidden: true, hideReason: "stale" });
+      }
+    }, 300);
+  }
+
+  private stopTrackingNow(): void {
+    if (this.tracking?.timer) clearInterval(this.tracking.timer);
+    this.tracking = null;
+    if (this.transport) {
+      void this.send("Runtime.evaluate", { expression: "window.__sdTrackStop && window.__sdTrackStop()" }).catch(() => {});
+    }
+  }
+
+  private async finishTracking(): Promise<void> {
+    if (this.trackingLingerMs > 0) await sleep(this.trackingLingerMs);
+    this.stopTrackingNow();
+  }
+
   public clearHighlight(): void {
+    this.stopTrackingNow();
     this.onTargetClear?.();
   }
 
   public async close(): Promise<void> {
+    this.stopTrackingNow();
     this.onTargetClear?.();
     if (this.transport) {
       try {
