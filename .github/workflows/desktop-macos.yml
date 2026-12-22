@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: ${{ fromJSON(inputs.runner_mode == 'both' && '["macos-14", "macos-15-intel"]' || format('["{0}"]', inputs.runner_mode || 'macos-15-intel')) }}
+        runner: ${{ fromJSON(inputs.runner_mode == 'both' && '["macos-latest", "macos-15-intel"]' || format('["{0}"]', inputs.runner_mode || 'macos-15-intel')) }}
 
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
