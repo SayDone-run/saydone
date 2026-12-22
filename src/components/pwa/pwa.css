@@ -559,6 +559,13 @@ select.sd-pwa-input {
   color: #989da6;
 }
 
+.sd-pwa-copy {
+  font-size: 13px;
+  line-height: 1.4;
+  resize: none;
+  color: #d2d8e2;
+}
+
 .sd-pwa-version {
   text-align: center;
   padding: 4px 0 8px;

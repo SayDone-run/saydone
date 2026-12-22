@@ -38,6 +38,7 @@ export interface PwaSettings {
   places: SavedPlaces;
   contacts: SavedContact[];
   speakReplies: boolean;
+  autoRun: boolean;
   useShortcutCallback: boolean;
   geminiEnabled: boolean;
   geminiKey: string;

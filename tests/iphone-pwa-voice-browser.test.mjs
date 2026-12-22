@@ -46,6 +46,8 @@ try {
   // 1. Listening + continuation across pause and early end
   const c1 = await browser.newContext(ctxOpts);
   await c1.addInitScript(FAKE);
+  await c1.addInitScript(() => { if (!localStorage.getItem("saydone_pwa_settings_v1")) localStorage.setItem("saydone_pwa_settings_v1", JSON.stringify({ autoRun: false, speakReplies: false })); });
+
   const p1 = await c1.newPage();
   const errs = [];
   p1.on("pageerror", (e) => errs.push(e.message));
@@ -117,20 +119,46 @@ try {
   assert.ok(before.includes("saydone-pwa-v1"));
   serveOldSw = false;
   await p3.reload({ waitUntil: "networkidle" });
-  await p3.waitForFunction(async () => (await caches.keys()).includes("saydone-pwa-0.2.0") && !(await caches.keys()).includes("saydone-pwa-v1"), null, { timeout: 10000, polling: 300 });
+  await p3.waitForFunction(async () => (await caches.keys()).includes("saydone-pwa-0.3.0") && !(await caches.keys()).includes("saydone-pwa-v1"), null, { timeout: 10000, polling: 300 });
   await p3.reload({ waitUntil: "networkidle" });
   const after = await p3.evaluate(async () => ({ caches: await caches.keys(), s: JSON.parse(localStorage.getItem("saydone_pwa_settings_v1")), k: localStorage.getItem("saydone_pwa_gemini_key_v1") }));
   console.log("caches after:", after.caches);
-  assert.deepEqual(after.caches, ["saydone-pwa-0.2.0"]);
+  assert.deepEqual(after.caches, ["saydone-pwa-0.3.0"]);
   assert.equal(after.k, "DUMMY-KEY-FOR-TEST");
   assert.equal(after.s.places.home, "Home A");
   assert.equal(after.s.contacts.length, 1);
   assert.equal(after.s.geminiModel, "gemini-3.1-flash-lite");
   await p3.click(".sd-pwa-nav-btn:nth-child(4)");
   const ver = await p3.textContent("[data-testid=app-version]");
-  assert.ok(ver.includes("0.2.0"), ver);
+  assert.ok(ver.includes("0.3.0"), ver);
   console.log("version shown:", ver);
   await c3.close();
+  // 4. Run right away: safe action navigates by itself; if iOS-like refusal keeps page visible, the hint appears. Calls never auto-run.
+  const c4 = await browser.newContext(ctxOpts);
+  const p4 = await c4.newPage();
+  const navs = [];
+  await p4.route(/^https:\/\/(maps\.apple\.com|www\.google\.com|waze\.com)\//, (route) => { navs.push(route.request().url()); route.abort(); });
+  await p4.goto(base + "/app/", { waitUntil: "networkidle" });
+  await p4.fill("textarea", "слушай найди пожалуйста заправку");
+  await p4.click("button[type='submit']");
+  await p4.waitForFunction(() => /не дал открыть сразу/.test(document.body.innerText), null, { timeout: 6000 });
+  console.log("auto-run attempted:", navs[0]);
+  assert.ok(navs.length >= 1 && navs[0].startsWith("https://maps.apple.com/search?query="));
+  const navBefore = navs.length;
+  await p4.fill("textarea", "позвони +37120001111");
+  await p4.click("button[type='submit']");
+  await p4.waitForTimeout(2000);
+  assert.equal(await p4.evaluate(() => location.pathname), "/app/");
+  assert.equal(navs.length, navBefore, "call must not auto-run");
+  await p4.click(".sd-pwa-nav-btn:nth-child(3)");
+  await p4.waitForSelector(".sd-pwa-copy");
+  const copyVals = await p4.evaluate(() => Array.from(document.querySelectorAll(".sd-pwa-copy")).map((e) => e.value));
+  assert.ok(copyVals[0].includes("gemini-3.1-flash-lite:generateContent"));
+  assert.ok(copyVals[1].includes("ТЕКСТ") && !/AIza/.test(copyVals.join("")));
+  const ovf = await p4.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  assert.equal(ovf, false);
+  await p4.screenshot({ path: "/workspace/saydone-brand/saydone-iphone-shortcut-guide.png", fullPage: false });
+  await c4.close();
   console.log("ALL VOICE/UPGRADE WEBKIT CHECKS PASSED");
 } finally {
   await browser.close();

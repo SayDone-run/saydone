@@ -16,6 +16,7 @@ import { describeGeminiError, interpretWithGemini, FALLBACK_GEMINI_MODELS } from
 import { clarifyQuestion, isIncompletePhrase, looksMultiStep } from "@/lib/iphone-pwa/normalize";
 import { VoiceSession, type RecLike } from "@/lib/iphone-pwa/voice";
 import { APP_VERSION } from "@/lib/iphone-pwa/version";
+import { ShortcutGuide } from "./ShortcutGuide";
 import { buildShortcutUrl } from "@/lib/iphone-pwa/links";
 
 type TabId = "home" | "drive" | "shortcuts" | "settings";
@@ -80,6 +81,7 @@ export function SayDoneApp() {
   const setAction = (x: ParsedAction | null) => setActions(x ? [x] : []);
   const [clarify, setClarify] = useState("");
   const [voicePaused, setVoicePaused] = useState(false);
+  const [autoRunBlocked, setAutoRunBlocked] = useState(false);
   const [orbitState, setOrbitState] = useState<OrbitState>("idle");
   const [statusText, setStatusText] = useState("");
   const [isListening, setIsListening] = useState(false);
@@ -165,7 +167,14 @@ export function SayDoneApp() {
     el.style.height = Math.min(el.scrollHeight, 168) + "px";
   }, [input, tab]);
 
-  const finishWith = (list: ParsedAction[]) => {
+  const canAutoRun = (x: ParsedAction): boolean => {
+    if (!x.primaryUrl || x.needsConfirmation) return false;
+    if (["maps_route", "maps_search", "web_search", "youtube_search", "music_search"].includes(x.kind)) return true;
+    if (x.kind === "shortcut") return /^(photo|flashlight|timer|music)\|/.test(x.shortcutPayload || "");
+    return false;
+  };
+
+  const finishWith = (list: ParsedAction[], fromRun = false) => {
     setActions(list);
     const first = list[0];
     if (list.some((x) => x.kind === "blocked")) {
@@ -180,6 +189,17 @@ export function SayDoneApp() {
     } else {
       setOrbitState("ready");
       setStatusText(list.length > 1 ? (lang === "ru" ? "Шагов: " + list.length : list.length + " steps") : first.title);
+    }
+    setAutoRunBlocked(false);
+    if (fromRun && settings.autoRun && list.length === 1 && canAutoRun(first)) {
+      const url = first.primaryUrl as string;
+      window.setTimeout(() => {
+        window.location.href = url;
+        // iOS may refuse to open an app without a fresh tap: if we are still visible, offer the button.
+        window.setTimeout(() => {
+          if (document.visibilityState === "visible") setAutoRunBlocked(true);
+        }, 1200);
+      }, 350);
     }
     const spoken = list.length > 1
       ? (lang === "ru" ? "Готово, шагов: " + list.length + ". Нажимай по очереди." : list.length + " steps ready. Tap them in order.")
@@ -205,7 +225,7 @@ export function SayDoneApp() {
     const ctx = { settings, callbackUrl };
     const local = parseCommand(trimmed, ctx);
     if (local.kind === "blocked") {
-      finishWith([local]);
+      finishWith([local], true);
       return;
     }
     if (isIncompletePhrase(trimmed)) {
@@ -224,7 +244,7 @@ export function SayDoneApp() {
             : "Try: \"drive home\", \"find fuel\", \"timer for 10 minutes\". For free-form phrases, enable your Gemini key in Settings.",
         }]);
       } else {
-        finishWith([local]);
+        finishWith([local], true);
       }
       return;
     }
@@ -233,7 +253,7 @@ export function SayDoneApp() {
     setStatusText(lang === "ru" ? "Думаю" : "Thinking");
     const res = await interpretWithGemini(trimmed, settings.geminiKey, settings.geminiModel, ctx, { lang });
     if (res.ok) {
-      if (res.actions.length) finishWith(res.actions);
+      if (res.actions.length) finishWith(res.actions, true);
       else askToContinue(res.clarify || clarifyQuestion(trimmed, lang));
       return;
     }
@@ -523,6 +543,11 @@ export function SayDoneApp() {
                   </span>
                 )}
                 <h2 className="sd-pwa-card-title">{action.title}</h2>
+                {autoRunBlocked && idx === 0 && (
+                  <p className="sd-pwa-card-body">
+                    {lang === "ru" ? "iPhone не дал открыть сразу. Нажми кнопку ниже." : "iPhone did not allow opening it automatically. Tap the button below."}
+                  </p>
+                )}
                 <p className="sd-pwa-card-body">{action.summary}</p>
                 <div className="sd-pwa-card-actions">
                   {action.links && action.links.length > 0 && (
@@ -723,108 +748,10 @@ export function SayDoneApp() {
         {/* TAB 3: SHORTCUTS & CARPLAY */}
         {tab === "shortcuts" && (
           <>
-            <section className="sd-pwa-card">
-              <h2 className="sd-pwa-card-title">
-                {lang === "ru"
-                  ? "Одна универсальная Команда «SayDone» (на 2 минуты)"
-                  : 'One universal "SayDone" Shortcut (2 minutes)'}
-              </h2>
-              <p className="sd-pwa-card-body">
-                {lang === "ru"
-                  ? "iOS разрешает импорт файлов .shortcut только с подписью Apple. Чтобы ничего не доверять сторонним серверам, создай одну короткую команду в приложении «Команды» на iPhone — после этого SayDone сможет включать фонарик, таймер, будильник, музыку, напоминания, календарь, заметки, «Дом», Фокус, громкость, яркость и батарею."
-                  : "iOS only imports Apple-signed .shortcut files. Creating one short shortcut directly in Apple's Shortcuts app keeps everything local and unlocks flashlight, timer, alarm, music, reminders, calendar, notes, Home scenes, Focus, volume, brightness, and battery."}
-              </p>
-              <ol className="sd-pwa-steps">
-                <li>
-                  {lang === "ru" ? (
-                    <>Открой приложение <strong>Команды</strong> → нажми <strong>+</strong> → назови команду точно <strong>SayDone</strong>.</>
-                  ) : (
-                    <>Open Apple <strong>Shortcuts</strong> → tap <strong>+</strong> → name it exactly <strong>SayDone</strong>.</>
-                  )}
-                </li>
-                <li>
-                  {lang === "ru" ? (
-                    <>Добавь действие <strong>Разделить текст</strong> (Split Text): текст = <strong>Входные данные быстрой команды</strong>, разделитель = <strong>Свой</strong> → введи <strong>|</strong>.</>
-                  ) : (
-                    <>Add <strong>Split Text</strong>: text = <strong>Shortcut Input</strong>, separator = <strong>Custom</strong> → enter <strong>|</strong>.</>
-                  )}
-                </li>
-                <li>
-                  {lang === "ru" ? (
-                    <>Добавь <strong>Получить объект из списка</strong> (Get Item from List): <strong>Первый объект</strong> → это имя действия (например, timer, alarm, flashlight, music, reminder, calendar, note, home, battery, focus, volume, brightness).</>
-                  ) : (
-                    <>Add <strong>Get Item from List</strong>: <strong>First Item</strong> → this is the action name (timer, alarm, flashlight, music, reminder, calendar, note, home, battery, focus, volume, brightness).</>
-                  )}
-                </li>
-                <li>
-                  {lang === "ru" ? (
-                    <>Добавь <strong>Получить объект из списка</strong>: <strong>Объект с индексом 2</strong> из разделённого текста → это аргумент (минуты, время, текст, сцена или проценты).</>
-                  ) : (
-                    <>Add <strong>Get Item from List</strong>: <strong>Item At Index 2</strong> from the split text → this is the argument (minutes, time, text, scene, or percent).</>
-                  )}
-                </li>
-                <li>
-                  {lang === "ru" ? (
-                    <>Добавь блоки <strong>Если</strong> (If) для нужных тебе функций: например, если действие равно <strong>flashlight</strong> → <strong>Настроить фонарик</strong>; <strong>timer</strong> → <strong>Запустить таймер</strong>; <strong>alarm</strong> → <strong>Добавить будильник</strong>; <strong>music</strong> → <strong>Воспроизвести/приостановить</strong>; <strong>reminder</strong> → <strong>Добавить напоминание</strong>; <strong>calendar</strong> → <strong>Добавить новое событие</strong>; <strong>note</strong> → <strong>Создать заметку</strong>; <strong>home</strong> → <strong>Управлять домом</strong>; <strong>battery</strong> → <strong>Получить уровень заряда</strong> + <strong>Произнести текст</strong>; <strong>focus</strong> → <strong>Настроить Фокусирование</strong>; <strong>volume</strong> → <strong>Установить громкость</strong>; <strong>brightness</strong> → <strong>Установить яркость</strong>.</>
-                  ) : (
-                    <>Add <strong>If</strong> blocks for the functions you want: <strong>flashlight</strong> → Set Flashlight; <strong>timer</strong> → Start Timer; <strong>alarm</strong> → Add Alarm; <strong>music</strong> → Play/Pause; <strong>reminder</strong> → Add New Reminder; <strong>calendar</strong> → Add New Event; <strong>note</strong> → Create Note; <strong>home</strong> → Control Home; <strong>battery</strong> → Get Battery Level + Speak Text; <strong>focus</strong> → Set Focus; <strong>volume</strong> → Set Volume; <strong>brightness</strong> → Set Brightness.</>
-                  )}
-                </li>
-              </ol>
-              <a href={testShortcutUrl} className="sd-pwa-btn-primary">
-                {lang === "ru" ? "Проверить Команду «SayDone» (батарея)" : 'Test "SayDone" Shortcut (battery)'}
-              </a>
-            </section>
-
-            <section className="sd-pwa-card">
-              <h2 className="sd-pwa-card-title">
-                {lang === "ru" ? "CarPlay через Siri (3 действия)" : "CarPlay via Siri (3 actions)"}
-              </h2>
-              <p className="sd-pwa-card-body">
-                {lang === "ru"
-                  ? "Своей иконки на экране CarPlay у веб-приложений нет (Apple выдаёт CarPlay-доступ только нативным приложениям с платным аккаунтом разработчика). Рабочий путь в машине — короткая команда для Siri:"
-                  : "Web apps cannot place an icon on the CarPlay screen (Apple restricts CarPlay to native apps with a paid developer entitlement). The working route in a car is a 3-step Siri shortcut:"}
-              </p>
-              <ol className="sd-pwa-steps">
-                <li>
-                  {lang === "ru" ? (
-                    <>В <strong>Командах</strong> создай команду с названием <strong>SayDone Drive</strong> (или «Поехали»).</>
-                  ) : (
-                    <>In <strong>Shortcuts</strong>, create a shortcut named <strong>SayDone Drive</strong>.</>
-                  )}
-                </li>
-                <li>
-                  {lang === "ru" ? (
-                    <>Добавь <strong>Диктовать текст</strong> (Dictate Text) → язык Русский, остановка «После паузы».</>
-                  ) : (
-                    <>Add <strong>Dictate Text</strong> → stop listening After Pause.</>
-                  )}
-                </li>
-                <li>
-                  {lang === "ru" ? (
-                    <>Добавь <strong>Показать маршруты</strong> (Show Directions): пункт назначения = <strong>Продиктованный текст</strong>, приложение = <strong>Карты</strong>, <strong>Google Maps</strong> или <strong>Waze</strong>.</>
-                  ) : (
-                    <>Add <strong>Show Directions</strong>: destination = <strong>Dictated Text</strong>, app = <strong>Maps</strong>, <strong>Google Maps</strong>, or <strong>Waze</strong>.</>
-                  )}
-                </li>
-              </ol>
-              <p className="sd-pwa-help">
-                {lang === "ru"
-                  ? "При заблокированном iPhone Siri запускает Команды, если включено «Siri с блокировкой экрана», но открытие сторонних карт (Google Maps/Waze) или подтверждение маршрута может потребовать разблокировки — это зависит от версии iOS и машины."
-                  : "When iPhone is locked, Siri can run Shortcuts if Allow Siri When Locked is enabled, though opening third-party map apps or confirming a route may require unlocking depending on iOS and head unit."}
-              </p>
-            </section>
-
-            <section className="sd-pwa-card">
-              <h2 className="sd-pwa-card-title">
-                {lang === "ru" ? "Честные ограничения iOS" : "Honest iOS limits"}
-              </h2>
-              <p className="sd-pwa-card-body">
-                {lang === "ru"
-                  ? "SayDone не может нажимать кнопки внутри других приложений (например, кнопку «Начать» в картах), читать чужие экраны, слушать микрофон в фоне при закрытом приложении и не работает с банками, криптокошельками, паролями и кодами 2FA."
-                  : "SayDone cannot tap buttons inside other apps (such as Start inside Maps), read other screens, or listen in the background when closed, and never handles banking, wallets, passwords, or 2FA codes."}
-              </p>
-            </section>
+            <ShortcutGuide lang={lang} />
+            <a href={testShortcutUrl} className="sd-pwa-btn-primary">
+              {lang === "ru" ? "Проверить команду SayDone" : "Test the SayDone shortcut"}
+            </a>
           </>
         )}
 
@@ -949,6 +876,16 @@ export function SayDoneApp() {
 
             <section className="sd-pwa-card">
               <h2 className="sd-pwa-card-title">{lang === "ru" ? "Голос и Команды" : "Voice & Shortcuts"}</h2>
+
+              <label className="sd-pwa-toggle-row">
+                <span className="sd-pwa-label">
+                  {lang === "ru" ? "Выполнять сразу (карты, поиск, музыка, таймер, фонарик, фото)" : "Run right away (maps, search, music, timer, flashlight, photo)"}
+                </span>
+                <input type="checkbox" checked={settings.autoRun} onChange={(e) => updateSettings({ autoRun: e.target.checked })} />
+              </label>
+              <p className="sd-pwa-help">
+                {lang === "ru" ? "Звонки и сообщения всегда ждут подтверждения. iPhone иногда требует нажатия: тогда появится кнопка." : "Calls and messages always wait for confirmation. iPhone sometimes requires a tap: then a button appears."}
+              </p>
 
               <label className="sd-pwa-toggle-row">
                 <span className="sd-pwa-label">

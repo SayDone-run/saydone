@@ -23,6 +23,7 @@ export function getDefaultSettings(): PwaSettings {
     places: { home: "", work: "" },
     contacts: [],
     speakReplies: true,
+    autoRun: true,
     useShortcutCallback: false,
     geminiEnabled: false,
     geminiKey: "",

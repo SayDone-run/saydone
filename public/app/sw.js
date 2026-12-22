@@ -1,5 +1,5 @@
 /* SayDone iPhone PWA Service Worker — dual-base safe (works at /app/ and /<repo>/app/) */
-const CACHE_NAME = "saydone-pwa-0.2.0";
+const CACHE_NAME = "saydone-pwa-0.3.0";
 
 self.addEventListener("install", (event) => {
   const scopeUrl = self.registration.scope;

@@ -72,6 +72,7 @@ try {
     serviceWorkers: "allow",
   });
 
+await context.addInitScript(() => { if (!localStorage.getItem("saydone_pwa_settings_v1")) localStorage.setItem("saydone_pwa_settings_v1", JSON.stringify({ autoRun: false, speakReplies: false })); });
   const page = await context.newPage();
   const consoleErrors = [];
   page.on("pageerror", (err) => consoleErrors.push(err.message));
@@ -166,7 +167,7 @@ try {
   // Reload once online so SW controls the page and caches Next.js static chunks
   await page.reload({ waitUntil: "networkidle" });
   const cacheKeys = await page.evaluate(async () => {
-    const cache = await caches.open("saydone-pwa-0.2.0");
+    const cache = await caches.open("saydone-pwa-0.3.0");
     const reqs = await cache.keys();
     return reqs.map((r) => new URL(r.url).pathname);
   });
