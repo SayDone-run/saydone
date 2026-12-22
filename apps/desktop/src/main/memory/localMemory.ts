@@ -35,6 +35,14 @@ const SENSITIVE_TEXT_PATTERNS: Array<{ re: RegExp; reason: string }> = [
     reason: "Contains a card-like digit sequence.",
   },
   {
+    re: /\b(hemoglobin|haemoglobin|cholesterol|creatinine|blood\s*glucose|lab\s*result|patient\s*id|diagnosis|prescription|гемоглобин|анализ\s*крови|рецепт|диагноз)\b/iu,
+    reason: "Contains sensitive medical or lab document data.",
+  },
+  {
+    re: /\b(\d{3}-\d{2}-\d{4}|tax\s*return|form\s*w-?9|form\s*1040|opening\s*balance|closing\s*balance|банковская\s*выписка|налоговая\s*декларация)\b/iu,
+    reason: "Contains sensitive tax or bank statement data.",
+  },
+  {
     // Common API keys / tokens
     re: /\b(sk-[a-zA-Z0-9_-]{16,}|AIza[0-9A-Za-z_-]{20,}|ghp_[a-zA-Z0-9]{20,}|gho_[a-zA-Z0-9]{20,}|xox[baprs]-[a-zA-Z0-9-]{10,}|Bearer\s+[A-Za-z0-9._-]{20,})\b/,
     reason: "Contains an API key or bearer token.",

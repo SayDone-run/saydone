@@ -6,6 +6,7 @@ directories:
   output: release
 files:
   - dist/**/*
+  - assets/fonts/**/*
   - package.json
 afterSign: build/afterSign.cjs
 mac:

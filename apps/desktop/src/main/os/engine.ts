@@ -10,6 +10,7 @@ import type {
 import { CdpBrowserEngine } from "../browser/cdpEngine";
 import { DryRunController, isReadOnlyTool } from "../control/dryRun";
 import { FILE_TOOLS, FileOpsEngine, inspectFileToolRisk } from "../files";
+import { FORMS_MATH_TOOL_NAMES, FormsMathEngine, inspectFormsMathToolRisk } from "../forms";
 import {
   DEFAULT_GUARDRAILS,
   evaluateActionRisk,
@@ -196,7 +197,7 @@ export function resolveActionTier(
   if (requiresConfirm) return "tier4_confirm_guard";
   const normalized = tool.trim().toLowerCase();
   if (TIER1_TOOLS.has(normalized)) return "tier1_native_api";
-  if (TIER2_TOOLS.has(normalized) || FILE_TOOLS.has(normalized)) return "tier2_fs_browser";
+  if (TIER2_TOOLS.has(normalized) || FILE_TOOLS.has(normalized) || FORMS_MATH_TOOL_NAMES.has(normalized)) return "tier2_fs_browser";
   if (TIER3_TOOLS.has(normalized)) return "tier3_screen_vision";
   return "tier3_screen_vision";
 }
@@ -211,6 +212,7 @@ export class NativeOsEngine {
   private isAbortedCheck?: () => boolean;
   private dryRunController?: DryRunController;
   public readonly fileOps: FileOpsEngine;
+  public readonly formsMath: FormsMathEngine;
 
   constructor(options?: {
     guardrails?: GuardrailSettings;
@@ -242,6 +244,7 @@ export class NativeOsEngine {
       runCmd: this.runCmd,
       backupRoot: options?.backupRoot,
     });
+    this.formsMath = new FormsMathEngine({ undoManager: this.fileOps.undoManager });
   }
 
   public setGuardrails(guardrails: GuardrailSettings): void {
@@ -273,7 +276,9 @@ export class NativeOsEngine {
         browserEngine: this.browserEngine,
       });
     }
-    const fileRisk = inspectFileToolRisk(input.tool, input.payload, this.guardrails);
+    const fileRisk =
+      inspectFileToolRisk(input.tool, input.payload, this.guardrails) ??
+      inspectFormsMathToolRisk(input.tool, input.payload, this.guardrails);
     if (fileRisk?.evaluation.hardBlocked) {
       return {
         status: "blocked",
@@ -388,7 +393,7 @@ export class NativeOsEngine {
     }
 
     const normalizedTool = input.tool.trim().toLowerCase();
-    if (UNIMPLEMENTED_TOOLS.has(normalizedTool) && !FILE_TOOLS.has(normalizedTool)) {
+    if (UNIMPLEMENTED_TOOLS.has(normalizedTool) && !FILE_TOOLS.has(normalizedTool) && !FORMS_MATH_TOOL_NAMES.has(normalizedTool)) {
       return {
         status: "error",
         tier: "tier4_confirm_guard",
@@ -401,6 +406,7 @@ export class NativeOsEngine {
       !TIER1_TOOLS.has(normalizedTool) &&
       !TIER2_TOOLS.has(normalizedTool) &&
       !FILE_TOOLS.has(normalizedTool) &&
+      !FORMS_MATH_TOOL_NAMES.has(normalizedTool) &&
       !TIER3_TOOLS.has(normalizedTool)
     ) {
       return {
@@ -1123,6 +1129,9 @@ export class NativeOsEngine {
 
     if (FILE_TOOLS.has(tool)) {
       return this.fileOps.execute(tool, input.payload, signal);
+    }
+    if (FORMS_MATH_TOOL_NAMES.has(tool)) {
+      return this.formsMath.execute(tool, input.payload);
     }
 
     if (tool.startsWith("browser_") && tool !== "browser_group_tabs" && tool !== "browser_list_tabs") {
