@@ -604,7 +604,39 @@ describe("File operations, confirmations, trash, undo, abort, and prompt injecti
   });
 });
 
+describe("A file name without a folder", () => {
+  it("goes to Documents or the home folder, never to the app's own folder", async () => {
+    const home = await fs.mkdtemp(path.join(os.homedir(), ".saydone-home-"));
+    try {
+      const at = (p: string) => validateSafeFilePath(p, { homedir: home, skipRealpath: true }).resolved;
+      expect(at("a.docx")).toBe(path.join(home, "a.docx"));
+      await fs.mkdir(path.join(home, "Documents"));
+      await fs.mkdir(path.join(home, "Downloads"));
+      expect(at("a.docx")).toBe(path.join(home, "Documents", "a.docx"));
+      expect(at("Downloads/a.pdf")).toBe(path.join(home, "Downloads", "a.pdf"));
+      expect(at("Work/a.pdf")).toBe(path.join(home, "Documents", "Work", "a.pdf"));
+    } finally {
+      await fs.rm(home, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("Spreadsheet from plain text", () => {
+  it("places cells that a model put into rows", async () => {
+    const dir = await fs.mkdtemp(path.join(os.homedir(), ".saydone-xlsx-"));
+    try {
+      const engine = new NativeOsEngine({});
+      const file = path.join(dir, "a.xlsx");
+      const rows = [['{"cell":"A2","value":"Rent"}', '{"cell":"B2","value":"500"}']];
+      await engine.dispatch({ id: "1", tool: "fs_create_document", payload: { path: file, headers: ["What", "Sum"], rows } });
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.readFile(file);
+      expect([wb.worksheets[0].getCell("A2").value, wb.worksheets[0].getCell("B2").value]).toEqual(["Rent", 500]);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it("turns CSV or Markdown text into a table instead of an empty file", async () => {
     const dir = await fs.mkdtemp(path.join(os.homedir(), ".saydone-xlsx-"));
     try {

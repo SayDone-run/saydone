@@ -1010,7 +1010,9 @@ export class DesktopIpcBridge {
         return this.pipeline.getSnapshot();
       }
 
-      const reply = turn.replyText.trim() || "Completed via native OS engine.";
+      const reply = turn.replyText.trim() || (turn.toolResults.some((r) => r.status === "executed")
+        ? "Completed via native OS engine."
+        : "I could not do this, so nothing was changed. Please say it another way.");
       if (this.memoryStore.isEnabled() && !this.dryRunCtrl.isEnabled()) {
         this.memoryStore.addEntry({
           category: "recent_task",

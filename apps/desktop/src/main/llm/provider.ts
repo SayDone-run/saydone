@@ -393,7 +393,22 @@ function parseDataUrl(url: string): { mimeType: string; data: string } | null {
   return { mimeType: m[1], data: m[2] };
 }
 
+/**
+ * Small local models copy "C:\\Users" into a tool call without escaping it, which makes the call unreadable
+ * and loses it. Windows accepts forward slashes everywhere, so such models only see those.
+ */
+export function forwardSlashPaths(text: string): string {
+  return text
+    .replace(/\b[A-Za-z]:(?:\\\\[^\\"\n]*)+/g, (p) => p.replace(/\\\\/g, "/"))
+    .replace(/\b[A-Za-z]:(?:\\[^\\"\n]*)+/g, (p) => p.replace(/\\/g, "/"));
+}
+
 function serializeOllamaMessage(msg: ChatMessage): Record<string, unknown> {
+  const out = serializeOllamaMessageRaw(msg);
+  return typeof out.content === "string" ? { ...out, content: forwardSlashPaths(out.content) } : out;
+}
+
+function serializeOllamaMessageRaw(msg: ChatMessage): Record<string, unknown> {
   // Ollama wants arguments as an object, where OpenAI wants a JSON string, and rejects the whole request otherwise.
   const calls = (msg as { tool_calls?: Array<{ function: { name: string; arguments: unknown } }> }).tool_calls;
   if (calls?.length) {
@@ -1153,6 +1168,7 @@ async function runAgentLoop(options: {
   let steps = 0;
   let lastSig = "";
   let repeatCount = 0;
+  let emptyAnswers = 0;
   const pageCodes = new Set<string>();
   for (const m of messages) {
     if (m.role === "tool" && typeof m.content === "string") {
@@ -1198,7 +1214,15 @@ async function runAgentLoop(options: {
     }
 
     if (toolCalls.length === 0) {
-      if (!replyText.trim() && step + 1 < options.maxSteps) {
+      if (!stepText.trim() && emptyAnswers < 2 && step + 1 < options.maxSteps) {
+        // Repeating the same request usually gives the same empty answer, so say what is missing.
+        emptyAnswers += 1;
+        messages.push({
+          role: "user",
+          content: toolResults.some((r) => r.status === "executed")
+            ? "Your last answer was empty. If something is left to do, call the tool for it. Otherwise say in one sentence what was done."
+            : "Your last answer was empty and nothing was done. Call the right tool now. In paths use forward slashes.",
+        });
         continue;
       }
       const finalReply = restoreVerbatimPageCodes(replyText, Array.from(pageCodes));

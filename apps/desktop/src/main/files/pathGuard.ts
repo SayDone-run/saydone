@@ -200,6 +200,18 @@ function checkNormalizedPath(
  * Validates a filesystem path after expanding ~, resolving .. and symlinks,
  * and enforcing cross-platform (macOS, Windows, Linux) safety rules.
  */
+/**
+ * A name without a folder belongs to the user's Documents, never to wherever the app was started.
+ * "Downloads/a.pdf" and other folders of the home directory stay under it.
+ */
+function baseForRelativePath(relative: string, homeDir: string): string {
+  if (path.isAbsolute(relative)) return homeDir;
+  const [first, ...rest] = relative.replace(/^\.[\\/]/, "").split(/[\\/]/);
+  const documents = path.join(homeDir, "Documents");
+  const inHome = rest.length > 0 && fs.existsSync(path.join(homeDir, first));
+  return !inHome && fs.existsSync(documents) ? documents : homeDir;
+}
+
 export function validateSafeFilePath(
   rawPath: string,
   options?: PathGuardOptions,
@@ -238,7 +250,7 @@ export function validateSafeFilePath(
 
   const resolved = isSyntheticWin
     ? expanded.replace(/\//g, "\\")
-    : path.resolve(expanded);
+    : path.resolve(baseForRelativePath(expanded, homeDir), expanded);
 
   const realPath =
     options?.skipRealpath || isSyntheticWin

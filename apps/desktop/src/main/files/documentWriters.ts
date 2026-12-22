@@ -235,8 +235,21 @@ async function createXlsxFile(resolvedPath: string, payload: CreateDocumentPaylo
     headerRow.font = { bold: true };
   }
 
-  if (Array.isArray(payload.rows)) {
-    for (const row of payload.rows) {
+  // Some models put {"cell":"A2","value":5} objects into rows instead of plain values.
+  const asRef = (item: unknown): { cell: string; value?: string | number | boolean | null } | null => {
+    try {
+      const o = typeof item === "string" && item.trim().startsWith("{") ? JSON.parse(item) : item;
+      return o && typeof o === "object" && /^[A-Z]{1,3}[1-9]\d*$/i.test(String(o.cell)) ? o : null;
+    } catch {
+      return null;
+    }
+  };
+  for (const row of Array.isArray(payload.rows) ? payload.rows : []) {
+    const items: unknown[] = Array.isArray(row) ? row : [row];
+    const refs = items.map(asRef);
+    if (items.length > 0 && refs.every(Boolean)) {
+      for (const ref of refs) ws.getCell(ref!.cell).value = typeof ref!.value === "string" ? asCell(ref!.value) : (ref!.value ?? null);
+    } else {
       ws.addRow(row);
     }
   }

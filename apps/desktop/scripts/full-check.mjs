@@ -152,7 +152,7 @@ await step("voice", "Создать документ Word", async (s) => {
 });
 await step("voice", "Открыть этот документ", async (s) => {
   await say(s, "Открой файл Invoice.docx");
-  must(!/error|ошибк|не удалось|could not/i.test(s.reply), s.reply);
+  must(!/error|ошибк|не удалось|не найден|отсутству|не существ|could not|not found/i.test(s.reply), s.reply);
   await sleep(9000);
   return s.reply;
 });
@@ -161,7 +161,7 @@ await step("voice", "Создать таблицу Excel", async (s) => {
   must(exists("Budget.xlsx"), "no file");
   const XLSX = require("xlsx");
   const csv = XLSX.utils.sheet_to_csv(Object.values(XLSX.read(fs.readFileSync(at("Budget.xlsx"))).Sheets)[0]);
-  must(/500/.test(csv) && /300/.test(csv) && /120/.test(csv), "wrong table: " + csv);
+  must(/аренда,500/i.test(csv) && /еда,300/i.test(csv) && /транспорт,120/i.test(csv), "wrong table: " + csv);
   return csv.replace(/\n/g, " · ");
 });
 await step("voice", "Прочитать таблицу и ответить", async (s) => {

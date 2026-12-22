@@ -3,6 +3,7 @@ import {
   buildProviderRequest,
   buildSystemPrompt,
   extractPageCodes,
+  forwardSlashPaths,
   isLocalModel,
   restoreVerbatimPageCodes,
   resumeAgentTurn,
@@ -548,5 +549,37 @@ describe("Unified LLM Provider (Ollama + BYOK) & Tool Loop", () => {
     expect(restoreVerbatimPageCodes("Обычный русский текст без кодов.", codes)).toBe(
       "Обычный русский текст без кодов.",
     );
+  });
+});
+
+describe("Local models on Windows", () => {
+  const llm = (answers: object[], bodies: string[]) => ({
+    config: { provider: "ollama" as const, model: "m", hasStoredKey: false },
+    toneMode: "polite" as const,
+    systemNote: "My folder is C:\\Users\\Anna B\\Docs .",
+    messages: [{ role: "user" as const, content: "Make a.txt" }],
+    fetchImpl: (async (_url: unknown, init?: { body?: unknown }) => {
+      bodies.push(String(init?.body));
+      return new Response(JSON.stringify({ message: answers[Math.min(bodies.length, answers.length) - 1], done: true }) + "\n");
+    }) as unknown as typeof fetch,
+  });
+
+  it("shows paths with forward slashes and leaves other text alone", () => {
+    expect(forwardSlashPaths("in C:\\Users\\Anna B\\a.txt now")).toBe("in C:/Users/Anna B/a.txt now");
+    expect(forwardSlashPaths(JSON.stringify({ path: "C:\\new\\t.txt", text: "a\nb \\d" }))).toBe('{"path":"C:/new/t.txt","text":"a\\nb \\\\d"}');
+  });
+
+  it("asks again after an empty answer, and never forever", async () => {
+    const engine = new NativeOsEngine({});
+    const bodies: string[] = [];
+    const ok = await runAgentTurn({ llm: llm([{ content: "" }, { content: "Hello" }], bodies), engine });
+    expect(ok.replyText).toBe("Hello");
+    expect(bodies[0]).toContain("C:/Users/Anna B/Docs");
+    expect(bodies[1]).toContain("nothing was done");
+    const silent: string[] = [];
+    const none = await runAgentTurn({ llm: llm([{ content: "" }], silent), engine });
+    expect(none.replyText).toBe("");
+    expect(none.toolResults).toEqual([]);
+    expect(silent.length).toBe(3);
   });
 });
