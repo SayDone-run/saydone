@@ -1,4 +1,8 @@
 import { spawn } from "node:child_process";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import type { BoundingBox } from "../../shared/types";
 import type {
   NativeAdapterAvailability,
@@ -87,7 +91,7 @@ function defaultWindowsProcessRunner(
 }
 
 // Shared Win32 P/Invoke definitions for PowerShell (UTF-8 safe, multi-monitor virtual desktop, Unicode SendInput, DPI, elevation)
-const WIN32_CSHARP = `
+const WIN32_CSHARP = String.raw`
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -376,22 +380,38 @@ export class WindowsNativeUiAdapter implements NativeUiAdapter {
     this.runProc = options?.runProcess ?? defaultWindowsProcessRunner;
   }
 
+  public lastError?: string;
+
   private async runPs(
     script: string,
     options?: { signal?: AbortSignal; timeoutMs?: number },
   ): Promise<string> {
-    // Use -EncodedCommand (UTF-16LE base64) so multi-line PowerShell here-strings
-    // and Unicode/Cyrillic strings execute cleanly without -Command - line-splitting.
-    const encoded = Buffer.from(script, "utf16le").toString("base64");
-    const { stdout } = await this.runProc(
-      "powershell.exe",
-      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
-      {
-        signal: options?.signal,
-        timeoutMs: options?.timeoutMs ?? 15000,
-      },
-    );
-    return stdout;
+    // Execute via a UTF-8-with-BOM temp .ps1 file so multi-line C# here-strings,
+    // Cyrillic/Unicode strings, and large UIA scripts never hit Windows' 32KB CreateProcess
+    // command-line limit or PowerShell 5.1 stdin/encoding quirks.
+    const tmpFile = path.join(os.tmpdir(), `saydone-ps-${process.pid}-${crypto.randomUUID()}.ps1`);
+    fs.writeFileSync(tmpFile, `\uFEFF${script}`, "utf8");
+    try {
+      const { stdout } = await this.runProc(
+        "powershell.exe",
+        ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", tmpFile],
+        {
+          signal: options?.signal,
+          timeoutMs: options?.timeoutMs ?? 15000,
+        },
+      );
+      this.lastError = undefined;
+      return stdout;
+    } catch (err) {
+      this.lastError = err instanceof Error ? err.message : String(err);
+      throw err;
+    } finally {
+      try {
+        fs.unlinkSync(tmpFile);
+      } catch {
+        // ignore cleanup error
+      }
+    }
   }
 
   public async isAvailable(signal?: AbortSignal): Promise<NativeAdapterAvailability> {
@@ -582,7 +602,7 @@ function Norm-Role([string]$raw) {
     'ControlType.ComboBox' { return 'combobox' }
     'ControlType.Hyperlink' { return 'link' }
     'ControlType.Text' { return 'label' }
-    default { return ($raw -replace '^ControlType\.', '').ToLowerInvariant() }
+    default { return ($raw -replace '^ControlType\\.', '').ToLowerInvariant() }
   }
 }
 
@@ -602,7 +622,7 @@ while ($queue.Count -gt 0 -and $elements.Count -lt $maxNodes) {
     if ($isPw) { $role = 'password' }
     $name = if ($cur.Name) { $cur.Name.Trim() } else { '' }
     $autoId = if ($cur.AutomationId) { $cur.AutomationId.Trim() } else { '' }
-    $isSens = $isPw -or (($name + ' ' + $autoId) -match '(?i)\b(password|passcode|pin|cvv|cvc|otp|2fa)\b')
+    $isSens = $isPw -or (($name + ' ' + $autoId) -match '(?i)\\b(password|passcode|pin|cvv|cvc|otp|2fa)\\b')
 
     $r = $cur.BoundingRectangle
     $hasRect = (-not [double]::IsInfinity($r.X)) -and (-not [double]::IsNaN($r.X)) -and ($r.Width -gt 0) -and ($r.Height -gt 0)

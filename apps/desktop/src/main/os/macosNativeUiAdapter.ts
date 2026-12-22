@@ -90,7 +90,7 @@ function defaultMacOsProcessRunner(
 }
 
 // Self-contained Swift helper using Apple's ApplicationServices (AXUIElement), CoreGraphics (CGEvent), and AppKit.
-const MACOS_SWIFT_HELPER = `
+const MACOS_SWIFT_HELPER = String.raw`
 import Foundation
 import AppKit
 import ApplicationServices

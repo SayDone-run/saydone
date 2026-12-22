@@ -384,11 +384,15 @@ describe("WindowsNativeUiAdapter (UIA + SendInput + elevation + Cyrillic/Unicode
 
   it("blocks elevated Administrator windows honestly and supports UIA ValuePattern + InvokePattern", async () => {
     const mockWinProc = vi.fn(async (_file: string, args: string[], opts?: { input?: string }) => {
+      const fileIdx = args.indexOf("-File");
       const encIdx = args.indexOf("-EncodedCommand");
-      const script =
-        encIdx >= 0 && args[encIdx + 1]
-          ? Buffer.from(args[encIdx + 1], "base64").toString("utf16le")
-          : (opts?.input ?? "");
+      let script = opts?.input ?? "";
+      if (!script && fileIdx >= 0 && args[fileIdx + 1]) {
+        const fsMod = await import("node:fs");
+        script = fsMod.readFileSync(args[fileIdx + 1], "utf8");
+      } else if (!script && encIdx >= 0 && args[encIdx + 1]) {
+        script = Buffer.from(args[encIdx + 1], "base64").toString("utf16le");
+      }
       if (script.includes("UIA_OK")) return { stdout: "UIA_OK\n", stderr: "" };
       if (script.includes("GetForegroundWindow") && script.includes("IsProcessElevated")) {
         return {
