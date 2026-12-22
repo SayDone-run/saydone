@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { buildProviderRequest, runAgentTurn } from "../src/main/llm/provider";
+import { buildProviderRequest, linesAbout, pastedText, runAgentTurn } from "../src/main/llm/provider";
 import { NativeOsEngine } from "../src/main/os/engine";
 import { dropLoops, splitAtPauses, wavToSamples } from "../src/main/voice/localWhisper";
 
@@ -58,6 +58,31 @@ describe("Long texts", () => {
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
     }
+  });
+
+  it("saves a long text word for word without the model retyping it", async () => {
+    const text = Array.from({ length: 60 }, (_, i) => `Строка ${i + 1} моего дневника, со своими «кавычками» и числом ${i * 37}.`).join("\n");
+    const saved: unknown[] = [];
+    let step = 0;
+    const fetchImpl = (async (_u: unknown, init: { body: string }) => {
+      const body = JSON.parse(init.body) as Body;
+      if (++step > 1) return reply([{ message: { content: "Сохранено" }, done: true }]);
+      expect(String(body.messages[body.messages.length - 1].content)).toContain("{{PASTED_TEXT}}");
+      return reply([{ message: { tool_calls: [{ function: { name: "fs_create_document", arguments: { path: "/a.txt", content: "{{PASTED_TEXT}}" } } }] }, done: true }]);
+    }) as unknown as typeof fetch;
+    const engine = { dispatch: async (c: { payload: { content: string } }) => (saved.push(c.payload.content), { status: "executed", tier: "tier1_native_api", output: {} }) };
+    await runAgentTurn({
+      llm: { config: ollama, toneMode: "polite", messages: [{ role: "user", content: `Сохрани этот текст в файл a.txt:\n\n${text}` }], fetchImpl },
+      engine: engine as unknown as NativeOsEngine,
+    });
+    expect(saved).toEqual([text]);
+    expect(pastedText(`${text}\nСохрани это в файл`)).toBe(text);
+    expect(pastedText("Открой: файл")).toBeNull();
+  });
+
+  it("finds the rare line a question is about", () => {
+    const doc = Array.from({ length: 300 }, (_, i) => `Раздел ${i}. Отдел работал по графику.`).join("\n") + "\nНовый директор: Ева Калниня.";
+    expect(linesAbout(doc, "Кто новый директор отдела?")).toEqual(["Новый директор: Ева Калниня."]);
   });
 
   it("runs tools with Claude: arguments arrive in pieces and results go back as blocks", async () => {

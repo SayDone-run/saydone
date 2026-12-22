@@ -1275,6 +1275,22 @@ function dispatchCall(call: ToolCallInput, llm: Omit<LlmRequestOptions, "message
   return call.tool === "doc_ask_whole" ? askWholeDocument(call, llm, engine) : engine.dispatch(call, { signal: llm.signal });
 }
 
+/**
+ * Lines with the rarer words of the question, taken straight from the document: a small model can
+ * overlook a single line, a search cannot.
+ */
+export function linesAbout(text: string, question: string): string[] {
+  const lines = text.split(/\n|(?<=[.!?])\s+/).map((l) => l.trim()).filter(Boolean);
+  const stems = [...new Set(question.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? [])].map((w) => w.slice(0, Math.max(4, w.length - 2)));
+  const score = new Map<number, number>();
+  for (const stem of stems) {
+    const hits = lines.flatMap((l, i) => (l.toLowerCase().includes(stem) ? [i] : []));
+    if (hits.length === 0 || hits.length > Math.max(3, lines.length * 0.02)) continue;
+    for (const i of hits) score.set(i, (score.get(i) ?? 0) + 1 / hits.length);
+  }
+  return [...score].sort((a, b) => b[1] - a[1]).slice(0, 8).sort((a, b) => a[0] - b[0]).map(([i]) => lines[i].slice(0, 400));
+}
+
 /** Reads a document of any length part by part, so that nothing in the middle or at the end is missed. */
 async function askWholeDocument(
   call: ToolCallInput,
@@ -1326,6 +1342,7 @@ async function askWholeDocument(
 
   const first = await readParts(text);
   let notes = first.notes;
+  const exact = linesAbout(text, question);
   // Notes of a very long document are themselves long: read them the same way.
   for (let round = 0; round < 3 && notes.join("\n").length > size * 0.7; round++) notes = (await readParts(notes.join("\n"))).notes;
   return {
@@ -1337,6 +1354,7 @@ async function askWholeDocument(
       partsRead: first.parts,
       wholeDocumentRead: true,
       content: notes.join("\n") || "Nothing about this was found in the document.",
+      ...(exact.length ? { matchingLinesFromDocument: exact } : {}),
     },
   };
 }
@@ -1472,7 +1490,7 @@ async function runAgentLoop(options: {
             "Desktop OS",
         ),
         summary: stepText || `Execute ${tc.name}`,
-        payload: tc.arguments,
+        payload: putPastedText(tc.arguments, givenText(messages)),
       };
       const extraRes = options.extraToolDispatcher
         ? await options.extraToolDispatcher(callInput, { signal })
@@ -1521,6 +1539,48 @@ async function runAgentLoop(options: {
   };
 }
 
+const PASTED = "{{PASTED_TEXT}}";
+
+/** The text a person gave together with a short request before or after it. */
+export function pastedText(message: string): string | null {
+  const parts = message.trim().split(/\n\s*\n|\n/);
+  const text = message.trim();
+  let found: string | null = null;
+  if (parts.length > 1 && parts[0].length < 300) found = text.slice(parts[0].length);
+  else if (parts.length > 1 && parts[parts.length - 1].length < 300) found = text.slice(0, -parts[parts.length - 1].length);
+  else if (/^[^:]{1,200}:\s/.test(text)) found = text.slice(text.indexOf(":") + 1);
+  return found && found.trim().length > 600 ? found.trim() : null;
+}
+
+const END_OF_MESSAGE = "[End of the message.";
+
+function givenText(messages: ChatMessage[]): string | null {
+  const last = [...messages].reverse().find((m) => m.role === "user");
+  return typeof last?.content === "string" ? pastedText(last.content.split(`\n\n${END_OF_MESSAGE}`)[0]) : null;
+}
+
+/** Puts the person's own text where the model asked for it, so long texts are saved exactly and at once. */
+function putPastedText<T>(value: T, text: string | null): T {
+  if (!text) return value;
+  if (typeof value === "string") return value.split(PASTED).join(text) as T;
+  if (Array.isArray(value)) return value.map((v) => putPastedText(v, text)) as T;
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, putPastedText(v, text)])) as T;
+  }
+  return value;
+}
+
+/** Models, small ones above all, lose the request inside a long message, so it is pointed out again right after the text. */
+function markLongMessage(messages: ChatMessage[]): ChatMessage[] {
+  const last = messages[messages.length - 1];
+  if (last?.role !== "user" || typeof last.content !== "string" || last.content.length <= 1_500) return messages;
+  const hint = pastedText(last.content)
+    ? `To save or use the user's long text word for word, write ${PASTED} in its place: SayDone puts the full text there. Never retype it. `
+    : "";
+  const note = `${END_OF_MESSAGE} Find the task in it and do it with tools now. ${hint}If the task is to translate or shorten the text, work with that text. Otherwise write only the facts the task names, in a few short lines, and do not copy the story.]`;
+  return [...messages.slice(0, -1), { ...last, content: `${last.content}\n\n${note}` }];
+}
+
 /**
  * Runs a real multi-step streaming LLM turn with NativeOsEngine tool execution.
  * Safe Tier 1/2/3 tools execute immediately and feed their results back to the model;
@@ -1540,7 +1600,7 @@ export async function runAgentTurn(options: {
     engine: options.engine,
     extraToolDispatcher: options.extraToolDispatcher,
     tools: options.tools,
-    messages: [...options.llm.messages],
+    messages: markLongMessage([...options.llm.messages]),
     maxSteps: Math.max(1, options.maxSteps ?? 30),
     initialToolResults: [],
     initialReplyText: "",
@@ -1588,7 +1648,7 @@ export async function resumeAgentTurn(options: {
         "Desktop OS",
     ),
     summary: resumeState.lastReplyText || `Execute ${pending.name}`,
-    payload: pending.arguments,
+    payload: putPastedText(pending.arguments, givenText(messages)),
   };
   const extraApproved = options.extraToolDispatcher
     ? await options.extraToolDispatcher(pendingInput, { approvedByUser: true, signal })
@@ -1621,7 +1681,7 @@ export async function resumeAgentTurn(options: {
           "Desktop OS",
       ),
       summary: `Execute ${tc.name}`,
-      payload: tc.arguments,
+      payload: putPastedText(tc.arguments, givenText(messages)),
     };
     const extraRem = options.extraToolDispatcher
       ? await options.extraToolDispatcher(remInput, { signal })
