@@ -172,9 +172,9 @@ body,
   position: relative;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 10px 14px 10px 12px;
-  border-radius: 22px;
+  gap: 10px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 18px;
   background: var(--bg-obsidian);
   backdrop-filter: blur(28px) saturate(145%);
   -webkit-backdrop-filter: blur(28px) saturate(145%);
@@ -194,8 +194,8 @@ body,
 
 .hud-orbit-wrap {
   position: relative;
-  width: 64px;
-  height: 64px;
+  width: 34px;
+  height: 34px;
   flex-shrink: 0;
   border-radius: 50%;
   background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.055), rgba(0, 0, 0, 0.5));

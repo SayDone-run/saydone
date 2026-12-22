@@ -9,8 +9,10 @@ declare global {
   }
 }
 
-const PAD = 6;
-const ORB_SIZE = 54;
+const PAD = 4;
+const ORB_SIZE = 28;
+const GAP = 7;
+const EDGE = 6;
 
 /**
  * Full-screen transparent click-through overlay that glides the pure micro-dot
@@ -53,27 +55,33 @@ export const TargetFollowerOverlay: React.FC = () => {
   const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
   const vh = typeof window !== "undefined" ? window.innerHeight : 720;
 
-  const restX = vw - ORB_SIZE - 26;
-  const restY = vh - ORB_SIZE - 26;
+  const restX = vw - ORB_SIZE - 18;
+  const restY = vh - ORB_SIZE - 18;
 
   const frameX = target ? Math.max(4, target.x - PAD) : restX;
   const frameY = target ? Math.max(4, target.y - PAD) : restY;
   const frameW = target ? Math.min(vw - frameX - 4, target.width + PAD * 2) : ORB_SIZE;
   const frameH = target ? Math.min(vh - frameY - 4, target.height + PAD * 2) : ORB_SIZE;
 
-  // Position Orbit Core mini-sphere cleanly beside the target's top-left or right edge
+  // Place the companion beside the target (never over it): left, then right, then above/below.
   let orbX = restX;
   let orbY = restY;
   if (visible && target) {
-    const preferLeft = frameX >= ORB_SIZE + 16;
-    orbX = preferLeft
-      ? frameX - ORB_SIZE - 10
-      : Math.min(vw - ORB_SIZE - 10, frameX + frameW + 10);
-    orbY = Math.max(10, Math.min(vh - ORB_SIZE - 10, frameY + frameH / 2 - ORB_SIZE / 2));
+    const midY = Math.max(EDGE, Math.min(vh - ORB_SIZE - EDGE, frameY + frameH / 2 - ORB_SIZE / 2));
+    if (frameX - GAP - ORB_SIZE >= EDGE) {
+      orbX = frameX - GAP - ORB_SIZE;
+      orbY = midY;
+    } else if (frameX + frameW + GAP + ORB_SIZE <= vw - EDGE) {
+      orbX = frameX + frameW + GAP;
+      orbY = midY;
+    } else {
+      orbX = Math.max(EDGE, Math.min(vw - ORB_SIZE - EDGE, frameX));
+      orbY = frameY + frameH + GAP + ORB_SIZE <= vh - EDGE ? frameY + frameH + GAP : Math.max(EDGE, frameY - GAP - ORB_SIZE);
+    }
   }
 
   // Place pill label above the frame unless near top edge
-  const pillAbove = frameY > 42;
+  const pillAbove = frameY > 30;
   const orbitState: OrbitState = visible && target ? target.state : "idle";
 
   return (
@@ -97,12 +105,12 @@ export const TargetFollowerOverlay: React.FC = () => {
           width: frameW,
           height: frameH,
           opacity: visible && target ? 1 : 0,
-          borderRadius: 12,
+          borderRadius: 8,
           border: "1.5px solid rgba(236, 238, 242, 0.84)",
           background:
             "linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(16, 17, 20, 0.04) 100%)",
           boxShadow:
-            "0 0 0 1px rgba(10, 10, 12, 0.55), 0 12px 32px rgba(0, 0, 0, 0.34), inset 0 0 0 1px rgba(255, 255, 255, 0.16)",
+            "0 0 0 1px rgba(10, 10, 12, 0.55), 0 6px 16px rgba(0, 0, 0, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.16)",
           transition:
             "transform 420ms cubic-bezier(0.22, 1, 0.36, 1), width 380ms cubic-bezier(0.22, 1, 0.36, 1), height 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease",
           willChange: "transform, width, height, opacity",
@@ -120,21 +128,21 @@ export const TargetFollowerOverlay: React.FC = () => {
             style={{
               position: "absolute",
               left: 0,
-              ...(pillAbove ? { bottom: "calc(100% + 9px)" } : { top: "calc(100% + 9px)" }),
+              ...(pillAbove ? { bottom: "calc(100% + 6px)" } : { top: "calc(100% + 6px)" }),
               display: "inline-flex",
               alignItems: "center",
-              gap: 7,
-              padding: "5px 11px",
+              gap: 5,
+              padding: "3px 8px",
               borderRadius: 999,
               background: "rgba(11, 12, 15, 0.90)",
               border: "1px solid rgba(235, 237, 242, 0.24)",
-              boxShadow: "0 8px 24px rgba(0, 0, 0, 0.42)",
+              boxShadow: "0 4px 12px rgba(0, 0, 0, 0.36)",
               backdropFilter: "blur(12px)",
               WebkitBackdropFilter: "blur(12px)",
               color: "#F3F4F6",
               fontFamily:
                 "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif",
-              fontSize: 12,
+              fontSize: 11,
               fontWeight: 500,
               letterSpacing: "0.01em",
               whiteSpace: "nowrap",
@@ -142,8 +150,8 @@ export const TargetFollowerOverlay: React.FC = () => {
           >
             <span
               style={{
-                width: 6,
-                height: 6,
+                width: 4,
+                height: 4,
                 borderRadius: "50%",
                 background: "#E8E9EC",
                 boxShadow: "0 0 8px rgba(255, 255, 255, 0.65)",
@@ -167,7 +175,7 @@ export const TargetFollowerOverlay: React.FC = () => {
           borderRadius: "50%",
           background:
             "radial-gradient(circle, rgba(8, 9, 12, 0.78) 46%, rgba(8, 9, 12, 0.26) 76%, rgba(0, 0, 0, 0) 100%)",
-          boxShadow: "0 10px 28px rgba(0, 0, 0, 0.45)",
+          boxShadow: "0 3px 10px rgba(0, 0, 0, 0.42)",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -186,13 +194,13 @@ function cornerStyle(
   v: "top" | "bottom",
   h: "left" | "right",
 ): React.CSSProperties {
-  const b = "2px solid rgba(248, 249, 251, 0.95)";
+  const b = "1.5px solid rgba(248, 249, 251, 0.95)";
   return {
     position: "absolute",
     [v]: -2,
     [h]: -2,
-    width: 10,
-    height: 10,
+    width: 7,
+    height: 7,
     borderTop: v === "top" ? b : undefined,
     borderBottom: v === "bottom" ? b : undefined,
     borderLeft: h === "left" ? b : undefined,

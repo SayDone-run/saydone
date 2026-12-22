@@ -71,13 +71,12 @@ interface SphereDot {
   seed: number;
 }
 
-function buildSphereDots(): SphereDot[] {
+function buildSphereDots(latSteps = 28, ringMax = 54): SphereDot[] {
   const dots: SphereDot[] = [];
-  const latSteps = 28;
   let idx = 0;
   for (let i = 1; i < latSteps; i++) {
     const phi = (i / latSteps) * Math.PI;
-    const ringCount = Math.max(8, Math.round(Math.sin(phi) * 54));
+    const ringCount = Math.max(8, Math.round(Math.sin(phi) * ringMax));
     for (let j = 0; j < ringCount; j++) {
       const theta = (j / ringCount) * Math.PI * 2;
       const seed = ((Math.sin(++idx * 12.9898) * 43758.5453) % 1 + 1) % 1;
@@ -88,6 +87,8 @@ function buildSphereDots(): SphereDot[] {
 }
 
 const SPHERE_DOTS = buildSphereDots();
+// Compact sphere for small companions (<40px): fewer, larger dots so it stays crisp.
+const SPHERE_DOTS_SMALL = buildSphereDots(16, 30);
 
 function lerpRgb(cur: RGB, tgt: RGB, k: number): RGB {
   return [
@@ -111,7 +112,9 @@ export const OrbitCoreCanvas: React.FC<{ state: OrbitState; size?: number }> = (
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const dpr = window.devicePixelRatio || 2;
+    const dpr = Math.max(2, window.devicePixelRatio || 1);
+    const small = size < 40;
+    const dotsSrc = small ? SPHERE_DOTS_SMALL : SPHERE_DOTS;
     canvas.width = size * dpr;
     canvas.height = size * dpr;
     ctx.scale(dpr, dpr);
@@ -216,8 +219,8 @@ export const OrbitCoreCanvas: React.FC<{ state: OrbitState; size?: number }> = (
       const cosR = Math.cos(rotY);
       const sinR = Math.sin(rotY);
 
-      for (let i = 0; i < SPHERE_DOTS.length; i++) {
-        const { theta, phi, seed } = SPHERE_DOTS[i];
+      for (let i = 0; i < dotsSrc.length; i++) {
+        const { theta, phi, seed } = dotsSrc[i];
         const sinPhi = Math.sin(phi);
         const x0 = sinPhi * Math.cos(theta);
         const y0 = Math.cos(phi);
@@ -254,7 +257,9 @@ export const OrbitCoreCanvas: React.FC<{ state: OrbitState; size?: number }> = (
         }
 
         const alpha = Math.min(0.98, frontShade * (0.28 + crest * 0.72) * (sizeBoost > 1 ? 1.12 : 1));
-        const dotSize = Math.max(0.65, (size / 64) * (0.62 + crest * 0.58) * sizeBoost);
+        const dotSize = small
+          ? Math.max(0.9, (size / 30) * (0.7 + crest * 0.55) * sizeBoost)
+          : Math.max(0.65, (size / 64) * (0.62 + crest * 0.58) * sizeBoost);
 
         ctx.fillStyle = `rgba(${rCol | 0},${gCol | 0},${bCol | 0},${alpha.toFixed(2)})`;
         ctx.fillRect(px - dotSize * 0.5, py - dotSize * 0.5, dotSize, dotSize);
