@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { Check, ShieldAlert, X } from "lucide-react";
 import type { ConfirmRequest } from "../../shared/types";
+import { PillButton } from "./ui";
 
 interface ConfirmCardProps {
   request: ConfirmRequest;
@@ -30,22 +31,22 @@ export const ConfirmCard: React.FC<ConfirmCardProps> = ({
   }, [request.id, onApprove, onCancel]);
 
   const entries = Object.entries(action.payload);
+  const riskLabel =
+    action.risk.charAt(0).toUpperCase() + action.risk.slice(1) + " risk · Confirm";
 
   return (
     <div className="confirm-card" role="dialog" aria-label="Confirm sensitive action">
       <div className="confirm-header">
         <div className="confirm-title-group">
-          <div className="confirm-shield">
-            <ShieldAlert size={17} />
+          <div className="confirm-shield" aria-hidden="true">
+            <ShieldAlert size={18} strokeWidth={1.6} />
           </div>
           <div>
             <div className="confirm-title">{action.title}</div>
             <div className="confirm-target">{action.target}</div>
           </div>
         </div>
-        <span className="risk-badge">
-          {action.risk.toUpperCase()} · CONFIRM
-        </span>
+        <span className="confirm-risk-text">{riskLabel}</span>
       </div>
 
       <div className="confirm-payload">
@@ -61,25 +62,17 @@ export const ConfirmCard: React.FC<ConfirmCardProps> = ({
 
       <div className="confirm-footer">
         <span className="confirm-note">
-          Paused by Tier 4 Confirm Gate — nothing sent yet.
+          Paused for confirmation — nothing has been sent or changed yet.
         </span>
         <div className="confirm-btns">
-          <button
-            type="button"
-            className="btn-cancel"
-            onClick={() => onCancel(request.id)}
-          >
-            <X size={13} />
-            Cancel <span className="kbd">Esc</span>
-          </button>
-          <button
-            type="button"
-            className="btn-approve"
-            onClick={() => onApprove(request.id)}
-          >
-            <Check size={13} />
-            Approve <span className="kbd">↵</span>
-          </button>
+          <PillButton variant="secondary" onClick={() => onCancel(request.id)}>
+            <X size={14} strokeWidth={1.6} />
+            Cancel <span className="kbd-hint">Esc</span>
+          </PillButton>
+          <PillButton variant="primary" onClick={() => onApprove(request.id)}>
+            <Check size={14} strokeWidth={1.6} />
+            Approve <span className="kbd-hint">↵</span>
+          </PillButton>
         </div>
       </div>
     </div>

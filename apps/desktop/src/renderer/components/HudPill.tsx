@@ -3,13 +3,13 @@ import { Mic, MicOff, SlidersHorizontal, Square, Zap } from "lucide-react";
 import type { OrbitState, VoiceSessionSnapshot } from "../../shared/types";
 import { OrbitCoreCanvas } from "./OrbitCoreCanvas";
 
-const STATE_META: Record<OrbitState, { label: string; color: string }> = {
-  idle: { label: "Idle", color: "#E5E7EB" },
-  listening: { label: "Listening", color: "#F5F5F7" },
-  thinking: { label: "Thinking", color: "#D2D2D7" },
-  acting: { label: "Acting", color: "#D2D2D7" },
-  confirm: { label: "Confirm", color: "#FFFFFF" },
-  done: { label: "Done", color: "#F5F5F7" },
+const STATE_META: Record<OrbitState, { label: string }> = {
+  idle: { label: "Idle" },
+  listening: { label: "Listening" },
+  thinking: { label: "Thinking" },
+  acting: { label: "Acting" },
+  confirm: { label: "Confirm" },
+  done: { label: "Done" },
 };
 
 const LIVE_STATES = new Set<OrbitState>(["listening", "thinking", "acting"]);
@@ -52,7 +52,7 @@ export const HudPill: React.FC<HudPillProps> = ({
       <div className="hud-center">
         <div className="hud-meta-row">
           <span
-            className={`hud-state${LIVE_STATES.has(session.state) ? " is-live" : ""}`}
+            className={LIVE_STATES.has(session.state) ? "hud-state is-live" : "hud-state"}
             aria-live="polite"
           >
             {meta.label}
@@ -72,15 +72,7 @@ export const HudPill: React.FC<HudPillProps> = ({
               <span
                 key={idx}
                 className="wave-bar"
-                style={{
-                  height: `${Math.max(3, Math.round(amp * 15))}px`,
-                  background:
-                    session.state === "confirm"
-                      ? "rgba(255, 255, 255, 0.42)"
-                      : session.state === "thinking"
-                        ? "rgba(255, 255, 255, 0.42)"
-                        : "rgba(255, 255, 255, 0.42)",
-                }}
+                style={{ height: Math.max(3, Math.round(amp * 14)) + "px" }}
               />
             ))}
           </div>
@@ -93,11 +85,12 @@ export const HudPill: React.FC<HudPillProps> = ({
       <div className="hud-actions">
         <button
           type="button"
-          className={`icon-btn ${isListening ? "active" : ""}`}
+          className={isListening ? "icon-btn active" : "icon-btn"}
           onClick={onToggleMic}
           title={isListening ? "Stop listening" : "Start listening"}
+          aria-label={isListening ? "Stop listening" : "Start listening"}
         >
-          {isListening ? <Mic size={16} /> : <MicOff size={16} />}
+          {isListening ? <Mic size={16} strokeWidth={1.6} /> : <MicOff size={16} strokeWidth={1.6} />}
         </button>
 
         <button
@@ -107,7 +100,7 @@ export const HudPill: React.FC<HudPillProps> = ({
           title="Stop (Double Esc within 1s)"
           aria-label="Stop"
         >
-          <Square size={13} />
+          <Square size={13} strokeWidth={1.6} />
         </button>
 
         <button
@@ -115,17 +108,19 @@ export const HudPill: React.FC<HudPillProps> = ({
           className="icon-btn"
           onClick={onBargeIn}
           title="Instant Barge-in (<150ms)"
+          aria-label="Instant Barge-in"
         >
-          <Zap size={15} />
+          <Zap size={15} strokeWidth={1.6} />
         </button>
 
         <button
           type="button"
-          className={`icon-btn ${settingsOpen ? "active" : ""}`}
+          className={settingsOpen ? "icon-btn active" : "icon-btn"}
           onClick={onToggleSettings}
           title="Settings"
+          aria-label="Settings"
         >
-          <SlidersHorizontal size={15} />
+          <SlidersHorizontal size={15} strokeWidth={1.6} />
         </button>
       </div>
     </div>

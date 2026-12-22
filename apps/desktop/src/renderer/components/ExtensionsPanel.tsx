@@ -1,3 +1,4 @@
+import { FeedbackBanner, PillButton, SurfaceCard, ToggleSwitch } from "./ui";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Blocks,
@@ -464,504 +465,454 @@ export const ExtensionsPanel: React.FC<ExtensionsPanelProps> = ({ previewDemo })
   const connectedCount = snapshot.servers.filter((s) => s.runtime.status === "connected").length;
   const totalTools = snapshot.servers.reduce((acc, s) => acc + s.runtime.tools.length, 0);
 
-  return (
-    <div className="ext-layout">
-      {/* Left column: Installed Extensions + Tool Policies */}
-      <div className="ext-col">
-        <div className="settings-card">
-          <div className="section-label">
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <Blocks size={13} /> Connected extensions
-            </span>
-            <span className="prov-badge">
-              {connectedCount} active, {totalTools} tool{totalTools === 1 ? "" : "s"}
-            </span>
-          </div>
-
-          <div className="ext-safety-note">
-            <ShieldCheck size={12} />
-            <span>
-              New extensions confirm every call by default. Send, delete, pay, and write tools
-              always require Confirm.
-            </span>
-          </div>
-
-          {snapshot.servers.length === 0 ? (
-            <div className="ext-empty">
-              No extensions configured yet. Pick a verified starter on the right, add a custom
-              server, or import a standard <code>mcpServers</code> JSON file.
-            </div>
-          ) : (
-            <div className="ext-server-list">
-              {snapshot.servers.map((srv) => {
-                const isExpanded = Boolean(expandedServers[srv.id]);
-                const cmdPreview = formatCommandPreview(
-                  srv.transport,
-                  srv.command,
-                  srv.args,
-                  srv.url,
-                );
-                return (
-                  <div key={srv.id} className="ext-server-item">
-                    <div className="ext-server-head">
-                      <button
-                        type="button"
-                        className="ext-expand-btn"
-                        onClick={() =>
-                          setExpandedServers((prev) => ({
-                            ...prev,
-                            [srv.id]: !prev[srv.id],
-                          }))
-                        }
-                        title="Show tools"
-                      >
-                        {isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                        <span className="ext-server-name">{srv.name}</span>
-                        <span className={`ext-status ext-status-${srv.runtime.status}`}>
-                          {srv.runtime.status.charAt(0).toUpperCase() + srv.runtime.status.slice(1)}
-                        </span>
-                      </button>
-
-                      <div className="ext-server-actions">
-                        <span className="ext-tool-count">
-                          {srv.runtime.tools.length} tool{srv.runtime.tools.length === 1 ? "" : "s"}
-                        </span>
-                        {srv.enabled && (
-                          <button
-                            type="button"
-                            className="ext-icon-mini"
-                            onClick={() => void handleReconnect(srv.id)}
-                            title="Reconnect"
-                          >
-                            <RefreshCw size={11} />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className={`ext-switch ${srv.enabled ? "on" : ""}`}
-                          onClick={() => void handleToggleServer(srv.id, !srv.enabled)}
-                          aria-pressed={srv.enabled}
-                          title={srv.enabled ? "Disable extension" : "Enable extension"}
-                        />
-                        <button
-                          type="button"
-                          className="ext-icon-mini danger"
-                          onClick={() => void handleRemoveServer(srv.id)}
-                          title="Remove extension"
-                        >
-                          <Trash2 size={11} />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="ext-cmd-line" title={cmdPreview}>
-                      <Terminal size={10} />
-                      <code>{cmdPreview}</code>
-                    </div>
-
-                    {srv.runtime.error && (
-                      <div className="ext-error-line">
-                        <ShieldAlert size={11} />
-                        <span>{srv.runtime.error}</span>
-                      </div>
-                    )}
-
-                    {isExpanded && (
-                      <div className="ext-tools-box">
-                        {srv.runtime.tools.length === 0 ? (
-                          <div className="ext-tools-empty">
-                            {srv.enabled
-                              ? "No tools reported yet."
-                              : "Enable this extension to discover its tools."}
-                          </div>
-                        ) : (
-                          srv.runtime.tools.map((t) => (
-                            <div key={t.namespacedName} className="ext-tool-row">
-                              <div className="ext-tool-info">
-                                <div className="ext-tool-title">
-                                  <code>{t.rawName}</code>
-                                  {t.detectedWriteRisk ? (
-                                    <span className="ext-pill ext-pill-warn">Asks every time</span>
-                                  ) : t.serverClaimedReadOnly ? (
-                                    <span
-                                      className="ext-pill"
-                                      title="Reported by server — SayDone waits for your choice before auto-allowing."
-                                    >
-                                      Server says read-only
-                                    </span>
-                                  ) : null}
-                                </div>
-                                <span className="ext-tool-desc">
-                                  {t.description.replace(/^\[Extension: [^\]]+\]\s*/, "")}
-                                </span>
-                              </div>
-                              <div className="ext-policy-toggle">
-                                {t.detectedWriteRisk ? (
-                                  <span
-                                    className="ext-locked-confirm"
-                                    title="Write, send, delete, and pay tools always go through Confirm."
-                                  >
-                                    <Lock size={10} /> Confirm
-                                  </span>
-                                ) : (
-                                  <>
-                                    <button
-                                      type="button"
-                                      className={`ext-pol-btn ${t.effectivePolicy === "confirm" ? "active" : ""}`}
-                                      onClick={() =>
-                                        void handleSetToolPolicy(srv.id, t.rawName, "confirm")
-                                      }
-                                    >
-                                      Confirm
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className={`ext-pol-btn ${t.effectivePolicy === "allow" ? "active" : ""}`}
-                                      onClick={() =>
-                                        void handleSetToolPolicy(srv.id, t.rawName, "allow")
-                                      }
-                                    >
-                                      Allow
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                          ))
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          <div className="ext-toolbar">
-            <button
-              type="button"
-              className={`prov-chip ${addMode === "custom" ? "active" : ""}`}
-              onClick={() => setAddMode(addMode === "custom" ? "none" : "custom")}
-              style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "0 10px" }}
-            >
-              <Plus size={12} /> Custom server
-            </button>
-            <button
-              type="button"
-              className={`prov-chip ${addMode === "import" ? "active" : ""}`}
-              onClick={() => setAddMode(addMode === "import" ? "none" : "import")}
-              style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "0 10px" }}
-            >
-              <FileJson size={12} /> Import mcpServers JSON
-            </button>
-          </div>
-
-          {addMode === "custom" && (
-            <div className="ext-subform">
-              <div className="field-row">
-                <div className="field">
-                  <label>Name</label>
-                  <input
-                    value={customName}
-                    onChange={(e) => setCustomName(e.target.value)}
-                    placeholder="My Extension"
-                  />
-                </div>
-                <div className="field">
-                  <label>Transport</label>
-                  <select
-                    value={customTransport}
-                    onChange={(e) => setCustomTransport(e.target.value as "stdio" | "http")}
-                  >
-                    <option value="stdio">Local stdio command</option>
-                    <option value="http">Remote HTTP / SSE</option>
-                  </select>
-                </div>
-              </div>
-
-              {customTransport === "stdio" ? (
-                <div className="field-row">
-                  <div className="field">
-                    <label>Command</label>
-                    <input
-                      value={customCommand}
-                      onChange={(e) => setCustomCommand(e.target.value)}
-                      placeholder="npx"
-                    />
-                  </div>
-                  <div className="field">
-                    <label>Arguments</label>
-                    <input
-                      value={customArgs}
-                      onChange={(e) => setCustomArgs(e.target.value)}
-                      placeholder="-y @org/mcp-server"
-                    />
-                  </div>
-                </div>
-              ) : (
-                <div className="field">
-                  <label>Server URL</label>
-                  <input
-                    value={customUrl}
-                    onChange={(e) => setCustomUrl(e.target.value)}
-                    placeholder="https://example.com/mcp"
-                  />
-                </div>
-              )}
-
-              <div className="field-row">
-                <div className="field">
-                  <label>Secret {customTransport === "stdio" ? "Env Key" : "Header"} (optional)</label>
-                  <input
-                    value={customSecretKey}
-                    onChange={(e) => setCustomSecretKey(e.target.value)}
-                    placeholder={customTransport === "stdio" ? "API_TOKEN" : "Authorization"}
-                  />
-                </div>
-                <div className="field">
-                  <label>Secret Value (stored via OS safeStorage)</label>
-                  <input
-                    type="password"
-                    value={customSecretVal}
-                    onChange={(e) => setCustomSecretVal(e.target.value)}
-                    placeholder="Encrypted locally"
-                  />
-                </div>
-              </div>
-
-              <div className="ext-cmd-preview">
-                <span className="ext-cmd-preview-lbl">Exact command to run:</span>
-                <code>{customCommandPreview}</code>
-              </div>
-
-              <div className="ext-form-actions">
-                <button
-                  type="button"
-                  className="btn-cancel"
-                  onClick={() => void handleAddCustom(false)}
-                >
-                  Add (Off)
-                </button>
-                <button
-                  type="button"
-                  className="btn-approve"
-                  onClick={() => void handleAddCustom(true)}
-                >
-                  Add & Enable
-                </button>
-              </div>
-            </div>
-          )}
-
-          {addMode === "import" && (
-            <div className="ext-subform">
-              <div className="field">
-                <label>Paste standard mcpServers JSON</label>
-                <textarea
-                  className="ext-textarea"
-                  rows={4}
-                  value={importText}
-                  onChange={(e) => setImportText(e.target.value)}
-                  placeholder={'{\n  "mcpServers": {\n    "memory": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-memory"] }\n  }\n}'}
-                />
-              </div>
-              {importPreview && (
-                <div className="ext-import-preview">
-                  {importPreview.items.map((item) => (
-                    <div key={item.id} className="ext-import-row">
-                      <strong>{item.name}</strong>
-                      <code>{item.commandPreview}</code>
-                      {item.secretKeys.length > 0 && (
-                        <span className="ext-pill">
-                          safeStorage: {item.secretKeys.join(", ")}
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                  {importPreview.errors.map((err, i) => (
-                    <div key={i} className="ext-error-line">
-                      <ShieldAlert size={11} />
-                      <span>{err}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              <div className="ext-form-actions">
-                <button
-                  type="button"
-                  className="btn-approve"
-                  disabled={!importPreview || importPreview.items.length === 0}
-                  onClick={() => void handleImportJson()}
-                >
-                  Import (Disabled until enabled)
-                </button>
-              </div>
-            </div>
-          )}
-
-          {feedback && <div className="ext-feedback">{feedback}</div>}
+    return (
+    <div className="sd-grid">
+      <SurfaceCard
+        title={<><Blocks size={16} strokeWidth={1.6} /> Connected extensions</>}
+        meta={connectedCount + " active · " + totalTools + " tool" + (totalTools === 1 ? "" : "s")}
+      >
+        <div className="sd-note">
+          <ShieldCheck size={14} strokeWidth={1.6} />
+          <span>
+            New extensions confirm every call by default. Send, delete, pay, and write tools always require Confirm.
+          </span>
         </div>
-      </div>
 
-      {/* Right column: Verified Starter List + SayDone as MCP server */}
-      <div className="ext-col">
-        <div className="settings-card">
-          <div className="section-label">
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <Terminal size={13} /> Verified starter servers
-            </span>
-            <span className="prov-badge">5 verified</span>
+        {snapshot.servers.length === 0 ? (
+          <div className="sd-empty">
+            No extensions configured yet. Pick a verified starter server, add a custom server, or import a standard mcpServers JSON file.
           </div>
-
-          <div className="ext-preset-list">
-            {snapshot.starterPresets.map((preset) => {
-              const isPicked = selectedPreset?.id === preset.id;
-              const alreadyAdded = snapshot.servers.some((s) => s.id === preset.id);
+        ) : (
+          <div className="sd-list">
+            {snapshot.servers.map((srv) => {
+              const isExpanded = Boolean(expandedServers[srv.id]);
+              const cmdPreview = formatCommandPreview(
+                srv.transport,
+                srv.command,
+                srv.args,
+                srv.url,
+              );
+              const statusLabel =
+                srv.runtime.status.charAt(0).toUpperCase() + srv.runtime.status.slice(1);
               return (
-                <div key={preset.id} className={`ext-preset-item ${isPicked ? "picked" : ""}`}>
-                  <div className="ext-preset-top">
-                    <div>
-                      <div className="ext-preset-name">
-                        {preset.name}
-                        <span className="ext-preset-ver">v{preset.verifiedVersion}</span>
-                      </div>
-                      <div className="ext-preset-desc">{preset.description}</div>
-                    </div>
+                <div key={srv.id} className="sd-row sd-row-stack">
+                  <div className="ext-server-head">
                     <button
                       type="button"
-                      className={`prov-chip ${isPicked ? "active" : ""}`}
-                      style={{ padding: "0 10px", flexShrink: 0 }}
-                      onClick={() => {
-                        setSelectedPreset(isPicked ? null : preset);
-                        setPresetPathArg("");
-                        setPresetSecrets({});
-                      }}
+                      className="ext-expand-btn"
+                      onClick={() =>
+                        setExpandedServers((prev) => ({
+                          ...prev,
+                          [srv.id]: !prev[srv.id],
+                        }))
+                      }
+                      title="Show tools"
                     >
-                      {alreadyAdded ? "Configure" : isPicked ? "Close" : "Inspect"}
+                      {isExpanded ? <ChevronDown size={14} strokeWidth={1.6} /> : <ChevronRight size={14} strokeWidth={1.6} />}
+                      <span>{srv.name}</span>
+                      <span className={srv.runtime.status === "connected" ? "sd-status-text is-ready" : "sd-status-text"}>
+                        {statusLabel}
+                      </span>
                     </button>
+
+                    <div className="ext-server-actions">
+                      <span className="sd-card-meta">
+                        {srv.runtime.tools.length} tool{srv.runtime.tools.length === 1 ? "" : "s"}
+                      </span>
+                      {srv.enabled && (
+                        <button
+                          type="button"
+                          className="icon-btn icon-btn-sm"
+                          onClick={() => void handleReconnect(srv.id)}
+                          title="Reconnect"
+                          aria-label="Reconnect extension"
+                        >
+                          <RefreshCw size={13} strokeWidth={1.6} />
+                        </button>
+                      )}
+                      <ToggleSwitch
+                        checked={srv.enabled}
+                        label={srv.enabled ? "Disable " + srv.name : "Enable " + srv.name}
+                        onChange={() => void handleToggleServer(srv.id, !srv.enabled)}
+                      />
+                      <button
+                        type="button"
+                        className="icon-btn icon-btn-sm"
+                        onClick={() => void handleRemoveServer(srv.id)}
+                        title="Remove extension"
+                        aria-label="Remove extension"
+                      >
+                        <Trash2 size={13} strokeWidth={1.6} />
+                      </button>
+                    </div>
                   </div>
 
-                  {isPicked && (
-                    <div className="ext-preset-setup">
-                      {preset.requiresPathArg && (
-                        <div className="field">
-                          <label>Allowed folder path</label>
-                          <input
-                            value={presetPathArg}
-                            onChange={(e) => setPresetPathArg(e.target.value)}
-                            placeholder={preset.defaultPathPlaceholder}
-                          />
+                  <div className="ext-cmd-line" title={cmdPreview}>
+                    <Terminal size={12} strokeWidth={1.6} />
+                    <code>{cmdPreview}</code>
+                  </div>
+
+                  {srv.runtime.error && (
+                    <div className="sd-alert" role="alert">
+                      <ShieldAlert size={14} strokeWidth={1.6} />
+                      <span>{srv.runtime.error}</span>
+                    </div>
+                  )}
+
+                  {isExpanded && (
+                    <div className="ext-tools-box">
+                      {srv.runtime.tools.length === 0 ? (
+                        <div className="sd-row-desc">
+                          {srv.enabled
+                            ? "No tools reported yet."
+                            : "Enable this extension to discover its tools."}
                         </div>
+                      ) : (
+                        srv.runtime.tools.map((t) => (
+                          <div key={t.namespacedName} className="ext-tool-row">
+                            <div className="ext-tool-info">
+                              <div className="ext-tool-title">
+                                <code>{t.rawName}</code>
+                                {t.detectedWriteRisk ? (
+                                  <span className="sd-card-meta">Asks every time</span>
+                                ) : t.serverClaimedReadOnly ? (
+                                  <span
+                                    className="sd-card-meta"
+                                    title="Reported by server — SayDone waits for your choice before auto-allowing."
+                                  >
+                                    Server says read-only
+                                  </span>
+                                ) : null}
+                              </div>
+                              <span className="sd-row-desc">
+                                {t.description.replace(/^\[Extension: [^\]]+\]\s*/, "")}
+                              </span>
+                            </div>
+                            <div>
+                              {t.detectedWriteRisk ? (
+                                <span
+                                  className="sd-status-text is-ready"
+                                  style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
+                                  title="Write, send, delete, and pay tools always go through Confirm."
+                                >
+                                  <Lock size={12} strokeWidth={1.6} /> Confirm
+                                </span>
+                              ) : (
+                                <div className="sd-segmented sd-segmented-compact">
+                                  <button
+                                    type="button"
+                                    className={t.effectivePolicy === "confirm" ? "sd-seg-btn active" : "sd-seg-btn"}
+                                    onClick={() => void handleSetToolPolicy(srv.id, t.rawName, "confirm")}
+                                  >
+                                    Confirm
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className={t.effectivePolicy === "allow" ? "sd-seg-btn active" : "sd-seg-btn"}
+                                    onClick={() => void handleSetToolPolicy(srv.id, t.rawName, "allow")}
+                                  >
+                                    Allow
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        ))
                       )}
-                      {(preset.secretEnvFields ?? []).map((sf) => (
-                        <div key={sf.key} className="field">
-                          <label>{sf.label} (encrypted via safeStorage)</label>
-                          <input
-                            type="password"
-                            value={presetSecrets[sf.key] ?? ""}
-                            onChange={(e) =>
-                              setPresetSecrets((prev) => ({
-                                ...prev,
-                                [sf.key]: e.target.value,
-                              }))
-                            }
-                            placeholder={sf.placeholder}
-                          />
-                        </div>
-                      ))}
-                      <div className="ext-cmd-preview">
-                        <span className="ext-cmd-preview-lbl">
-                          Nothing runs until you click. Exact command:
-                        </span>
-                        <code>{presetCommandPreview}</code>
-                      </div>
-                      <div className="ext-form-actions">
-                        <button
-                          type="button"
-                          className="btn-cancel"
-                          onClick={() => void handleAddPreset(false)}
-                        >
-                          Add (Off)
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-approve"
-                          onClick={() => void handleAddPreset(true)}
-                        >
-                          Add & Run
-                        </button>
-                      </div>
                     </div>
                   )}
                 </div>
               );
             })}
           </div>
+        )}
+
+        <div className="pill-wrap">
+          <PillButton
+            size="sm"
+            variant={addMode === "custom" ? "primary" : "secondary"}
+            onClick={() => setAddMode(addMode === "custom" ? "none" : "custom")}
+          >
+            <Plus size={14} strokeWidth={1.6} /> Custom server
+          </PillButton>
+          <PillButton
+            size="sm"
+            variant={addMode === "import" ? "primary" : "secondary"}
+            onClick={() => setAddMode(addMode === "import" ? "none" : "import")}
+          >
+            <FileJson size={14} strokeWidth={1.6} /> Import mcpServers JSON
+          </PillButton>
         </div>
 
-        <div className="settings-card">
-          <div className="section-label">
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <Server size={13} /> SayDone as MCP server
-            </span>
-            <span className="prov-badge">
-              {snapshot.host.running ? "Listening locally" : "Off by default"}
-            </span>
-          </div>
-
-          <div className="ext-toggle-row">
-            <div>
-              <strong>Expose safe browser tools locally</strong>
-              <span>127.0.0.1 only · Bearer token + Confirm Guard enforced</span>
-            </div>
-            <button
-              type="button"
-              className={`ext-switch ${snapshot.host.enabled ? "on" : ""}`}
-              onClick={() => void handleToggleHost(!snapshot.host.enabled)}
-              aria-pressed={snapshot.host.enabled}
-            />
-          </div>
-
-          <div className="ext-host-meta">
-            <div className="ext-cmd-line">
-              <Server size={10} />
-              <code>{snapshot.host.url}</code>
-            </div>
-            <div className="ext-host-token-row">
-              <span className="ext-token-mask">
-                <KeyRound size={11} />
-                {hostToken ? `${hostToken.slice(0, 12)}…` : "Bearer token (stored in safeStorage)"}
-              </span>
-              <div style={{ display: "flex", gap: 5 }}>
-                <button
-                  type="button"
-                  className="prov-chip"
-                  style={{ height: 24, padding: "0 8px", fontSize: 11, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 4 }}
-                  onClick={() => void handleCopyToken()}
+        {addMode === "custom" && (
+          <div className="ext-subform">
+            <div className="sd-field-row">
+              <div className="sd-field">
+                <label>Name</label>
+                <input
+                  className="sd-input"
+                  value={customName}
+                  onChange={(e) => setCustomName(e.target.value)}
+                  placeholder="My Extension"
+                />
+              </div>
+              <div className="sd-field">
+                <label>Transport</label>
+                <select
+                  className="sd-select"
+                  value={customTransport}
+                  onChange={(e) => setCustomTransport(e.target.value as "stdio" | "http")}
                 >
-                  {copiedToken ? <Check size={11} /> : <Copy size={11} />}{" "}
-                  {copiedToken ? "Copied" : "Copy token"}
-                </button>
-                <button
-                  type="button"
-                  className="prov-chip"
-                  style={{ height: 24, padding: "0 8px", fontSize: 11, whiteSpace: "nowrap" }}
-                  onClick={() => void handleRegenerateToken()}
-                >
-                  Rotate
-                </button>
+                  <option value="stdio">Local stdio command</option>
+                  <option value="http">Remote HTTP / SSE</option>
+                </select>
               </div>
             </div>
-            <div className="ext-host-tools">
-              {snapshot.host.exposedTools.map((t) => (
-                <span key={t} className="ext-pill">
-                  {t}
-                </span>
-              ))}
+
+            {customTransport === "stdio" ? (
+              <div className="sd-field-row">
+                <div className="sd-field">
+                  <label>Command</label>
+                  <input
+                    className="sd-input"
+                    value={customCommand}
+                    onChange={(e) => setCustomCommand(e.target.value)}
+                    placeholder="npx"
+                  />
+                </div>
+                <div className="sd-field">
+                  <label>Arguments</label>
+                  <input
+                    className="sd-input"
+                    value={customArgs}
+                    onChange={(e) => setCustomArgs(e.target.value)}
+                    placeholder="-y @org/mcp-server"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="sd-field">
+                <label>Server URL</label>
+                <input
+                  className="sd-input"
+                  value={customUrl}
+                  onChange={(e) => setCustomUrl(e.target.value)}
+                  placeholder="https://example.com/mcp"
+                />
+              </div>
+            )}
+
+            <div className="sd-field-row">
+              <div className="sd-field">
+                <label>Secret {customTransport === "stdio" ? "env key" : "header"} (optional)</label>
+                <input
+                  className="sd-input"
+                  value={customSecretKey}
+                  onChange={(e) => setCustomSecretKey(e.target.value)}
+                  placeholder={customTransport === "stdio" ? "API_TOKEN" : "Authorization"}
+                />
+              </div>
+              <div className="sd-field">
+                <label>Secret value (stored locally)</label>
+                <input
+                  className="sd-input"
+                  type="password"
+                  value={customSecretVal}
+                  onChange={(e) => setCustomSecretVal(e.target.value)}
+                  placeholder="Encrypted locally"
+                />
+              </div>
+            </div>
+
+            <div className="sd-row-desc">
+              Exact command: <code>{customCommandPreview}</code>
+            </div>
+
+            <div className="ext-form-actions">
+              <PillButton size="sm" variant="secondary" onClick={() => void handleAddCustom(false)}>
+                Add (Off)
+              </PillButton>
+              <PillButton size="sm" variant="primary" onClick={() => void handleAddCustom(true)}>
+                Add &amp; enable
+              </PillButton>
             </div>
           </div>
+        )}
+
+        {addMode === "import" && (
+          <div className="ext-subform">
+            <div className="sd-field">
+              <label>Paste standard mcpServers JSON</label>
+              <textarea
+                className="sd-textarea"
+                rows={4}
+                value={importText}
+                onChange={(e) => setImportText(e.target.value)}
+                placeholder={'{\n  "mcpServers": {\n    "memory": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-memory"] }\n  }\n}'}
+              />
+            </div>
+            {importPreview && (
+              <div className="sd-list">
+                {importPreview.items.map((item) => (
+                  <div key={item.id} className="sd-row sd-row-stack">
+                    <span className="sd-row-title">{item.name}</span>
+                    <span className="sd-row-desc">{item.commandPreview}</span>
+                    {item.secretKeys.length > 0 && (
+                      <span className="sd-card-meta">safeStorage: {item.secretKeys.join(", ")}</span>
+                    )}
+                  </div>
+                ))}
+                {importPreview.errors.map((err, i) => (
+                  <div key={i} className="sd-alert" role="alert">
+                    <ShieldAlert size={14} strokeWidth={1.6} />
+                    <span>{err}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="ext-form-actions">
+              <PillButton
+                size="sm"
+                variant="primary"
+                disabled={!importPreview || importPreview.items.length === 0}
+                onClick={() => void handleImportJson()}
+              >
+                Import (disabled until enabled)
+              </PillButton>
+            </div>
+          </div>
+        )}
+
+        {feedback && <FeedbackBanner message={feedback} />}
+      </SurfaceCard>
+
+      <SurfaceCard
+        title={<><Terminal size={16} strokeWidth={1.6} /> Verified starter servers</>}
+        meta={snapshot.starterPresets.length + " verified"}
+      >
+        <div className="sd-list">
+          {snapshot.starterPresets.map((preset) => {
+            const isPicked = selectedPreset?.id === preset.id;
+            const alreadyAdded = snapshot.servers.some((s) => s.id === preset.id);
+            return (
+              <div key={preset.id} className="ext-preset-item">
+                <div className="ext-preset-top">
+                  <div className="sd-row-main">
+                    <span className="sd-row-title">
+                      {preset.name}
+                      <span className="sd-card-meta">v{preset.verifiedVersion}</span>
+                    </span>
+                    <span className="sd-row-desc">{preset.description}</span>
+                  </div>
+                  <PillButton
+                    size="sm"
+                    variant={isPicked ? "primary" : "secondary"}
+                    onClick={() => {
+                      setSelectedPreset(isPicked ? null : preset);
+                      setPresetPathArg("");
+                      setPresetSecrets({});
+                    }}
+                  >
+                    {alreadyAdded ? "Configure" : isPicked ? "Close" : "Inspect"}
+                  </PillButton>
+                </div>
+
+                {isPicked && (
+                  <div className="sd-list" style={{ paddingTop: 10, borderTop: "1px solid var(--hairline-soft)" }}>
+                    {preset.requiresPathArg && (
+                      <div className="sd-field">
+                        <label>Allowed folder path</label>
+                        <input
+                          className="sd-input"
+                          value={presetPathArg}
+                          onChange={(e) => setPresetPathArg(e.target.value)}
+                          placeholder={preset.defaultPathPlaceholder}
+                        />
+                      </div>
+                    )}
+                    {(preset.secretEnvFields ?? []).map((sf) => (
+                      <div key={sf.key} className="sd-field">
+                        <label>{sf.label} (encrypted locally)</label>
+                        <input
+                          className="sd-input"
+                          type="password"
+                          value={presetSecrets[sf.key] ?? ""}
+                          onChange={(e) =>
+                            setPresetSecrets((prev) => ({
+                              ...prev,
+                              [sf.key]: e.target.value,
+                            }))
+                          }
+                          placeholder={sf.placeholder}
+                        />
+                      </div>
+                    ))}
+                    <div className="sd-row-desc">
+                      Nothing runs until you click. Exact command: <code>{presetCommandPreview}</code>
+                    </div>
+                    <div className="ext-form-actions">
+                      <PillButton size="sm" variant="secondary" onClick={() => void handleAddPreset(false)}>
+                        Add (Off)
+                      </PillButton>
+                      <PillButton size="sm" variant="primary" onClick={() => void handleAddPreset(true)}>
+                        Add &amp; run
+                      </PillButton>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
-      </div>
+      </SurfaceCard>
+
+      <SurfaceCard
+        title={<><Server size={16} strokeWidth={1.6} /> SayDone as MCP server</>}
+        meta={snapshot.host.running ? "Listening locally" : "Off by default"}
+      >
+        <div className="sd-row">
+          <div className="sd-row-main">
+            <span className="sd-row-title">Expose safe browser tools locally</span>
+            <span className="sd-row-desc">127.0.0.1 only · Bearer token &amp; Confirm Guard enforced</span>
+          </div>
+          <ToggleSwitch
+            checked={snapshot.host.enabled}
+            label="Expose safe browser tools locally"
+            onChange={() => void handleToggleHost(!snapshot.host.enabled)}
+          />
+        </div>
+
+        <div className="sd-list">
+          <div className="ext-cmd-line">
+            <Server size={12} strokeWidth={1.6} />
+            <code>{snapshot.host.url}</code>
+          </div>
+
+          <div className="sd-row">
+            <span className="sd-row-desc" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <KeyRound size={13} strokeWidth={1.6} />
+              {hostToken ? hostToken.slice(0, 12) + "…" : "Bearer token (stored locally)"}
+            </span>
+            <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+              <PillButton size="sm" variant="secondary" onClick={() => void handleCopyToken()}>
+                {copiedToken ? <Check size={12} strokeWidth={1.6} /> : <Copy size={12} strokeWidth={1.6} />}
+                {copiedToken ? "Copied" : "Copy"}
+              </PillButton>
+              <PillButton size="sm" variant="secondary" onClick={() => void handleRegenerateToken()}>
+                Rotate
+              </PillButton>
+            </div>
+          </div>
+
+          <div className="ext-host-tools">
+            {snapshot.host.exposedTools.map((t) => (
+              <span key={t} className="ext-tool-chip">
+                {t}
+              </span>
+            ))}
+          </div>
+        </div>
+      </SurfaceCard>
     </div>
   );
 };

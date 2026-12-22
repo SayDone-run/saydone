@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { Pause, Play, Plus, Trash2 } from "lucide-react";
+import { Clock, Pause, Play, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import type { BrowserRecording, ScheduleSnapshot } from "../../shared/types";
+import { FeedbackBanner, PillButton, SurfaceCard } from "./ui";
 
 export const SchedulesPanel: React.FC = () => {
   const [snap, setSnap] = useState<ScheduleSnapshot>({ schedules: [], history: [] });
@@ -63,44 +64,56 @@ export const SchedulesPanel: React.FC = () => {
   };
 
   return (
-    <div className="settings-card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <div style={{ fontSize: 10.5, opacity: 0.65 }}>
-        Runs while SayDone is open · Missed runs are logged and skipped · Risky steps wait for your confirmation
-      </div>
-
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <div style={{ display: "flex", gap: 6 }}>
-          <input
-            type="text"
-            placeholder="Schedule name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            style={{ flex: 1, fontSize: 11.5, padding: "5px 8px", borderRadius: 6 }}
-          />
-          <select
-            value={targetKind}
-            onChange={(e) => setTargetKind(e.target.value as "command" | "recording")}
-            style={{ flex: "0 0 110px", fontSize: 11.5, padding: "5px 6px", borderRadius: 6 }}
-          >
-            <option value="command">Command</option>
-            <option value="recording">Recording</option>
-          </select>
+    <div className="sd-grid-2">
+      <SurfaceCard
+        title={<><Clock size={16} strokeWidth={1.6} /> New schedule</>}
+        subtitle="Runs while SayDone is open. Missed runs are logged and skipped instead of piling up."
+      >
+        <div className="sd-field-row">
+          <div className="sd-field">
+            <label htmlFor="sd-sched-name">Schedule name</label>
+            <input
+              id="sd-sched-name"
+              className="sd-input"
+              type="text"
+              placeholder="e.g. Morning check"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+          <div className="sd-field">
+            <label htmlFor="sd-sched-kind">Action type</label>
+            <select
+              id="sd-sched-kind"
+              className="sd-select"
+              value={targetKind}
+              onChange={(e) => setTargetKind(e.target.value as "command" | "recording")}
+            >
+              <option value="command">Command</option>
+              <option value="recording">Recording</option>
+            </select>
+          </div>
         </div>
 
-        <div style={{ display: "flex", gap: 6 }}>
+        <div className="sd-field">
+          <label htmlFor="sd-sched-target">
+            {targetKind === "command" ? "Command to run" : "Saved recording"}
+          </label>
           {targetKind === "command" ? (
             <input
+              id="sd-sched-target"
+              className="sd-input"
               type="text"
-              placeholder="Command to run (e.g. reload)"
+              placeholder="e.g. Check inbox and summarize unread"
               value={command}
               onChange={(e) => setCommand(e.target.value)}
-              style={{ flex: 1, fontSize: 11.5, padding: "5px 8px", borderRadius: 6 }}
             />
           ) : (
             <select
+              id="sd-sched-target"
+              className="sd-select"
               value={recordingId}
               onChange={(e) => setRecordingId(e.target.value)}
-              style={{ flex: 1, fontSize: 11.5, padding: "5px 6px", borderRadius: 6 }}
             >
               <option value="">Select recording...</option>
               {recordings.map((r) => (
@@ -108,89 +121,116 @@ export const SchedulesPanel: React.FC = () => {
               ))}
             </select>
           )}
-          <select
-            value={triggerKind}
-            onChange={(e) => setTriggerKind(e.target.value as "interval" | "daily")}
-            style={{ flex: "0 0 88px", fontSize: 11.5, padding: "5px 6px", borderRadius: 6 }}
-          >
-            <option value="interval">Every</option>
-            <option value="daily">Daily at</option>
-          </select>
-          {triggerKind === "interval" ? (
-            <input
-              type="number"
-              min={1}
-              value={intervalMinutes}
-              onChange={(e) => setIntervalMinutes(e.target.value)}
-              title="Minutes"
-              style={{ width: 64, fontSize: 11.5, padding: "5px 6px", borderRadius: 6 }}
-            />
-          ) : (
-            <input
-              type="time"
-              value={timeOfDay}
-              onChange={(e) => setTimeOfDay(e.target.value)}
-              style={{ width: 92, fontSize: 11.5, padding: "5px 6px", borderRadius: 6 }}
-            />
-          )}
-          <button type="button" className="icon-btn" onClick={handleCreate} title="Add schedule">
-            <Plus size={14} />
-          </button>
         </div>
-      </div>
 
-      {feedback && <div style={{ fontSize: 11, opacity: 0.8 }}>{feedback}</div>}
+        <div className="sd-field-row">
+          <div className="sd-field">
+            <label htmlFor="sd-sched-trigger">Frequency</label>
+            <select
+              id="sd-sched-trigger"
+              className="sd-select"
+              value={triggerKind}
+              onChange={(e) => setTriggerKind(e.target.value as "interval" | "daily")}
+            >
+              <option value="interval">Every N minutes</option>
+              <option value="daily">Daily at time</option>
+            </select>
+          </div>
+          <div className="sd-field">
+            <label htmlFor="sd-sched-val">
+              {triggerKind === "interval" ? "Minutes" : "Time of day"}
+            </label>
+            {triggerKind === "interval" ? (
+              <input
+                id="sd-sched-val"
+                className="sd-input"
+                type="number"
+                min={1}
+                value={intervalMinutes}
+                onChange={(e) => setIntervalMinutes(e.target.value)}
+              />
+            ) : (
+              <input
+                id="sd-sched-val"
+                className="sd-input"
+                type="time"
+                value={timeOfDay}
+                onChange={(e) => setTimeOfDay(e.target.value)}
+              />
+            )}
+          </div>
+        </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 110, overflowY: "auto" }}>
+        <div className="ext-form-actions">
+          <PillButton variant="primary" onClick={() => void handleCreate()}>
+            <Plus size={14} strokeWidth={1.6} /> Add schedule
+          </PillButton>
+        </div>
+
+        {feedback && <FeedbackBanner message={feedback} />}
+
+        <div className="sd-note">
+          <ShieldCheck size={14} strokeWidth={1.6} />
+          <span>Risky steps (send, delete, pay) still pause and wait for your confirmation.</span>
+        </div>
+      </SurfaceCard>
+
+      <SurfaceCard
+        title="Active schedules"
+        meta={snap.schedules.length + " configured"}
+      >
         {snap.schedules.length === 0 ? (
-          <div style={{ fontSize: 11.5, opacity: 0.55 }}>No schedules configured.</div>
+          <div className="sd-empty">No schedules configured yet.</div>
         ) : (
-          snap.schedules.map((s) => (
-            <div key={s.id} className="perm-item" style={{ justifyContent: "space-between", gap: 8 }}>
-              <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                <span style={{ fontSize: 11.5, fontWeight: 500 }}>
-                  {s.name} · {s.paused ? "paused" : "active"}
-                </span>
-                <span style={{ fontSize: 10.5, opacity: 0.65 }}>
-                  {s.nextRunAt ? `Next: ${new Date(s.nextRunAt).toLocaleTimeString()}` : "Paused"}
-                  {s.lastStatus ? ` · Last: ${s.lastStatus.replace("_", " ")}` : ""}
-                </span>
+          <div className="sd-list">
+            {snap.schedules.map((s) => (
+              <div key={s.id} className="sd-row">
+                <div className="sd-row-main">
+                  <span className="sd-row-title">
+                    {s.name}
+                    <span className="sd-card-meta">{s.paused ? "Paused" : "Active"}</span>
+                  </span>
+                  <span className="sd-row-desc">
+                    {s.nextRunAt ? "Next: " + new Date(s.nextRunAt).toLocaleTimeString() : "Paused"}
+                    {s.lastStatus ? " · Last: " + s.lastStatus.replace("_", " ") : ""}
+                  </span>
+                </div>
+                <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    className="icon-btn icon-btn-sm"
+                    title={s.paused ? "Resume" : "Pause"}
+                    aria-label={s.paused ? "Resume schedule" : "Pause schedule"}
+                    onClick={() => void handleTogglePause(s.id, !s.paused)}
+                  >
+                    {s.paused ? <Play size={13} strokeWidth={1.6} /> : <Pause size={13} strokeWidth={1.6} />}
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn icon-btn-sm"
+                    title="Delete"
+                    aria-label="Delete schedule"
+                    onClick={() => void handleDelete(s.id)}
+                  >
+                    <Trash2 size={13} strokeWidth={1.6} />
+                  </button>
+                </div>
               </div>
-              <div style={{ display: "flex", gap: 4 }}>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  style={{ width: 24, height: 24 }}
-                  title={s.paused ? "Resume" : "Pause"}
-                  onClick={() => void handleTogglePause(s.id, !s.paused)}
-                >
-                  {s.paused ? <Play size={12} /> : <Pause size={12} />}
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  style={{ width: 24, height: 24 }}
-                  title="Delete"
-                  onClick={() => void handleDelete(s.id)}
-                >
-                  <Trash2 size={12} />
-                </button>
-              </div>
-            </div>
-          ))
+            ))}
+          </div>
         )}
-      </div>
 
-      {snap.history.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 80, overflowY: "auto" }}>
-          <div style={{ fontSize: 10.5, opacity: 0.6 }}>Recent run history</div>
-          {snap.history.slice(0, 8).map((h) => (
-            <div key={h.id} style={{ fontSize: 10.5, opacity: 0.78 }}>
-              {new Date(h.executedAt).toLocaleTimeString()} · {h.scheduleName} · {h.status.replace("_", " ")} — {h.summary}
-            </div>
-          ))}
-        </div>
-      )}
+        {snap.history.length > 0 && (
+          <div className="sd-list" style={{ paddingTop: 8, borderTop: "1px solid var(--hairline-soft)" }}>
+            <div className="provider-group-label">Recent run history</div>
+            {snap.history.slice(0, 8).map((h) => (
+              <div key={h.id} className="sd-row-desc">
+                {new Date(h.executedAt).toLocaleTimeString()} · {h.scheduleName} · {h.status.replace("_", " ")} — {h.summary}
+              </div>
+            ))}
+          </div>
+        )}
+      </SurfaceCard>
     </div>
   );
 };
