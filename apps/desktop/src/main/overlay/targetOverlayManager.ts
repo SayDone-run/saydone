@@ -7,6 +7,28 @@ export interface OverlayStateSnapshot {
   activeTarget: TargetHighlightPayload | null;
 }
 
+export interface DisplayBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Translates global screen DIP highlight coordinates into coordinates local
+ * to the display currently hosting the full-screen overlay window.
+ */
+export function toDisplayLocalPayload(
+  payload: TargetHighlightPayload,
+  displayBounds: DisplayBounds,
+): TargetHighlightPayload {
+  return {
+    ...payload,
+    x: payload.x - displayBounds.x,
+    y: payload.y - displayBounds.y,
+  };
+}
+
 type OverlayListener = (
   event: "highlight" | "clear",
   payload?: TargetHighlightPayload,
@@ -86,6 +108,7 @@ export class OverlayStateStore {
  */
 export class TargetOverlayManager {
   private window: BrowserWindow | null = null;
+  private currentBounds: DisplayBounds = { x: 0, y: 0, width: 1280, height: 800 };
   public readonly store: OverlayStateStore;
 
   constructor(options?: { enabled?: boolean; autoClearMs?: number }) {
@@ -93,11 +116,34 @@ export class TargetOverlayManager {
     this.store.subscribe((event, payload) => {
       if (!this.window || this.window.isDestroyed()) return;
       if (event === "highlight" && payload) {
-        this.window.webContents.send("saydone:target-highlight", payload);
+        this.syncDisplayForTarget(payload);
+        const localPayload = toDisplayLocalPayload(payload, this.currentBounds);
+        this.window.webContents.send("saydone:target-highlight", localPayload);
       } else if (event === "clear") {
         this.window.webContents.send("saydone:target-clear");
       }
     });
+  }
+
+  private syncDisplayForTarget(payload: TargetHighlightPayload): void {
+    if (!this.window || this.window.isDestroyed() || payload.hidden) return;
+    const cx = Math.round(payload.x + payload.width / 2);
+    const cy = Math.round(payload.y + payload.height / 2);
+    const display = screen.getDisplayNearestPoint({ x: cx, y: cy });
+    const b = display.bounds;
+    if (
+      b.x !== this.currentBounds.x ||
+      b.y !== this.currentBounds.y ||
+      b.width !== this.currentBounds.width ||
+      b.height !== this.currentBounds.height
+    ) {
+      this.currentBounds = { ...b };
+      this.window.setBounds(b, false);
+    }
+  }
+
+  public getCurrentBounds(): DisplayBounds {
+    return { ...this.currentBounds };
   }
 
   public createWindow(): BrowserWindow {
@@ -107,6 +153,7 @@ export class TargetOverlayManager {
 
     const display = screen.getPrimaryDisplay();
     const { x, y, width, height } = display.bounds;
+    this.currentBounds = { x, y, width, height };
 
     const win = new BrowserWindow({
       x,
@@ -133,7 +180,14 @@ export class TargetOverlayManager {
 
     win.setIgnoreMouseEvents(true, { forward: true });
     win.setAlwaysOnTop(true, "screen-saver");
-    win.setVisibleOnAllWorkspaces?.(true, { visibleOnFullScreen: true });
+    if (process.platform === "darwin") {
+      win.setVisibleOnAllWorkspaces?.(true, {
+        visibleOnFullScreen: true,
+        skipTransformProcessType: true,
+      });
+    } else {
+      win.setVisibleOnAllWorkspaces?.(true, { visibleOnFullScreen: true });
+    }
 
     if (process.env.VITE_DEV_SERVER_URL) {
       const url = new URL(process.env.VITE_DEV_SERVER_URL);

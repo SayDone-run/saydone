@@ -1,22 +1,23 @@
-name: Build SayDone Desktop (macOS, Windows & Linux)
+name: Build SayDone Desktop (Windows & Linux)
 
 on:
   workflow_dispatch:
   push:
     tags:
-      - "v*"
+      - "v[0-9]*.[0-9]*.[0-9]*"
+      - "!v*-iphone-*"
+      - "!v*-mac-*"
 
 permissions:
   contents: write
 
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch' || (!contains(github.ref_name, 'iphone') && !contains(github.ref_name, 'mac-test'))
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
-            platform: mac
           - os: windows-latest
             platform: win
           - os: ubuntu-latest
@@ -55,7 +56,6 @@ jobs:
         with:
           name: saydone-desktop-${{ matrix.platform }}
           path: |
-            apps/desktop/release/*.dmg
             apps/desktop/release/*.exe
             apps/desktop/release/*.AppImage
             apps/desktop/release/*.deb
@@ -64,7 +64,7 @@ jobs:
 
   release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, 'iphone') && !contains(github.ref_name, 'mac-test')
     runs-on: ubuntu-latest
     steps:
       - name: Download all artifacts

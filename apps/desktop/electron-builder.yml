@@ -7,6 +7,7 @@ directories:
 files:
   - dist/**/*
   - package.json
+afterSign: build/afterSign.cjs
 mac:
   icon: build/icon.png
   category: public.app-category.productivity
@@ -19,6 +20,7 @@ mac:
   hardenedRuntime: false
   extendInfo:
     NSMicrophoneUsageDescription: SayDone listens to your voice commands and supports instant barge-in.
+    NSSpeechRecognitionUsageDescription: SayDone transcribes your voice commands when speech recognition is enabled.
     NSAppleEventsUsageDescription: SayDone automates desktop apps via native Accessibility and OS APIs.
     NSScreenCaptureUsageDescription: SayDone uses Smart Screen Vision only when no native OS API is available.
 dmg:

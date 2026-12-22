@@ -2,8 +2,12 @@ import {
   app,
   BrowserWindow,
   globalShortcut,
+  Menu,
+  nativeImage,
   screen,
+  Tray,
 } from "electron";
+import http from "node:http";
 import path from "node:path";
 import { DesktopIpcBridge } from "./ipc/bridge";
 import { TargetOverlayManager } from "./overlay/targetOverlayManager";
@@ -11,6 +15,14 @@ import { TargetOverlayManager } from "./overlay/targetOverlayManager";
 let hudWindow: BrowserWindow | null = null;
 let overlayManager: TargetOverlayManager | null = null;
 let bridge: DesktopIpcBridge | null = null;
+let tray: Tray | null = null;
+let hotkeyRegistered = false;
+let isQuitting = false;
+let e2eServer: http.Server | null = null;
+
+// 18x18 monochrome template PNG (minimal ring mark) for macOS menu bar tray.
+const TRAY_ICON_DATA_URL =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAAAdElEQVR4nGNgGAWjgP7gPyMjIzMjI6MgAwMDAwMjI2M1AwMDNyMjoywjI2M6AwODGgMDgwwjIyMnIyOjFCMjoxYDA4MuIyOjGSMjoxIjI6MCAwODBiMjowQjI6MYIyOjFCMjoxMjI2MVAwMDIyMjIz8DAwM7AwMDFQAAe5EICc0S08EAAAAASUVORK5CYII=";
 
 function createHudWindow(): BrowserWindow {
   const { workArea } = screen.getPrimaryDisplay();
@@ -40,6 +52,21 @@ function createHudWindow(): BrowserWindow {
     },
   });
 
+  if (process.platform === "darwin") {
+    win.setAlwaysOnTop(true, "floating");
+    win.setVisibleOnAllWorkspaces(true, {
+      visibleOnFullScreen: true,
+      skipTransformProcessType: true,
+    });
+  }
+
+  win.on("close", (event) => {
+    if (process.platform === "darwin" && !isQuitting) {
+      event.preventDefault();
+      win.hide();
+    }
+  });
+
   if (process.env.VITE_DEV_SERVER_URL) {
     void win.loadURL(process.env.VITE_DEV_SERVER_URL);
   } else {
@@ -49,32 +76,148 @@ function createHudWindow(): BrowserWindow {
   return win;
 }
 
+function toggleHudWindow(): void {
+  if (!hudWindow || hudWindow.isDestroyed()) {
+    hudWindow = createHudWindow();
+    return;
+  }
+  if (hudWindow.isVisible() && hudWindow.isFocused()) {
+    hudWindow.hide();
+  } else {
+    hudWindow.show();
+    hudWindow.focus();
+  }
+}
+
+function createTray(): void {
+  if (tray) return;
+  try {
+    const icon = nativeImage.createFromDataURL(TRAY_ICON_DATA_URL);
+    if (process.platform === "darwin") {
+      icon.setTemplateImage(true);
+    }
+    tray = new Tray(icon);
+    tray.setToolTip("SayDone");
+    const menu = Menu.buildFromTemplate([
+      {
+        label: "Show / Hide SayDone",
+        accelerator: process.platform === "darwin" ? "Option+Space" : "Alt+Space",
+        click: () => toggleHudWindow(),
+      },
+      { type: "separator" },
+      {
+        label: "Quit SayDone",
+        accelerator: process.platform === "darwin" ? "Command+Q" : "Ctrl+Q",
+        click: () => {
+          isQuitting = true;
+          app.quit();
+        },
+      },
+    ]);
+    tray.setContextMenu(menu);
+  } catch {
+    // Tray may be unavailable in headless environments
+  }
+}
+
+function maybeStartE2eHarness(ipcBridge: DesktopIpcBridge): void {
+  if (process.env.SAYDONE_E2E_HARNESS !== "1") return;
+  const port = Number(process.env.SAYDONE_E2E_CONTROL_PORT);
+  if (!Number.isFinite(port) || port <= 0) return;
+
+  const api = ipcBridge.getE2eApi();
+  e2eServer = http.createServer(async (req, res) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (c: Buffer) => chunks.push(c));
+    req.on("end", async () => {
+      try {
+        const body = chunks.length > 0 ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {};
+        let out: unknown = { ok: true };
+        if (req.url === "/health") {
+          out = { ok: true, platform: process.platform, arch: process.arch, version: app.getVersion() };
+        } else if (req.url === "/permissions") {
+          out = api.getPermissions();
+        } else if (req.url === "/settings" && req.method === "POST") {
+          out = api.updateSettings(body);
+        } else if (req.url === "/save-key" && req.method === "POST") {
+          const saved = api.saveApiKey(body.provider, body.apiKey);
+          const roundtrip = api.decryptApiKey(body.provider);
+          out = { ...saved, roundtripMatched: roundtrip === body.apiKey };
+        } else if (req.url === "/session") {
+          out = api.getSession();
+        } else if (req.url === "/overlay") {
+          out = api.getOverlayState();
+        } else if (req.url === "/command" && req.method === "POST") {
+          out = await api.submitCommand(String(body.text ?? ""));
+        } else if (req.url === "/command-async" && req.method === "POST") {
+          void api.submitCommand(String(body.text ?? ""));
+          out = { started: true };
+        } else if (req.url === "/barge-in" && req.method === "POST") {
+          out = api.triggerBargeIn();
+        } else if (req.url === "/resolve-confirm" && req.method === "POST") {
+          out = await api.resolveConfirm(String(body.id ?? ""), Boolean(body.approved));
+        } else if (req.url === "/dispatch-tool" && req.method === "POST") {
+          out = await api.dispatchTool(body.tool, body.opts);
+        } else if (req.url === "/quit" && req.method === "POST") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true }));
+          isQuitting = true;
+          setTimeout(() => app.quit(), 100);
+          return;
+        } else {
+          res.writeHead(404, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "not_found" }));
+          return;
+        }
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(out));
+      } catch (err) {
+        res.writeHead(500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: err instanceof Error ? err.message : String(err) }));
+      }
+    });
+  });
+
+  e2eServer.listen(port, "127.0.0.1");
+}
+
 app.whenReady().then(() => {
   hudWindow = createHudWindow();
   overlayManager = new TargetOverlayManager({ enabled: true });
   overlayManager.createWindow();
-  bridge = new DesktopIpcBridge(() => hudWindow, overlayManager);
-  bridge.register();
+  createTray();
 
-  const shortcut = process.platform === "darwin" ? "Alt+Space" : "Alt+Space";
-  globalShortcut.register(shortcut, () => {
-    if (!hudWindow) return;
-    if (hudWindow.isVisible()) {
-      hudWindow.focus();
-    } else {
-      hudWindow.show();
-    }
+  const shortcut = "Alt+Space";
+  hotkeyRegistered = globalShortcut.register(shortcut, () => {
+    toggleHudWindow();
   });
 
+  bridge = new DesktopIpcBridge(
+    () => hudWindow,
+    overlayManager,
+    () => hotkeyRegistered,
+  );
+  bridge.register();
+  maybeStartE2eHarness(bridge);
+
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
+    if (!hudWindow || hudWindow.isDestroyed()) {
       hudWindow = createHudWindow();
+    } else {
+      hudWindow.show();
+      hudWindow.focus();
     }
   });
 });
 
+app.on("before-quit", () => {
+  isQuitting = true;
+});
+
 app.on("will-quit", () => {
   globalShortcut.unregisterAll();
+  e2eServer?.close();
+  tray?.destroy();
   void bridge?.dispose();
 });
 

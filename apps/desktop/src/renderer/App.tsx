@@ -228,6 +228,15 @@ export const App: React.FC = () => {
     }));
   }, []);
 
+  const handleRequestPermission = useCallback(
+    (kind: "microphone" | "accessibility" | "screenRecording") => {
+      if (window.saydone?.requestPermission) {
+        void window.saydone.requestPermission(kind).then(setPermissions);
+      }
+    },
+    [],
+  );
+
   const handleCancelConfirm = useCallback((id: string) => {
     if (window.saydone) {
       void window.saydone.resolveConfirm(id, false).then(setSession);
@@ -266,6 +275,7 @@ export const App: React.FC = () => {
           permissions={permissions}
           onUpdate={handleUpdateSettings}
           onSaveKey={handleSaveKey}
+          onRequestPermission={handleRequestPermission}
           onClose={() => setSettingsOpen(false)}
         />
       )}

@@ -1,0 +1,109 @@
+name: Build & Test SayDone Desktop (macOS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner_label:
+        description: "Standard free GitHub-hosted macOS runner label"
+        required: true
+        default: "macos-15-intel"
+        type: choice
+        options:
+          - macos-15-intel
+          - macos-latest
+          - macos-15
+          - macos-26
+          - macos-26-intel
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test-macos:
+    runs-on: ${{ inputs.runner_label || 'macos-15-intel' }}
+    timeout-minutes: 35
+
+    defaults:
+      run:
+        working-directory: apps/desktop
+
+    steps:
+      - name: Runner environment info
+        run: |
+          sw_vers
+          uname -a
+          system_profiler SPDisplaysDataType || true
+          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version || true
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck & Unit Tests
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Build macOS DMGs (arm64 + x64) with ad-hoc signing
+        run: npm run package:mac
+
+      - name: Verify DMGs, Checksums, Codesign & Gatekeeper (spctl)
+        run: |
+          ls -lh release/*.dmg
+          shasum -a 256 release/*.dmg | tee release/SHA256SUMS.txt
+
+          ARCH="$(uname -m)"
+          if [ "$ARCH" = "arm64" ]; then
+            TARGET_DMG="release/SayDone-0.1.0-arm64.dmg"
+          else
+            TARGET_DMG="release/SayDone-0.1.0-x64.dmg"
+          fi
+          echo "Testing mounted DMG for host arch ($ARCH): $TARGET_DMG"
+          MOUNT_DIR="/Volumes/SayDone-E2E"
+          hdiutil attach "$TARGET_DMG" -mountpoint "$MOUNT_DIR" -nobrowse -readonly
+          ls -la "$MOUNT_DIR"
+
+          echo "=== Info.plist usage descriptions ==="
+          /usr/libexec/PlistBuddy -c "Print :NSMicrophoneUsageDescription" "$MOUNT_DIR/SayDone.app/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :NSSpeechRecognitionUsageDescription" "$MOUNT_DIR/SayDone.app/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :NSAppleEventsUsageDescription" "$MOUNT_DIR/SayDone.app/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :NSScreenCaptureUsageDescription" "$MOUNT_DIR/SayDone.app/Contents/Info.plist"
+
+          echo "=== codesign verify ==="
+          codesign --verify --deep --strict --verbose=2 "$MOUNT_DIR/SayDone.app"
+          codesign -dv --verbose=4 "$MOUNT_DIR/SayDone.app" 2>&1 | tee release/codesign-info.txt
+
+          echo "=== spctl Gatekeeper assessment (expected rejected for ad-hoc) ==="
+          (spctl --assess --type execute --verbose=4 "$MOUNT_DIR/SayDone.app" 2>&1 || true) | tee release/spctl-info.txt
+
+          echo "=== Run real macOS Chrome E2E against mounted SayDone.app ==="
+          mkdir -p release/e2e-artifacts
+          SAYDONE_APP_BIN="$MOUNT_DIR/SayDone.app/Contents/MacOS/SayDone" \
+          SAYDONE_E2E_OUT="$PWD/release/e2e-artifacts" \
+          node scripts/macos-e2e.mjs
+          E2E_STATUS=$?
+
+          hdiutil detach "$MOUNT_DIR" -force || true
+          exit $E2E_STATUS
+
+      - name: Upload macOS DMGs, Checksums, Logs & Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: saydone-macos-${{ inputs.runner_label || 'macos-15-intel' }}
+          path: |
+            apps/desktop/release/*.dmg
+            apps/desktop/release/SHA256SUMS.txt
+            apps/desktop/release/codesign-info.txt
+            apps/desktop/release/spctl-info.txt
+            apps/desktop/release/e2e-artifacts/**
+          if-no-files-found: warn

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { OverlayStateStore } from "../src/main/overlay/targetOverlayManager";
+import { OverlayStateStore, toDisplayLocalPayload } from "../src/main/overlay/targetOverlayManager";
 
 describe("Orbit Core Target Follower Overlay State", () => {
   it("emits highlight and clear events when enabled", () => {
@@ -83,5 +83,23 @@ describe("Orbit Core Target Follower Overlay State", () => {
     vi.advanceTimersByTime(1250);
     expect(store.getState().activeTarget).toBeNull();
     vi.useRealTimers();
+  });
+
+  it("translates global screen DIP coordinates to secondary display local bounds", () => {
+    const local = toDisplayLocalPayload(
+      {
+        x: -1200,
+        y: 340,
+        width: 180,
+        height: 40,
+        actionLabel: 'Clicking "Submit"',
+        state: "acting",
+      },
+      { x: -1440, y: 100, width: 1440, height: 900 },
+    );
+    expect(local.x).toBe(240);
+    expect(local.y).toBe(240);
+    expect(local.width).toBe(180);
+    expect(local.height).toBe(40);
   });
 });

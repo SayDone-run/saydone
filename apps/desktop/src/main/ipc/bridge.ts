@@ -5,6 +5,7 @@ import {
   ipcMain,
   screen,
   safeStorage,
+  shell,
   systemPreferences,
 } from "electron";
 import fs from "node:fs";
@@ -55,17 +56,25 @@ export class DesktopIpcBridge {
   private pendingTool: ToolCallInput | null = null;
   private pendingResume: AgentResumeState | null = null;
   private getWindow: () => BrowserWindow | null;
+  private isHotkeyRegistered: () => boolean;
 
   constructor(
     getWindow: () => BrowserWindow | null,
     overlayManager?: TargetOverlayManager,
+    isHotkeyRegistered?: () => boolean,
   ) {
     this.getWindow = getWindow;
     this.overlayManager = overlayManager;
+    this.isHotkeyRegistered = isHotkeyRegistered ?? (() => true);
     this.loadPersistedState();
     this.overlayManager?.setEnabled(this.settings.followActiveTarget);
 
+    const chromeProfileDir =
+      process.env.SAYDONE_CHROME_PROFILE ||
+      path.join(app.getPath("userData"), "chrome-profile");
+
     this.browserEngine = new CdpBrowserEngine({
+      userDataDir: chromeProfileDir,
       getDisplayScale: (sx, sy) => screen.getDisplayNearestPoint({ x: Math.round(sx), y: Math.round(sy) }).scaleFactor,
       onTargetHighlight: (payload) => {
         if (this.settings.followActiveTarget) {
@@ -162,36 +171,39 @@ export class DesktopIpcBridge {
     });
 
     ipcMain.handle("saydone:get-permissions", (): PermissionSnapshot => {
-      const mic =
-        process.platform === "darwin"
-          ? (systemPreferences.getMediaAccessStatus("microphone") as
-              | "granted"
-              | "denied"
-              | "not-determined")
-          : "granted";
-      const screen =
-        process.platform === "darwin"
-          ? (systemPreferences.getMediaAccessStatus("screen") as
-              | "granted"
-              | "denied"
-              | "not-determined")
-          : "granted";
-      const accessibility =
-        process.platform === "darwin"
-          ? systemPreferences.isTrustedAccessibilityClient(false)
-            ? "granted"
-            : "prompt"
-          : "granted";
-
-      return {
-        microphone: mic === "granted" ? "granted" : mic === "denied" ? "denied" : "prompt",
-        accessibility,
-        screenRecording:
-          screen === "granted" ? "granted" : screen === "denied" ? "denied" : "prompt",
-        hotkeyRegistered: true,
-        hotkey: this.settings.hotkey,
-      };
+      return this.getPermissionSnapshot();
     });
+
+    ipcMain.handle(
+      "saydone:request-permission",
+      async (
+        _event,
+        kind: "microphone" | "accessibility" | "screenRecording",
+      ): Promise<PermissionSnapshot> => {
+        if (process.platform === "darwin") {
+          if (kind === "microphone") {
+            const status = systemPreferences.getMediaAccessStatus("microphone");
+            if (status === "not-determined") {
+              await systemPreferences.askForMediaAccess("microphone").catch(() => false);
+            } else if (status === "denied" || status === "restricted") {
+              void shell.openExternal(
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone",
+              );
+            }
+          } else if (kind === "accessibility") {
+            systemPreferences.isTrustedAccessibilityClient(true);
+            void shell.openExternal(
+              "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
+            );
+          } else if (kind === "screenRecording") {
+            void shell.openExternal(
+              "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
+            );
+          }
+        }
+        return this.getPermissionSnapshot();
+      },
+    );
 
     ipcMain.handle("saydone:get-session", () => this.pipeline.getSnapshot());
     ipcMain.handle("saydone:start-listening", () => this.pipeline.startListening());
@@ -419,6 +431,141 @@ export class DesktopIpcBridge {
     } catch {
       return this.pipeline.markDone(reply, null);
     }
+  }
+
+  public getPermissionSnapshot(): PermissionSnapshot {
+    const mapMedia = (status: string): "granted" | "prompt" | "denied" => {
+      if (status === "granted") return "granted";
+      if (status === "denied" || status === "restricted") return "denied";
+      return "prompt";
+    };
+    const mic =
+      process.platform === "darwin"
+        ? mapMedia(systemPreferences.getMediaAccessStatus("microphone"))
+        : "granted";
+    const scr =
+      process.platform === "darwin"
+        ? mapMedia(systemPreferences.getMediaAccessStatus("screen"))
+        : "granted";
+    const accessibility =
+      process.platform === "darwin"
+        ? systemPreferences.isTrustedAccessibilityClient(false)
+          ? "granted"
+          : "prompt"
+        : "granted";
+
+    return {
+      microphone: mic,
+      accessibility,
+      screenRecording: scr,
+      hotkeyRegistered: this.isHotkeyRegistered(),
+      hotkey: this.settings.hotkey,
+    };
+  }
+
+  public getE2eApi() {
+    return {
+      getSettings: () => this.settings,
+      updateSettings: (patch: Partial<AppSettings>) => {
+        const nextProvider = patch.provider
+          ? {
+              ...this.settings.provider,
+              ...patch.provider,
+              hasStoredKey: Boolean(
+                this.secrets[patch.provider.provider ?? this.settings.provider.provider],
+              ),
+            }
+          : this.settings.provider;
+        this.settings = {
+          ...this.settings,
+          ...patch,
+          provider: nextProvider,
+          guardrails: patch.guardrails
+            ? { ...this.settings.guardrails, ...patch.guardrails }
+            : this.settings.guardrails,
+        };
+        this.engine.setGuardrails(this.settings.guardrails);
+        this.overlayManager?.setEnabled(this.settings.followActiveTarget);
+        this.savePersistedState();
+        return this.settings;
+      },
+      saveApiKey: (provider: ProviderId, apiKey: string) => {
+        const trimmed = apiKey.trim();
+        if (!trimmed) return { ok: false, encrypted: false };
+        const encrypted = safeStorage.isEncryptionAvailable();
+        if (encrypted) {
+          this.secrets[provider] = safeStorage.encryptString(trimmed).toString("base64");
+        } else {
+          this.secrets[provider] = Buffer.from(trimmed, "utf8").toString("base64");
+        }
+        if (this.settings.provider.provider === provider) {
+          this.settings.provider.hasStoredKey = true;
+        }
+        this.savePersistedState();
+        return { ok: true, encrypted };
+      },
+      decryptApiKey: (provider: ProviderId) => this.decryptApiKey(provider),
+      getPermissions: () => this.getPermissionSnapshot(),
+      getSession: () => this.pipeline.getSnapshot(),
+      submitCommand: (text: string) => this.handleCommand(text),
+      triggerBargeIn: () => this.pipeline.triggerBargeIn(),
+      resolveConfirm: async (id: string, approved: boolean) => {
+        if (!this.pendingTool || this.pendingTool.id !== id) {
+          this.pipeline.setPendingConfirm(null);
+          this.pendingResume = null;
+          return this.pipeline.getSnapshot();
+        }
+        const tool = this.pendingTool;
+        const resumeState = this.pendingResume;
+        this.pendingTool = null;
+        this.pendingResume = null;
+        if (!approved) {
+          this.pipeline.setPendingConfirm(null);
+          return this.pipeline.markDone("Cancelled — nothing was sent or changed.");
+        }
+        this.pipeline.setPendingConfirm(null);
+        this.pipeline.setState("acting");
+        if (resumeState) {
+          const signal = this.pipeline.createTurnAbortSignal();
+          const apiKey = this.decryptApiKey(this.settings.provider.provider);
+          const resumed = await resumeAgentTurn({
+            resumeState,
+            approved: true,
+            llm: {
+              config: this.settings.provider,
+              apiKey,
+              toneMode: this.settings.toneMode,
+              signal,
+            },
+            engine: this.engine,
+          });
+          if (signal.aborted || resumed.stoppedReason === "aborted") {
+            return this.pipeline.getSnapshot();
+          }
+          const reply = resumed.replyText.trim() || `Done — ${tool.title ?? tool.tool} completed.`;
+          return this.finishWithTts(reply);
+        }
+        const result = await this.engine.dispatch(tool, { approvedByUser: true });
+        const reply =
+          result.status === "executed"
+            ? `Done — ${tool.title ?? tool.tool} completed.`
+            : `Stopped: ${result.error ?? "action could not run"}`;
+        return this.finishWithTts(reply);
+      },
+      dispatchTool: (tool: ToolCallInput, opts?: { approvedByUser?: boolean }) =>
+        this.engine.dispatch(tool, opts),
+      getOverlayState: () => ({
+        store: this.overlayManager?.store.getState() ?? null,
+        bounds: this.overlayManager?.getCurrentBounds() ?? null,
+        displays: screen.getAllDisplays().map((d) => ({
+          id: d.id,
+          bounds: d.bounds,
+          workArea: d.workArea,
+          scaleFactor: d.scaleFactor,
+        })),
+      }),
+      browserEngine: this.browserEngine,
+    };
   }
 
   public async dispose(): Promise<void> {

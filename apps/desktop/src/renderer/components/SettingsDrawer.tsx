@@ -27,6 +27,7 @@ interface SettingsDrawerProps {
   permissions: PermissionSnapshot;
   onUpdate: (patch: Partial<AppSettings>) => void;
   onSaveKey: (provider: ProviderId, key: string) => void;
+  onRequestPermission?: (kind: "microphone" | "accessibility" | "screenRecording") => void;
   onClose: () => void;
 }
 
@@ -35,6 +36,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   permissions,
   onUpdate,
   onSaveKey,
+  onRequestPermission,
   onClose,
 }) => {
   const [apiKeyDraft, setApiKeyDraft] = useState("");
@@ -189,25 +191,42 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
             <div className="perm-list">
               <div className="perm-item">
                 <span className="perm-left"><Mic size={13} /> Microphone & Barge-in</span>
-                <span className={`status-pill ${permissions.microphone}`}>
+                <button
+                  type="button"
+                  className={`status-pill ${permissions.microphone}`}
+                  style={{ border: "none", cursor: permissions.microphone === "granted" ? "default" : "pointer" }}
+                  onClick={() => permissions.microphone !== "granted" && onRequestPermission?.("microphone")}
+                >
                   {permissions.microphone === "granted" ? "Ready" : "Grant"}
-                </span>
+                </button>
               </div>
               <div className="perm-item">
                 <span className="perm-left"><Lock size={13} /> Accessibility / UIA (Tier 1)</span>
-                <span className={`status-pill ${permissions.accessibility}`}>
+                <button
+                  type="button"
+                  className={`status-pill ${permissions.accessibility}`}
+                  style={{ border: "none", cursor: permissions.accessibility === "granted" ? "default" : "pointer" }}
+                  onClick={() => permissions.accessibility !== "granted" && onRequestPermission?.("accessibility")}
+                >
                   {permissions.accessibility === "granted" ? "Active" : "Enable"}
-                </span>
+                </button>
               </div>
               <div className="perm-item">
                 <span className="perm-left"><Eye size={13} /> Screen Recording (Smart Vision)</span>
-                <span className={`status-pill ${permissions.screenRecording}`}>
+                <button
+                  type="button"
+                  className={`status-pill ${permissions.screenRecording}`}
+                  style={{ border: "none", cursor: permissions.screenRecording === "granted" ? "default" : "pointer" }}
+                  onClick={() => permissions.screenRecording !== "granted" && onRequestPermission?.("screenRecording")}
+                >
                   {permissions.screenRecording === "granted" ? "Ready" : "Optional"}
-                </span>
+                </button>
               </div>
               <div className="perm-item">
                 <span className="perm-left"><Keyboard size={13} /> Global Hotkey</span>
-                <span className="status-pill granted">{permissions.hotkey}</span>
+                <span className={`status-pill ${permissions.hotkeyRegistered ? "granted" : "prompt"}`}>
+                  {permissions.hotkey}
+                </span>
               </div>
             </div>
 

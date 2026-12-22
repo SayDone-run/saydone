@@ -115,7 +115,7 @@ export class SystemTtsAdapter implements TtsAdapter {
     signal: AbortSignal,
   ): Promise<{ audioBase64?: string }> {
     const clean = text.trim();
-    if (!clean || signal.aborted) return {};
+    if (!clean || signal.aborted || process.env.SAYDONE_DISABLE_TTS === "1") return {};
 
     if (this.opts.openAiApiKey) {
       const fetchFn = this.opts.fetchImpl ?? fetch;
@@ -143,9 +143,10 @@ export class SystemTtsAdapter implements TtsAdapter {
     return new Promise((resolve) => {
       if (signal.aborted) return resolve({});
 
+      const safeDarwinText = clean.startsWith("-") ? ` ${clean}` : clean;
       const [cmd, args] =
         platform === "darwin"
-          ? ["say", [clean]]
+          ? ["say", [safeDarwinText]]
           : platform === "win32"
             ? [
                 "powershell.exe",

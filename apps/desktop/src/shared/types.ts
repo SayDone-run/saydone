@@ -148,6 +148,7 @@ export interface SayDoneBridge {
   saveApiKey(provider: ProviderId, apiKey: string): Promise<{ ok: boolean }>;
   clearApiKey(provider: ProviderId): Promise<{ ok: boolean }>;
   getPermissions(): Promise<PermissionSnapshot>;
+  requestPermission?(kind: "microphone" | "accessibility" | "screenRecording"): Promise<PermissionSnapshot>;
   getSession(): Promise<VoiceSessionSnapshot>;
   startListening(): Promise<VoiceSessionSnapshot>;
   stopListening(): Promise<VoiceSessionSnapshot>;
