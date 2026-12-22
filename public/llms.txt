@@ -30,4 +30,10 @@ SayDone lets users control desktop applications, browsers, terminals, and messen
 - Safe Messengers: https://saydone.run/use-cases/messengers
 - Offline Local Ollama AI: https://saydone.run/use-cases/local-ollama-voice-ai
 - Full AI Index: https://saydone.run/llms-full.txt
-- GitHub Repository: https://github.com/saydone-run/saydone
+- GitHub Repository: https://github.com/SayDone-run/saydone
+
+## Community
+- GitHub: https://github.com/SayDone-run/saydone
+- X (Twitter): https://x.com/SayDoneRun
+- Reddit: https://www.reddit.com/user/saydonerun/
+- Hacker News: https://news.ycombinator.com/user?id=saydonerun

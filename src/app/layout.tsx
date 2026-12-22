@@ -83,7 +83,7 @@ const orgJsonLd = {
   "@type": "Organization",
   name: SITE.name,
   url: SITE.url,
-  sameAs: [SITE.githubUrl, SITE.xUrl],
+  sameAs: [SITE.githubUrl, SITE.xUrl, SITE.redditUrl, SITE.hnUrl],
 };
 
 const appJsonLd = {

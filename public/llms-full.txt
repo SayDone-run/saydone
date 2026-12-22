@@ -33,4 +33,10 @@ SayDone is a free, MIT-licensed, local-first voice operating layer for macOS, Wi
 - Windows 11 / 10 (64-bit): SayDone-Setup-0.1.0-x64.exe
 - Phone Remote (iPhone / Android Web PWA): https://app.saydone.run
 - Android Standalone: SayDone-Remote-0.1.0.apk
-- Releases & SHA-256 checksums: https://github.com/saydone-run/saydone/releases
+- Releases & SHA-256 checksums: https://github.com/SayDone-run/saydone/releases
+
+## Community
+- GitHub: https://github.com/SayDone-run/saydone
+- X (Twitter): https://x.com/SayDoneRun
+- Reddit: https://www.reddit.com/user/saydonerun/
+- Hacker News: https://news.ycombinator.com/user?id=saydonerun

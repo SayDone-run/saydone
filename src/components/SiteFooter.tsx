@@ -72,6 +72,15 @@ export function SiteFooter() {
               <li><a href={SITE.issuesUrl} target="_blank" rel="noopener noreferrer">Issues &amp; Roadmap</a></li>
             </ul>
           </div>
+          <div className="foot-col">
+            <div className="foot-col-title">Community</div>
+            <ul>
+              <li><a href={SITE.githubUrl} target="_blank" rel="noopener noreferrer">GitHub · SayDone-run/saydone</a></li>
+              <li><a href={SITE.xUrl} target="_blank" rel="noopener noreferrer">X · @SayDoneRun</a></li>
+              <li><a href={SITE.redditUrl} target="_blank" rel="noopener noreferrer">Reddit · u/saydonerun</a></li>
+              <li><a href={SITE.hnUrl} target="_blank" rel="noopener noreferrer">Hacker News · saydonerun</a></li>
+            </ul>
+          </div>
         </div>
 
         <div className="foot-bar">
