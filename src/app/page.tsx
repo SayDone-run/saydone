@@ -9,6 +9,7 @@ import { LiveDemosSection } from "@/components/LiveDemosSection";
 import { HowItWorksSection } from "@/components/HowItWorksSection";
 import { TierGlassBand } from "@/components/GlassArtSection";
 import { SITE } from "@/data/site";
+import { VoicePills } from "@/components/VoicePills";
 import { AppleIcon, GitHubIcon, PhoneIcon, ShieldIcon, WindowsIcon } from "@/components/Icons";
 
 export default function HomePage() {
@@ -212,6 +213,17 @@ export default function HomePage() {
               </div>
             </Link>
           </div>
+        </div>
+      </section>
+
+      <section className="home-voices" aria-labelledby="home-voices-title">
+        <div className="wrap">
+          <span className="eyebrow">10 COSMIC VOICES · EN / RU</span>
+          <h2 id="home-voices-title" className="section-h2">Hear every voice in one tap.</h2>
+          <VoicePills describe={false} />
+          <p className="meta-quiet" style={{ marginTop: "18px" }}>
+            <Link href="/voices">Voice details, tone control and your own clone →</Link>
+          </p>
         </div>
       </section>
 
