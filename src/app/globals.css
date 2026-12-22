@@ -513,7 +513,7 @@ a.slab:hover {
   padding: 6px 14px;
   border-radius: 999px;
   color: #0A0B0E;
-  background: linear-gradient(110deg, #E7EDF8 0%, #F4E9F5 48%, #E4F2EF 100%);
+  background: linear-gradient(110deg, #E9EBEF 0%, #FFFFFF 48%, #DADDE2 100%);
   border: 1px solid rgba(10, 11, 14, 0.14);
 }
 
@@ -1128,7 +1128,7 @@ a.slab:hover {
 .orbit-state .orbit-dot { margin-top: 7px; }
 .orbit-state:hover { border-color: var(--hairline); }
 .orbit-state.is-active { border-color: rgba(255,255,255,0.22); background: rgba(255,255,255,0.05); }
-.orbit-state:focus-visible { outline: 2px solid #38BDF8; outline-offset: 2px; }
+.orbit-state:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
 .orbit-state-text { display: flex; flex-direction: column; gap: 2px; }
 .orbit-state-name { font-size: 15px; font-weight: 600; line-height: 1.4; }
 .orbit-state-desc { font-size: 13.5px; color: var(--ink-2); line-height: 1.45; }
@@ -1150,7 +1150,7 @@ a.slab:hover {
 /* ── LIVE MINI-DEMOS SECTION ───────────────────────────────────────────── */
 .demos-band {
   position: relative;
-  background: radial-gradient(900px 420px at 50% 0%, rgba(56, 189, 248, 0.06), transparent 70%), #050608;
+  background: radial-gradient(900px 420px at 50% 0%, rgba(255, 255, 255, 0.06), transparent 70%), #050608;
   padding: 112px 0;
   border-top: 1px solid var(--hairline-soft);
   overflow: hidden;
@@ -1222,7 +1222,7 @@ a.slab:hover {
 }
 
 .demos-tab:focus-visible {
-  outline: 2px solid #38BDF8;
+  outline: 2px solid #FFFFFF;
   outline-offset: 2px;
 }
 
@@ -1233,7 +1233,7 @@ a.slab:hover {
 }
 
 .demos-tab.is-active .demos-tab-num {
-  color: #38BDF8;
+  color: #FFFFFF;
 }
 
 .demos-grid {
@@ -1259,8 +1259,8 @@ a.slab:hover {
 }
 
 .demo-card.is-focused {
-  border-color: rgba(56, 189, 248, 0.42);
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(56, 189, 248, 0.14);
+  border-color: rgba(255, 255, 255, 0.42);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.14);
 }
 
 .demo-stage {
@@ -1332,8 +1332,8 @@ a.slab:hover {
   gap: 9px;
   padding: 7px 11px;
   border-radius: 999px;
-  border: 1px solid rgba(56, 189, 248, 0.25);
-  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.08);
   min-width: 0;
 }
 
@@ -1350,7 +1350,7 @@ a.slab:hover {
   width: 2px;
   height: 6px;
   border-radius: 999px;
-  background: #38BDF8;
+  background: #FFFFFF;
   animation: sd-wave-pulse 1.4s ease-in-out infinite;
 }
 
@@ -1361,7 +1361,7 @@ a.slab:hover {
 
 .dm-quote {
   font-size: 11.5px;
-  color: #E2F2FE;
+  color: #F5F6F8;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1386,7 +1386,7 @@ a.slab:hover {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #38BDF8, #6366F1);
+  background: linear-gradient(135deg, #FFFFFF, #8B9097);
   color: #050608;
   font-size: 10px;
   font-weight: 700;
@@ -1405,10 +1405,10 @@ a.slab:hover {
   margin-left: auto;
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 10px;
-  color: #7DD3FC;
+  color: #D7DBE2;
   padding: 2px 7px;
   border-radius: 999px;
-  background: rgba(56, 189, 248, 0.12);
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .dm-bubble {
@@ -1427,10 +1427,10 @@ a.slab:hover {
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 10.5px;
   font-weight: 600;
-  color: #34D399;
+  color: #E6E8EC;
   padding: 2px 7px;
   border-radius: 999px;
-  background: rgba(52, 211, 153, 0.14);
+  background: rgba(255, 255, 255, 0.14);
   animation: sd-sent-glow 5.2s ease-in-out infinite;
   white-space: nowrap;
 }
@@ -1438,8 +1438,8 @@ a.slab:hover {
 .dm-confirm-card {
   padding: 10px 12px;
   border-radius: 12px;
-  border: 1px solid rgba(245, 158, 11, 0.32);
-  background: rgba(245, 158, 11, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  background: rgba(255, 255, 255, 0.07);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1458,15 +1458,15 @@ a.slab:hover {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #F59E0B;
-  box-shadow: 0 0 8px rgba(245, 158, 11, 0.7);
+  background: #F5F6F8;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.7);
   flex: 0 0 auto;
 }
 
 .dm-confirm-label {
   font-size: 11.5px;
   font-weight: 500;
-  color: #FDE68A;
+  color: #F5F6F8;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1493,7 +1493,7 @@ a.slab:hover {
   position: absolute;
   inset: -3px;
   border-radius: 999px;
-  border: 1.5px solid #34D399;
+  border: 1.5px solid #E6E8EC;
   animation: sd-tap-pulse 5.2s ease-out infinite;
   pointer-events: none;
 }
@@ -1565,7 +1565,7 @@ a.slab:hover {
 }
 
 .dc-count-new {
-  color: #34D399;
+  color: #E6E8EC;
   font-weight: 600;
   animation: sd-count-pop 4.8s ease-in-out infinite;
 }
@@ -1601,11 +1601,11 @@ a.slab:hover {
   gap: 5px;
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 10px;
-  color: #A7F3D0;
+  color: #E6E8EC;
   padding: 3px 8px;
   border-radius: 999px;
-  background: rgba(52, 211, 153, 0.12);
-  border: 1px solid rgba(52, 211, 153, 0.24);
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   white-space: nowrap;
 }
 
@@ -1613,7 +1613,7 @@ a.slab:hover {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #34D399;
+  background: #E6E8EC;
   animation: sd-dot-blink 2s ease-in-out infinite;
 }
 
@@ -1629,7 +1629,7 @@ a.slab:hover {
   padding: 6px 9px;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.035);
-  color: #93C5FD;
+  color: #C9CED6;
 }
 
 .dc-folder-name {
@@ -1660,19 +1660,19 @@ a.slab:hover {
   gap: 9px;
   padding: 8px 11px;
   border-radius: 12px;
-  border: 1px solid rgba(167, 139, 250, 0.26);
-  background: rgba(167, 139, 250, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: rgba(255, 255, 255, 0.08);
   min-width: 0;
 }
 
 .dd-wave i {
-  background: #A78BFA;
+  background: #C9CED6;
 }
 
 .dd-prompt {
   font-size: 11.5px;
   line-height: 1.3;
-  color: #EDE9FE;
+  color: #F5F6F8;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -1713,11 +1713,11 @@ a.slab:hover {
 .dd-live-tag {
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 10px;
-  color: #7DD3FC;
+  color: #D7DBE2;
   padding: 3px 8px;
   border-radius: 999px;
-  background: rgba(56, 189, 248, 0.12);
-  border: 1px solid rgba(56, 189, 248, 0.24);
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   white-space: nowrap;
 }
 
@@ -1804,9 +1804,9 @@ a.slab:hover {
     background: rgba(255, 255, 255, 0.03);
   }
   8% {
-    border-color: rgba(56, 189, 248, 0.45);
-    color: #E0F2FE;
-    background: rgba(56, 189, 248, 0.14);
+    border-color: rgba(255, 255, 255, 0.45);
+    color: #FFFFFF;
+    background: rgba(255, 255, 255, 0.14);
   }
 }
 
@@ -1867,11 +1867,11 @@ a.slab:hover {
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.08em;
-  color: #38BDF8;
+  color: #FFFFFF;
   padding: 5px 10px;
   border-radius: 999px;
-  border: 1px solid rgba(56, 189, 248, 0.28);
-  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .hiw-line {
@@ -2013,3 +2013,14 @@ a.slab:hover {
 /* Compact signature Orbit Core (live demos) */
 .mini-orbit { width: 34px; height: 34px; flex: 0 0 34px; display: inline-block; margin: -8px -4px -8px -8px; }
 .mini-orbit-sm { width: 26px; height: 26px; flex: 0 0 26px; margin: -6px -2px -6px -6px; }
+
+/* monochrome shimmer polish */
+.demo-stage, .dc-finder, .dc-browser, .dd-route-card { border-color: transparent !important; background: linear-gradient(#08080A,#08080A) padding-box, linear-gradient(135deg, rgba(255,255,255,0.22), rgba(255,255,255,0.05) 50%, rgba(255,255,255,0.16)) border-box !important; }
+.orbit-dot { background: radial-gradient(circle at 35% 30%, #fff, #b9bec6 55%, #5d6168) !important; box-shadow: none !important; }
+.orbit-state.is-active .orbit-dot, .orbit-status .orbit-dot { box-shadow: 0 0 0 3px rgba(255,255,255,0.10), 0 0 10px rgba(255,255,255,0.55) !important; animation: sd-mono-pulse 2.4s ease-in-out infinite; }
+.orbit-state:not(.is-active) .orbit-dot { opacity: .45; }
+.orbit-state.is-active { border-color: transparent; background: linear-gradient(rgba(16,16,19,1),rgba(16,16,19,1)) padding-box, linear-gradient(135deg, rgba(255,255,255,0.4), rgba(255,255,255,0.06) 50%, rgba(255,255,255,0.3)) border-box; }
+@keyframes sd-mono-pulse { 50% { opacity: .55; } }
+.hiw-band, .demos-band { position: relative; isolation: isolate; }
+.hiw-band::before, .demos-band::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(700px 360px at 50% 30%, rgba(232,236,242,0.07), transparent 70%), radial-gradient(1px 1px at 50% 50%, rgba(255,255,255,0.10) 1px, transparent 1.5px) 0 0/18px 18px; }
+@media (prefers-reduced-motion: reduce) { .orbit-dot { animation: none !important; } }

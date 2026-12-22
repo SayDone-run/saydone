@@ -11,11 +11,11 @@ export type OrbitState = "idle" | "listening" | "thinking" | "executing" | "conf
 
 export const ORBIT_STATUS_COLORS: Record<OrbitState, string> = {
   idle: "#F4F5F7",
-  listening: "#F2B15C",
+  listening: "#FFFFFF",
   thinking: "#FFFFFF",
-  executing: "#CFE6F2",
-  confirm: "#34D399",
-  blocked: "#E88A7A",
+  executing: "#E6E8EC",
+  confirm: "#FFFFFF",
+  blocked: "#9A9EA6",
 };
 
 type Motion = { speed: number; amp: number; orbit: number };

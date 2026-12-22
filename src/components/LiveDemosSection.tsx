@@ -254,14 +254,14 @@ export function LiveDemosSection() {
                   <path
                     className="dd-route-flow"
                     d="M12 26 C 68 26, 86 10, 140 16 C 184 21, 208 10, 248 12"
-                    stroke="#38BDF8"
+                    stroke="#D7DBE2"
                     strokeWidth="2.4"
                     strokeLinecap="round"
                     strokeDasharray="6 6"
                   />
                   <circle cx="12" cy="26" r="4" fill="#F5F6F8" />
-                  <circle cx="140" cy="16" r="4" fill="#34D399" />
-                  <circle cx="248" cy="12" r="4.5" fill="#38BDF8" />
+                  <circle cx="140" cy="16" r="4" fill="#BFC4CC" />
+                  <circle cx="248" cy="12" r="4.5" fill="#FFFFFF" />
                 </svg>
 
                 <div className="dd-handoffs">

@@ -8,13 +8,13 @@ const LW = 1440;
 const LH = 880;
 const BUCKETS = 32;
 
-// Palette along the wave crest: silver -> cyan -> indigo -> violet -> ice-magenta
+// Palette along the wave crest: monochrome platinum shimmer
 const STOPS: [number, number, number][] = [
   [229, 231, 235],
-  [56, 189, 248],
-  [129, 140, 248],
-  [192, 132, 252],
-  [232, 121, 249],
+  [255, 255, 255],
+  [190, 195, 203],
+  [244, 245, 247],
+  [210, 214, 220],
 ];
 
 function paletteAt(k: number): [number, number, number] {
