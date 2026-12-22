@@ -28,15 +28,15 @@ jobs:
         working-directory: apps/desktop
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Runner environment info
         run: |
           sw_vers
           uname -a
           system_profiler SPDisplaysDataType || true
           "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version || true
-
-      - name: Checkout repository
-        uses: actions/checkout@v4
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
