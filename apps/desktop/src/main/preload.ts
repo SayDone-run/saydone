@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
+import type { WooCommerceConnectInput } from "../shared/businessTypes";
 import type {
   McpExtensionsSnapshot,
   McpHostConfig,
@@ -134,6 +135,16 @@ const api: SayDoneBridge = {
       ipcRenderer.on("saydone:mcp-update", wrapped);
       return () => ipcRenderer.removeListener("saydone:mcp-update", wrapped);
     },
+  },
+  business: {
+    getStatus: () => ipcRenderer.invoke("saydone:business:get-status"),
+    testWooCommerce: (input: { storeUrl: string; username: string; applicationPassword?: string }) =>
+      ipcRenderer.invoke("saydone:business:test-woocommerce", input),
+    connectWooCommerce: (input: WooCommerceConnectInput) =>
+      ipcRenderer.invoke("saydone:business:connect-woocommerce", input),
+    disconnectWooCommerce: () => ipcRenderer.invoke("saydone:business:disconnect-woocommerce"),
+    acknowledgePrivacy: (accepted: boolean) =>
+      ipcRenderer.invoke("saydone:business:ack-privacy", accepted),
   },
 };
 

@@ -23,6 +23,7 @@ import {
   PROVIDER_PRESETS,
 } from "../../shared/providers";
 import { COSMIC_VOICES, SUPPORTED_LANGUAGES, TONE_MODES } from "../../shared/voices";
+import { BusinessPanel } from "./BusinessPanel";
 import { ExtensionsPanel } from "./ExtensionsPanel";
 import { MemoryPanel } from "./MemoryPanel";
 import { PhotosPanel } from "./PhotosPanel";
@@ -38,12 +39,12 @@ interface SettingsDrawerProps {
   onSaveKey: (provider: ProviderId, key: string) => void;
   onRequestPermission?: (kind: "microphone" | "accessibility" | "screenRecording") => void;
   onClearBrowserData?: () => Promise<void> | void;
-  initialTab?: "general" | "extensions" | "photos";
+  initialTab?: "general" | "extensions" | "business" | "photos";
   previewExtensionsDemo?: boolean;
   onClose: () => void;
 }
 
-type SettingsTab = "general" | "extensions" | "photos" | "memory" | "recordings" | "schedules";
+type SettingsTab = "general" | "extensions" | "business" | "photos" | "memory" | "recordings" | "schedules";
 
 export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   settings,
@@ -98,6 +99,15 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
             <button
               type="button"
               role="tab"
+              aria-selected={activeTab === "business"}
+              className={activeTab === "business" ? "settings-tab active" : "settings-tab"}
+              onClick={() => setActiveTab("business")}
+            >
+              Business
+            </button>
+            <button
+              type="button"
+              role="tab"
               aria-selected={activeTab === "photos"}
               className={activeTab === "photos" ? "settings-tab active" : "settings-tab"}
               onClick={() => setActiveTab("photos")}
@@ -148,6 +158,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
       <div className="settings-body">
         {activeTab === "extensions" ? (
           <ExtensionsPanel previewDemo={previewExtensionsDemo} />
+        ) : activeTab === "business" ? (
+          <BusinessPanel providerId={settings.provider.provider} />
         ) : activeTab === "photos" ? (
         <PhotosPanel />
       ) : activeTab === "memory" ? (

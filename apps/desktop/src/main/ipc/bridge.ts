@@ -41,6 +41,7 @@ import { TargetOverlayManager } from "../overlay/targetOverlayManager";
 import { DEFAULT_OS_TOOLS, resumeAgentTurn, runAgentTurn, type AgentResumeState } from "../llm/provider";
 import { McpClientManager } from "../mcp/clientManager";
 import { SayDoneMcpHostServer } from "../mcp/hostServer";
+import { BusinessStoreManager, registerBusinessIpc } from "../business";
 import { registerMcpIpc } from "../mcp/ipc";
 import { PhotoEngine, registerPhotoIpc } from "../photos";
 import { McpSecretStore } from "../mcp/secretStore";
@@ -131,6 +132,7 @@ export class DesktopIpcBridge {
   private pendingHostConfirm: { id: string; resolve: (approved: boolean) => void } | null = null;
   private mcpSecretStore: McpSecretStore;
   private mcpManager: McpClientManager;
+  private businessManager: BusinessStoreManager;
   private mcpHostServer: SayDoneMcpHostServer;
   private getWindow: () => BrowserWindow | null;
   private settingsWindowOpen = false;
@@ -331,6 +333,10 @@ export class DesktopIpcBridge {
       hostStatusProvider: () => this.mcpHostServer.getStatus(),
     });
     void this.mcpManager.connectEnabledServers();
+    this.businessManager = new BusinessStoreManager({
+      userDataPath: userDataDir,
+      secretStore: this.mcpSecretStore,
+    });
     void this.mcpHostServer.startIfEnabled().catch(() => undefined);
 
     this.pipeline.on("update", (snapshot: VoiceSessionSnapshot) => {
@@ -534,6 +540,7 @@ export class DesktopIpcBridge {
       hostServer: this.mcpHostServer,
       getWindow: this.getWindow,
     });
+    registerBusinessIpc(this.businessManager);
 
     ipcMain.handle(
       "saydone:resolve-confirm",
@@ -610,13 +617,19 @@ export class DesktopIpcBridge {
                 },
               },
               engine: this.engine,
-              tools: [...DEFAULT_OS_TOOLS, ...this.mcpManager.getAgentTools()],
-              extraToolDispatcher: (callInput, opts) =>
-                this.mcpManager.dispatchTool(callInput, {
+              tools: [...DEFAULT_OS_TOOLS, ...this.mcpManager.getAgentTools(), ...this.businessManager.getAgentTools()],
+              extraToolDispatcher: async (callInput, opts) => {
+                const bizRes = await this.businessManager.dispatchTool(callInput, {
+                  approvedByUser: opts?.approvedByUser,
+                  signal: opts?.signal,
+                });
+                if (bizRes) return bizRes;
+                return this.mcpManager.dispatchTool(callInput, {
                   approvedByUser: opts?.approvedByUser,
                   signal: opts?.signal,
                   guardrails: this.settings.guardrails,
-                }),
+                });
+              },
               onTextDelta: (delta) => {
                 if (!signal.aborted) {
                   this.pipeline.setAssistantReply(
@@ -655,10 +668,15 @@ export class DesktopIpcBridge {
           }
         }
 
-        const mcpRes = await this.mcpManager.dispatchTool(tool, {
+        const bizRes = await this.businessManager.dispatchTool(tool, {
           approvedByUser: true,
-          guardrails: this.settings.guardrails,
         });
+        const mcpRes =
+          bizRes ??
+          (await this.mcpManager.dispatchTool(tool, {
+            approvedByUser: true,
+            guardrails: this.settings.guardrails,
+          }));
         const result = mcpRes ?? (await this.engine.dispatch(tool, { approvedByUser: true }));
         const reply =
           result.status === "executed"
@@ -843,6 +861,7 @@ export class DesktopIpcBridge {
           systemNote: [
             this.dryRunCtrl.isEnabled() ? DRY_RUN_SYSTEM_NOTE : "",
             this.memoryStore.buildPromptContext(),
+            this.businessManager.buildSystemPromptNote() ?? "",
           ].filter(Boolean).join("\n\n") || undefined,
           signal,
           onStatus: (status) => {
@@ -852,13 +871,19 @@ export class DesktopIpcBridge {
           },
         },
         engine: this.engine,
-        tools: [...DEFAULT_OS_TOOLS, ...this.mcpManager.getAgentTools()],
-        extraToolDispatcher: (callInput, opts) =>
-          this.mcpManager.dispatchTool(callInput, {
+        tools: [...DEFAULT_OS_TOOLS, ...this.mcpManager.getAgentTools(), ...this.businessManager.getAgentTools()],
+        extraToolDispatcher: async (callInput, opts) => {
+          const bizRes = await this.businessManager.dispatchTool(callInput, {
+            approvedByUser: opts?.approvedByUser,
+            signal: opts?.signal,
+          });
+          if (bizRes) return bizRes;
+          return this.mcpManager.dispatchTool(callInput, {
             approvedByUser: opts?.approvedByUser,
             signal: opts?.signal,
             guardrails: this.settings.guardrails,
-          }),
+          });
+        },
         onTextDelta: (delta) => {
           if (!signal.aborted) {
             this.pipeline.setAssistantReply(

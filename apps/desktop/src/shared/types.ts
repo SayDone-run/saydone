@@ -1,3 +1,4 @@
+import type { BusinessStatusSnapshot, WooCommerceConnectInput, WooCommerceTestResult } from "./businessTypes";
 import type { SayDonePhotosBridge } from "./photoTypes";
 import type { McpBridgeApi } from "./mcpTypes";
 export type OrbitState =
@@ -370,5 +371,18 @@ export interface SayDoneBridge {
   emitTargetHighlight(payload: TargetHighlightPayload): Promise<void>;
   clearTargetHighlight(): Promise<void>;
   photos?: SayDonePhotosBridge;
+  business?: {
+    getStatus(): Promise<BusinessStatusSnapshot>;
+    testWooCommerce(input: {
+      storeUrl: string;
+      username: string;
+      applicationPassword?: string;
+    }): Promise<WooCommerceTestResult>;
+    connectWooCommerce(
+      input: WooCommerceConnectInput,
+    ): Promise<{ result: WooCommerceTestResult; status: BusinessStatusSnapshot }>;
+    disconnectWooCommerce(): Promise<BusinessStatusSnapshot>;
+    acknowledgePrivacy(accepted: boolean): Promise<BusinessStatusSnapshot>;
+  };
   mcp?: McpBridgeApi;
 }
