@@ -12,6 +12,10 @@ files:
   - "!**/node_modules/onnxruntime-node/bin/**/libonnxruntime_providers_cuda.so"
   - "!**/node_modules/onnxruntime-node/bin/**/libonnxruntime_providers_tensorrt.so"
   - "!**/node_modules/onnxruntime-web/**/*"
+extraResources:
+  # Speech recognition without internet (scripts/get-speech-model.mjs).
+  - from: speech-model
+    to: speech-model
 afterSign: build/afterSign.cjs
 # sharp loads libvips from @img/* at runtime; shared libraries cannot be opened from inside app.asar.
 asarUnpack:

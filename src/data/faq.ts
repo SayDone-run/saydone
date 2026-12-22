@@ -15,7 +15,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     category: "General",
     q: "What does SayDone not do yet?",
-    a: `Clicking and typing inside native apps, Smart Screen Vision, sending in messengers, interrupting by voice, a wake word, bundled offline speech recognition, Show Once macros, Screen Watcher, parallel tasks, scheduled routines, voice cloning, the Android app and the macOS installer. These are marked "${SOON_TEXT}" across this site.`,
+    a: `Clicking and typing inside native apps, Smart Screen Vision, sending in messengers, interrupting by voice, a wake word, Show Once macros, Screen Watcher, parallel tasks, scheduled routines, voice cloning, the Android app and the macOS installer. These are marked "${SOON_TEXT}" across this site.`,
   },
   {
     category: "General",

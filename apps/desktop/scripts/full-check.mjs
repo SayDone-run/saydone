@@ -349,12 +349,47 @@ await direct("Голос компьютера", async () => {
   must(r.ok && r.elapsedMs > 500, J(r));
   return `${r.elapsedMs} мс`;
 });
+const heard = (r) => /рейс перенесли на час позже/i.test(r.transcript ?? "");
 await direct("Распознавание речи без ключа", async () => {
-  const wav = Buffer.alloc(32044);
-  wav.write("RIFF"); wav.writeUInt32LE(32036, 4); wav.write("WAVEfmt ", 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
-  wav.writeUInt32LE(16000, 24); wav.writeUInt32LE(32000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write("data", 36); wav.writeUInt32LE(32000, 40);
-  const r = J(await call("/submit-audio", { audioBase64: wav.toString("base64"), mimeType: "audio/wav" }));
-  must(!/unavailable|not found|missing/i.test(r), (r.match(/STT unavailable[^"]*/) ?? [r])[0].slice(0, 200));
+  const wav = path.join(outDir, "speech.wav");
+  execFileSync("ffmpeg", ["-y", "-v", "error", "-i", new URL("speech-sample.mp3", import.meta.url).pathname.replace(/^\/(?=[A-Z]:)/, ""), "-ar", "16000", "-ac", "1", wav]);
+  const started = Date.now();
+  // The app treats what it hears as a command, so the sample is a harmless sentence.
+  const r = await call("/submit-audio", { audioBase64: fs.readFileSync(wav).toString("base64"), mimeType: "audio/wav" });
+  must(heard(r), J(r).slice(0, 300));
+  return `${r.transcript} (${((Date.now() - started) / 1000).toFixed(0)} с вместе с ответом)`;
+});
+
+// ── Long texts, then everything once more without internet ──
+const filler = (n) => Array.from({ length: n }, (_, i) => `Пункт ${i + 1}: мы это долго обсуждали и решили пока ничего не менять.`).join(" ");
+await step("voice", "Длинный запрос (800 слов)", async (s) => {
+  await say(s, `Создай документ Word Plan.docx. ${filler(70)} В документе должно быть только главное: встреча с Анной Берг 12 января в 10:00, бюджет 3200 евро, ответственный Марк Озолс.`);
+  must(exists("Plan.docx"), "no file: " + s.reply);
+  const t = await docx("Plan.docx");
+  must(/3\s?200/.test(t) && /12/.test(t) && /Озолс|Ozols/i.test(t), "wrong text: " + t.slice(0, 200));
+  return t.replace(/\s+/g, " ").slice(0, 160);
+});
+await step("voice", "Большой документ (45 000 знаков)", async (s) => {
+  const line = (i) => `Раздел ${i}. Отдел работал по графику, продажи ${1000 + i * 7} евро, замечаний не поступило, журнал подписан.\n`;
+  const part = (a, b) => Array.from({ length: b - a }, (_, i) => line(a + i)).join("");
+  fs.writeFileSync(at("report.txt"), part(1, 230) + "Договор с фирмой Балтик Транс расторгнут, штраф 8600 евро.\n" + part(230, 440) + "Новый директор: Ева Калниня.\n");
+  const r = await say(s, "Прочитай весь файл report.txt до конца и скажи, какой штраф за договор и кто новый директор?");
+  must(/8\s?600/.test(r) && /Калнин|Kalni/i.test(r), "wrong answer: " + r);
+  return r;
+});
+if (win) {
+  for (const program of [exe, execFileSync("where", ["ollama"]).toString().split(/\r?\n/)[0]])
+    execFileSync("netsh", ["advfirewall", "firewall", "add", "rule", "name=SayDoneOffline", "dir=out", "action=block", "remoteip=1.0.0.0-126.255.255.255,128.0.0.0-223.255.255.255", `program=${program}`]);
+}
+await step("voice", win ? "Интернет отключён: создать файл" : "Ещё одна команда: создать файл", async (s) => {
+  await say(s, "Создай текстовый файл offline.txt с текстом: Работает без интернета");
+  must(exists("offline.txt") && /без интернета/i.test(fs.readFileSync(at("offline.txt"), "utf8")), "no file: " + s.reply);
+  return s.reply;
+});
+await step("voice", win ? "Интернет отключён: понять речь" : "Понять речь ещё раз", async () => {
+  const r = await call("/submit-audio", { audioBase64: fs.readFileSync(path.join(outDir, "speech.wav")).toString("base64"), mimeType: "audio/wav" });
+  must(heard(r), J(r).slice(0, 300));
+  return r.transcript;
 });
 
 const passed = report.steps.filter((s) => s.ok).length;

@@ -213,7 +213,7 @@ export const USE_CASES: Record<string, UseCasePage> = {
       "Run SayDone with a model on your own computer through Ollama or LM Studio, with no API key. Free, open source and MIT licensed.",
     eyebrow: "Use case for local models",
     headline: "Your model, on your own computer.",
-    lead: "SayDone supports Ollama and LM Studio as model providers, so the model runs on your computer with no API key. Speech recognition currently uses your OpenAI or Groq key or a whisper-cli you install; bundled offline speech recognition is coming soon.",
+    lead: "SayDone supports Ollama and LM Studio as model providers, so the model runs on your computer with no API key. Speech recognition is built into the app and works without a key or internet.",
     highlights: [
       {
         title: "Ollama & LM Studio",
@@ -226,7 +226,6 @@ export const USE_CASES: Record<string, UseCasePage> = {
       {
         title: "Bundled Offline Speech Recognition",
         body: "Speech recognition built into the app, with no key and no internet.",
-        soon: "offlineSpeech",
       },
     ],
     workflow: [

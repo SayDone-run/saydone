@@ -51,6 +51,7 @@ export const FILE_TOOLS = new Set([
 ]);
 
 export const UNTRUSTED_FILE_OUTPUT_TOOLS = new Set([
+  "doc_ask_whole",
   "fs_read_document",
   "fs_read_preview",
   "fs_search",

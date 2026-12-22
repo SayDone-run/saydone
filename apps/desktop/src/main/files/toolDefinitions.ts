@@ -45,7 +45,7 @@ export const FILE_DOCUMENT_TOOLS: ToolDefinition[] = [
   {
     name: "fs_read_document",
     description:
-      "Read text from a local file (.txt, .md, .csv, .json, .docx, .xlsx, .pdf with selectable text). Supports reading long files in parts using offset and maxChars, selecting an xlsx sheet, or PDF page range.",
+      "Read text from a local file (.txt, .md, .csv, .json, .docx, .xlsx, .pdf with selectable text). Supports reading long files in parts using offset and maxChars, selecting an xlsx sheet, or PDF page range. For a question about a whole long document use doc_ask_whole.",
     parameters: {
       type: "object",
       properties: {

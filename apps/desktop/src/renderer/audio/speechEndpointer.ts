@@ -10,7 +10,7 @@ export function endSilenceMs(spokenMs: number): number {
   return Math.round(Math.min(1_600, Math.max(850, 850 + (spokenMs - 2_000) * 0.3)));
 }
 export const NO_SPEECH_MS = 8_000;
-export const MAX_PHRASE_MS = 60_000;
+export const MAX_PHRASE_MS = 300_000;
 
 const START_MS = 90;
 const FLOOR_WINDOW_MS = 2_500;

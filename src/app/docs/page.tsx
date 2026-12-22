@@ -95,7 +95,7 @@ export default function DocsPage() {
             </ol></div></article>
             <article className="panel"><div><h3 className="panel-title">First launch, on any system</h3><ol className="panel-body install-steps">
               <li>Open Settings and choose a model: Ollama on your computer, or a cloud provider with your key.</li>
-              <li>To talk to SayDone, use an OpenAI or Groq key, or install <code>whisper-cli</code>. Typing works without it.</li>
+              <li>Speech recognition is built in and works without internet or a key. With your OpenAI key, SayDone uses OpenAI and falls back to the built-in one when you are offline.</li>
               <li>Turn on Dry run mode if you want to see the steps before anything really happens.</li>
               <li>Start small: &ldquo;Open example.com and read it to me&rdquo;.</li>
             </ol></div></article>

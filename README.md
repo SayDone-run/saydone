@@ -17,7 +17,7 @@
 - OpenAI voices using your own OpenAI key in the desktop app
 - Polite, Direct and Unfiltered reply tone
 - Supported model providers: Ollama, LM Studio, Groq, Google Gemini, OpenRouter, GitHub Models, OpenAI, Anthropic Claude, xAI Grok, custom OpenAI-compatible URL (only Gemini free tier tested end to end so far)
-- Speech recognition through your OpenAI or Groq key, or a whisper-cli you install
+- Speech recognition built in, without internet or a key; OpenAI is used if you add your key
 - Public installers for Windows and Linux with checksums (not signed with a paid certificate)
 
 ## Coming soon
@@ -26,7 +26,6 @@
 - Smart Screen Vision
 - Messenger sending with Chat-Header Lock
 - Interrupting by voice (Silero VAD) and double-Esc instant stop
-- Bundled offline speech recognition
 - Wake word
 - Show Once macros, Screen Watcher, parallel tasks, scheduled routines
 - 18 new SayDone voices in the desktop app (previews on the website: Mira, Stella, Kira, Aurora, Elara, Selena, Diana, Carina, Leo, Max, Rigel, Orpheus, Sirius, Altair, Draco, Regulus, Antares and Perseus)

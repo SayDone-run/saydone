@@ -31,7 +31,7 @@ export const FEATURES = {
   messengers: { label: "Sending in messengers with Chat-Header Lock", status: "soon" },
   killSwitch: { label: "Double-Esc instant stop", status: "soon" },
   bargeIn: { label: "Talk over SayDone to interrupt (Silero VAD)", status: "soon" },
-  offlineSpeech: { label: "Bundled offline speech recognition", status: "soon" },
+  offlineSpeech: { label: "Bundled offline speech recognition", status: "available" },
   wakeWord: { label: "Wake word", status: "soon" },
   showOnce: { label: "Show Once macros", status: "soon" },
   screenWatcher: { label: "Screen Watcher alerts", status: "soon" },

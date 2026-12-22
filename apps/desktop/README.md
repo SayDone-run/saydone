@@ -6,7 +6,7 @@ Open-source voice OS layer for **macOS**, **Windows**, and **Linux** — minimal
 
 - **`src/renderer/`** — React + TypeScript + Vite floating HUD (`OrbitCoreCanvas`, `HudPill`, `ConfirmCard`, `SettingsDrawer`, plus `audio/voiceClient.ts` for real `MediaRecorder` + `AudioContext` VAD barge-in).
 - **`src/main/llm/provider.ts`** — Unified streaming client & tool-execution loop (`runAgentTurn`) for **Local Ollama** (free offline) and **BYOK** cloud models (xAI Grok, OpenAI, Anthropic Claude, OpenRouter).
-- **`src/main/voice/pipeline.ts` + `adapters.ts`** — Full-duplex voice session controller with real Whisper STT (OpenAI/Groq API + local `whisper-cli` fallback), real TTS (OpenAI TTS + macOS `say` / Windows SpeechSynthesizer / Linux `espeak-ng`), and `<150ms` `AbortSignal` barge-in cancellation.
+- **`src/main/voice/pipeline.ts` + `adapters.ts`** — Full-duplex voice session controller with real Whisper STT (bundled offline model in `localWhisper.ts`, OpenAI API with a key, `whisper-cli` fallback), real TTS (OpenAI TTS + macOS `say` / Windows SpeechSynthesizer / Linux `espeak-ng`), and `<150ms` `AbortSignal` barge-in cancellation.
 - **`src/main/os/engine.ts`** — 4-Tier Native OS Engine across **macOS, Windows, and Linux**:
   1. **Tier 1:** Native OS APIs — macOS (`open`, `osascript`, `pbcopy`/`pbpaste`), Windows (`powershell` `Start-Process`, Win32 foreground window, clipboard, toast), Linux (`xdg-open`, `wmctrl`/`xdotool`, `wl-copy`/`xclip`, `notify-send`).
   2. **Tier 2:** Safe Filesystem (`fs_list`, `fs_search`, `fs_organize`, `fs_read_preview`) & Browser automation.

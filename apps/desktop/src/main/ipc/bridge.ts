@@ -63,6 +63,7 @@ import {
 } from "../vision/screenVision";
 import { parseSpokenConfirm, spokenConfirmQuestion } from "../control/spokenConfirm";
 import { SystemTtsAdapter, WhisperSttAdapter } from "../voice/adapters";
+import { warmUpLocalSpeech } from "../voice/localWhisper";
 import { VoicePipeline } from "../voice/pipeline";
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -520,6 +521,9 @@ export class DesktopIpcBridge {
       "saydone:transcribe-early",
       (_e, id: number, audioBase64: string, mimeType: string) => {
         this.earlyTranscript?.abort.abort();
+        this.earlyTranscript = null;
+        // Without a key the computer does the work: going through a long recording at every pause would only delay it.
+        if (audioBase64.length > 1_300_000 && !this.decryptApiKey("openai")) return;
         const abort = new AbortController();
         const text = this.transcribe(audioBase64, mimeType, abort.signal);
         text.catch(() => {});
@@ -673,6 +677,7 @@ export class DesktopIpcBridge {
   }
 
   private startListening(): VoiceSessionSnapshot {
+    if (!this.decryptApiKey("openai")) warmUpLocalSpeech();
     this.beginRecording();
     return this.pipeline.startListening();
   }

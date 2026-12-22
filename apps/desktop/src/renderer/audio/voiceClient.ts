@@ -1,4 +1,5 @@
 import { SpeechEndpointer } from "./speechEndpointer";
+import { toWav } from "./toWav";
 
 /**
  * Microphone and speech playback for the app window:
@@ -25,6 +26,12 @@ function toBase64(blob: Blob): Promise<string> {
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(blob);
   });
+}
+
+async function encode(chunks: Blob[], type: string): Promise<{ audio: string; type: string }> {
+  const recording = new Blob(chunks, { type });
+  const sound = await toWav(recording).catch(() => recording);
+  return { audio: await toBase64(sound), type: sound.type };
 }
 
 export class VoiceAudioClient {
@@ -78,8 +85,8 @@ export class VoiceAudioClient {
       if (!sendEarly || earlyId === undefined) return;
       sendEarly = false;
       const id = earlyId;
-      void toBase64(new Blob(chunks, { type: mimeType })).then((audio) => {
-        if (audio && !run.discarded) this.callbacks.onPhraseMaybeReady(id, audio, mimeType);
+      void encode(chunks, mimeType).then(({ audio, type }) => {
+        if (audio && !run.discarded) this.callbacks.onPhraseMaybeReady(id, audio, type);
       });
     };
     recorder.onstop = () => {
@@ -89,8 +96,8 @@ export class VoiceAudioClient {
         return;
       }
       const id = earlyId;
-      void toBase64(new Blob(chunks, { type: mimeType })).then((audio) => {
-        if (audio) this.callbacks.onUtteranceReady(audio, mimeType, id);
+      void encode(chunks, mimeType).then(({ audio, type }) => {
+        if (audio) this.callbacks.onUtteranceReady(audio, type, id);
       });
     };
     recorder.start(250);

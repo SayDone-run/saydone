@@ -260,7 +260,7 @@ export class LocalMemoryStore {
       }
     }
     if (recent.length > 0) {
-      lines.push("Recent tasks:");
+      lines.push("Finished earlier (only to know what \"that file\" means; never copy numbers or repeat these tasks):");
       for (const r of recent) {
         lines.push(`- ${sanitizeForPromptData(r.content)}`);
       }

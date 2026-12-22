@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { quotePowerShell } from "../os/shellQuote";
+import { localSpeechAvailable, transcribeLocally, wavToSamples } from "./localWhisper";
 import type { SttAdapter, TtsAdapter } from "./pipeline";
 
 const execFileAsync = promisify(execFile);
@@ -41,7 +42,8 @@ function findLocalWhisperModel(explicit?: string): string | undefined {
 /**
  * Real STT Adapter:
  * 1. Uses OpenAI / Groq Whisper API when a BYOK API key is configured.
- * 2. Falls back to local Whisper CLI (whisper-cli / whisper) for offline mode.
+ * 2. Without a key or without internet, uses the speech model that comes with the app.
+ * 3. Falls back to an installed Whisper program (whisper-cli / whisper).
  */
 export class WhisperSttAdapter implements SttAdapter {
   private opts: WhisperSttOptions;
@@ -56,34 +58,48 @@ export class WhisperSttAdapter implements SttAdapter {
     mimeType = "audio/webm",
     signal?: AbortSignal,
   ): Promise<string> {
+    const samples = localSpeechAvailable() ? wavToSamples(audioChunk) : null;
     if (this.opts.apiKey) {
-      const fetchFn = this.opts.fetchImpl ?? fetch;
-      const endpoint =
-        this.opts.endpoint ?? "https://api.openai.com/v1/audio/transcriptions";
-      const form = new FormData();
-      const ext = mimeType.includes("wav") ? "wav" : "webm";
-      const blob = new Blob([Buffer.from(audioChunk)], { type: mimeType });
-      form.append("file", blob, `utterance.${ext}`);
-      form.append("model", this.opts.model ?? "whisper-1");
-      if (language && language !== "auto") {
-        form.append("language", language);
+      try {
+        return await this.transcribeOnline(audioChunk, language, mimeType, signal);
+      } catch (err) {
+        // No internet, or the service refused: the computer can still do it.
+        if (signal?.aborted || !samples) throw err;
       }
+    }
+    if (samples) return transcribeLocally(samples, language, signal);
+    return this.transcribeWithProgram(audioChunk, language, mimeType, signal);
+  }
 
-      const res = await fetchFn(endpoint, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${this.opts.apiKey}` },
-        body: form,
-        signal,
-      });
-      if (!res.ok) {
-        const body = await res.text().catch(() => "");
-        throw new Error(`Whisper STT HTTP ${res.status}: ${body.slice(0, 160)}`);
-      }
-      const data = (await res.json()) as { text?: string };
-      return (data.text ?? "").trim();
+  private async transcribeOnline(audioChunk: Uint8Array, language: string, mimeType: string, signal?: AbortSignal): Promise<string> {
+    const fetchFn = this.opts.fetchImpl ?? fetch;
+    const endpoint =
+      this.opts.endpoint ?? "https://api.openai.com/v1/audio/transcriptions";
+    const form = new FormData();
+    const ext = mimeType.includes("wav") ? "wav" : "webm";
+    const blob = new Blob([Buffer.from(audioChunk)], { type: mimeType });
+    form.append("file", blob, `utterance.${ext}`);
+    form.append("model", this.opts.model ?? "whisper-1");
+    if (language && language !== "auto") {
+      form.append("language", language);
     }
 
-    // Local offline fallback via whisper-cli (whisper-cpp) / whisper binary
+    const res = await fetchFn(endpoint, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${this.opts.apiKey}` },
+      body: form,
+      signal,
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      throw new Error(`Whisper STT HTTP ${res.status}: ${body.slice(0, 160)}`);
+    }
+    const data = (await res.json()) as { text?: string };
+    return (data.text ?? "").trim();
+  }
+
+  /** Uses whisper-cli (whisper-cpp) or whisper, if the person has installed one. */
+  private async transcribeWithProgram(audioChunk: Uint8Array, language: string, mimeType: string, signal?: AbortSignal): Promise<string> {
     const isWav = mimeType.includes("wav");
     const ext = isWav ? "wav" : mimeType.includes("mp3") ? "mp3" : "webm";
     const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -216,6 +232,8 @@ export class SystemTtsAdapter implements TtsAdapter {
     return new Promise((resolve) => {
       if (signal.aborted) return resolve({});
 
+      // A voice of another language reads Russian letter by letter or not at all.
+      const lang = /[а-яё]/i.test(clean) ? (/[іїєґ]/i.test(clean) ? "uk" : "ru") : "";
       const safeDarwinText = clean.startsWith("-") ? ` ${clean}` : clean;
       const [cmd, args] =
         platform === "darwin"
@@ -226,10 +244,10 @@ export class SystemTtsAdapter implements TtsAdapter {
                 [
                   "-NoProfile",
                   "-Command",
-                  `Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak(${quotePowerShell(clean)})`,
+                  `Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $v = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.TwoLetterISOLanguageName -eq '${lang}' } | Select-Object -First 1; if ($v) { $s.SelectVoice($v.VoiceInfo.Name) }; $s.Speak(${quotePowerShell(clean)})`,
                 ],
               ]
-            : ["espeak-ng", ["--", clean]];
+            : ["espeak-ng", [...(lang ? ["-v", lang] : []), "--", clean]];
 
       const child = spawn(cmd, args, { stdio: "ignore" });
       const onAbort = () => {
