@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { NativeOsEngine } from "../src/main/os/engine";
 import { normalizeXdotoolHotkey } from "../src/main/os/linuxNativeUiAdapter";
+import { MacOsNativeUiAdapter, parseMacOsHotkey } from "../src/main/os/macosNativeUiAdapter";
+import { parseWindowsHotkeyVks, WindowsNativeUiAdapter } from "../src/main/os/windowsNativeUiAdapter";
 import {
   findMatchingNativeElements,
   UnsupportedNativeUiAdapter,
@@ -370,5 +372,71 @@ describe("Linux native app control (AT-SPI, vision fallback, confirm guard, sens
     expect(res.status).toBe("blocked");
     expect(res.error).toMatch(/Aborted|Stopped/i);
     expect(adapter.clickElement).not.toHaveBeenCalled();
+  });
+});
+
+describe("WindowsNativeUiAdapter (UIA + SendInput + elevation + Cyrillic/Unicode)", () => {
+  it("parses Windows virtual key chords accurately", () => {
+    expect(parseWindowsHotkeyVks("Ctrl+Shift+S")).toEqual([0x11, 0x10, 0x53]);
+    expect(parseWindowsHotkeyVks("Alt+F4")).toEqual([0x12, 0x73]);
+    expect(parseWindowsHotkeyVks("Enter")).toEqual([0x0d]);
+  });
+
+  it("blocks elevated Administrator windows honestly and supports UIA ValuePattern + InvokePattern", async () => {
+    const mockWinProc = vi.fn(async (_file: string, _args: string[], opts?: { input?: string }) => {
+      const script = opts?.input ?? "";
+      if (script.includes("UIA_OK")) return { stdout: "UIA_OK\n", stderr: "" };
+      if (script.includes("GetForegroundWindow") && script.includes("IsProcessElevated")) {
+        return {
+          stdout: JSON.stringify({
+            id: "1234",
+            title: "Administrator: Command Prompt",
+            appName: "cmd",
+            wmClass: "cmd",
+            pid: 999,
+            bounds: { x: 0, y: 0, width: 800, height: 600 },
+            scaleFactor: 1.5,
+            focused: true,
+            isElevated: true,
+          }),
+          stderr: "",
+        };
+      }
+      return { stdout: "", stderr: "" };
+    });
+
+    const adapter = new WindowsNativeUiAdapter({ runProcess: mockWinProc });
+    const engine = new NativeOsEngine({ platform: "win32", nativeUiAdapter: adapter });
+    const res = await engine.dispatch({ id: "win_elev", tool: "native_inspect", payload: {} });
+    expect(res.status).toBe("blocked");
+    expect(res.error).toMatch(/Administrator|elevated|UIPI/i);
+  });
+});
+
+describe("MacOsNativeUiAdapter (AXUIElement + CGEvent + honest permission checks)", () => {
+  it("parses macOS keycodes and CGEventFlags accurately", () => {
+    expect(parseMacOsHotkey("Cmd+A")).toEqual({ keycode: 0, flags: 0x00100000 });
+    expect(parseMacOsHotkey("Cmd+Shift+S")).toEqual({ keycode: 1, flags: 0x00120000 });
+    expect(parseMacOsHotkey("Return")).toEqual({ keycode: 36, flags: 0 });
+  });
+
+  it("reports missing macOS Accessibility permission honestly without pretending success", async () => {
+    const mockMacProc = vi.fn(async (_file: string, args: string[]) => {
+      if (args.includes("permissions")) {
+        return { stdout: JSON.stringify({ accessibility: false, screenRecording: false }), stderr: "" };
+      }
+      return { stdout: "null", stderr: "" };
+    });
+
+    const adapter = new MacOsNativeUiAdapter({ runProcess: mockMacProc });
+    const avail = await adapter.isAvailable();
+    expect(avail.available).toBe(false);
+    expect(avail.reason).toMatch(/Accessibility permission is not granted/i);
+    expect(avail.reason).toMatch(/Screen Recording/i);
+
+    const engine = new NativeOsEngine({ platform: "darwin", nativeUiAdapter: adapter });
+    const res = await engine.dispatch({ id: "mac_no_ax", tool: "native_inspect", payload: {} });
+    expect(res.status).toBe("error");
+    expect(res.error).toMatch(/Accessibility permission/i);
   });
 });

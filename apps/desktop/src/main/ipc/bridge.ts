@@ -46,6 +46,8 @@ import { McpSecretStore } from "../mcp/secretStore";
 import { DEFAULT_GUARDRAILS } from "../os/confirmGuard";
 import { NativeOsEngine, type ToolCallInput } from "../os/engine";
 import { LinuxNativeUiAdapter } from "../os/linuxNativeUiAdapter";
+import { MacOsNativeUiAdapter } from "../os/macosNativeUiAdapter";
+import { WindowsNativeUiAdapter } from "../os/windowsNativeUiAdapter";
 import { UnsupportedNativeUiAdapter, type NativeUiAdapter } from "../os/nativeUiAdapter";
 import { checkSensitiveSurface } from "../os/sensitiveSurface";
 import {
@@ -235,7 +237,11 @@ export class DesktopIpcBridge {
     const nativeUiAdapter: NativeUiAdapter =
       process.platform === "linux"
         ? new LinuxNativeUiAdapter()
-        : new UnsupportedNativeUiAdapter(process.platform);
+        : process.platform === "win32"
+          ? new WindowsNativeUiAdapter()
+          : process.platform === "darwin"
+            ? new MacOsNativeUiAdapter()
+            : new UnsupportedNativeUiAdapter(process.platform);
 
     const captureProvider = this.createScreenCaptureProvider(nativeUiAdapter);
     const visionService = new RealScreenVisionService({

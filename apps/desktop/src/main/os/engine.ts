@@ -18,6 +18,8 @@ import {
   type ConfirmEvaluation,
 } from "./confirmGuard";
 import { LinuxNativeUiAdapter } from "./linuxNativeUiAdapter";
+import { MacOsNativeUiAdapter } from "./macosNativeUiAdapter";
+import { WindowsNativeUiAdapter } from "./windowsNativeUiAdapter";
 import {
   findMatchingNativeElements,
   UnsupportedNativeUiAdapter,
@@ -229,7 +231,11 @@ export class NativeOsEngine {
       options?.nativeUiAdapter ??
       (this.platform === "linux"
         ? new LinuxNativeUiAdapter()
-        : new UnsupportedNativeUiAdapter(this.platform));
+        : this.platform === "win32"
+          ? new WindowsNativeUiAdapter()
+          : this.platform === "darwin"
+            ? new MacOsNativeUiAdapter()
+            : new UnsupportedNativeUiAdapter(this.platform));
     this.runCmd = options?.execCommand ?? defaultExecCommand;
     this.fileOps = new FileOpsEngine({
       platform: this.platform,
@@ -483,6 +489,12 @@ export class NativeOsEngine {
       );
     }
 
+    if (active.isElevated) {
+      throw new Error(
+        `Blocked (fail-closed): active window "${active.title || active.appName}" is running as Administrator (elevated). Windows UIPI prevents non-elevated automation.`,
+      );
+    }
+
     if (expectedWindow && expectedWindow.trim()) {
       const needle = expectedWindow.trim().toLowerCase();
       const hay = `${active.title} ${active.appName} ${active.wmClass ?? ""}`.toLowerCase();
@@ -640,7 +652,8 @@ export class NativeOsEngine {
       })[0];
       let clickPoint: { x: number; y: number } | undefined;
       let resolvedLabel = matchedEl?.name || name || elementId || "";
-      let resolutionSource: "at-spi" | "vision-fallback" = "at-spi";
+      let resolutionSource: "at-spi" | "uia" | "ax" | "vision-fallback" =
+        this.platform === "win32" ? "uia" : this.platform === "darwin" ? "ax" : "at-spi";
 
       if (matchedEl) {
         if (matchedEl.isPassword || matchedEl.isSensitive) {
@@ -709,7 +722,7 @@ export class NativeOsEngine {
         : null;
       this.assertNotAborted(options);
 
-      let method: "at-spi-action" | "xdotool" = "xdotool";
+      let method: string = this.platform === "win32" ? "sendinput" : this.platform === "darwin" ? "cgevent" : "xdotool";
       if (matchedEl && button === "left" && !doubleClick) {
         const res = await this.nativeUiAdapter.clickElement(matchedEl, options?.signal);
         method = res.method;
@@ -762,7 +775,7 @@ export class NativeOsEngine {
 
       let matchedEl: NativeUiElement | undefined;
       let targetPoint: { x: number; y: number } | undefined;
-      let resolutionSource: "at-spi" | "vision-fallback" | "focused-control" = "focused-control";
+      let resolutionSource: "at-spi" | "uia" | "ax" | "vision-fallback" | "focused-control" = "focused-control";
       let resolvedLabel = name || elementId || "focused control";
 
       if (elementId || name || role) {
@@ -778,7 +791,7 @@ export class NativeOsEngine {
               `Blocked (fail-closed): cannot type into password or sensitive field ("${matchedEl.name || matchedEl.role}").`,
             );
           }
-          resolutionSource = "at-spi";
+          resolutionSource = this.platform === "win32" ? "uia" : this.platform === "darwin" ? "ax" : "at-spi";
           resolvedLabel = matchedEl.name || resolvedLabel;
         } else if (this.visionAdapter && name) {
           resolutionSource = "vision-fallback";

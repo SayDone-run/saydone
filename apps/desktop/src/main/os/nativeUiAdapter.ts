@@ -9,6 +9,8 @@ export interface NativeWindowInfo {
   bounds: BoundingBox;
   scaleFactor: number;
   focused?: boolean;
+  /** True on Windows when target process runs elevated (UIPI blocks non-elevated input). */
+  isElevated?: boolean;
 }
 
 export interface NativeUiElement {
@@ -24,13 +26,15 @@ export interface NativeUiElement {
   isPassword: boolean;
   isSensitive: boolean;
   actions: string[];
-  source: "at-spi" | "vision";
+  source: "at-spi" | "uia" | "ax" | "vision";
+  /** Platform-native element handle/runtime ID (e.g. Windows UIA RuntimeId). */
+  nativeRef?: string;
 }
 
 export interface NativeElementTreeResult {
   window: NativeWindowInfo;
   elements: NativeUiElement[];
-  source: "at-spi" | "window-only";
+  source: "at-spi" | "uia" | "ax" | "window-only";
   atSpiAvailable: boolean;
   atSpiReason?: string;
   passwordFieldBounds: BoundingBox[];
@@ -65,7 +69,10 @@ export interface NativeUiAdapter {
   clickElement(
     element: NativeUiElement,
     signal?: AbortSignal,
-  ): Promise<{ method: "at-spi-action" | "xdotool"; point: { x: number; y: number } }>;
+  ): Promise<{
+    method: "at-spi-action" | "xdotool" | "uia-invoke" | "sendinput" | "ax-press" | "cgevent";
+    point: { x: number; y: number };
+  }>;
   clickPoint(
     x: number,
     y: number,

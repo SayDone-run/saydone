@@ -1,0 +1,71 @@
+name: Desktop Native UI E2E (Windows & macOS)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "apps/desktop/src/main/os/windowsNativeUiAdapter.ts"
+      - "apps/desktop/src/main/os/macosNativeUiAdapter.ts"
+      - "apps/desktop/src/main/os/nativeUiAdapter.ts"
+      - "apps/desktop/src/main/os/engine.ts"
+      - "apps/desktop/scripts/windows-native-e2e.mjs"
+      - "apps/desktop/scripts/macos-native-e2e.mjs"
+      - ".github/workflows/native-ui-e2e.yml"
+
+jobs:
+  windows-native-e2e:
+    name: Windows UIA + SendInput Live E2E
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Install, typecheck, unit test, and build
+        working-directory: apps/desktop
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm test
+          npm run build
+      - name: Run Windows Native UI Live E2E (Notepad, File Explorer, WinForms, Fake Bank)
+        working-directory: apps/desktop
+        run: node scripts/windows-native-e2e.mjs
+      - name: Upload Windows E2E artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-native-e2e-artifacts
+          path: apps/desktop/artifacts/
+
+  macos-native-e2e:
+    name: macOS AXUIElement + CGEvent Live E2E
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Install, typecheck, unit test, and build
+        working-directory: apps/desktop
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm test
+          npm run build
+      - name: Run macOS Native UI Live E2E (TextEdit, Finder, Calculator, TCC check)
+        working-directory: apps/desktop
+        run: node scripts/macos-native-e2e.mjs
+      - name: Upload macOS E2E artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-native-e2e-artifacts
+          path: apps/desktop/artifacts/

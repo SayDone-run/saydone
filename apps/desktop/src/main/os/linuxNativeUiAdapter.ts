@@ -129,7 +129,7 @@ try:
     has_unmaskable_pw = False
 
     def walk(node, depth):
-        nonlocal has_unmaskable_pw
+        global has_unmaskable_pw
         if node is None or depth > 14 or len(elements) >= max_nodes:
             return
         try:
