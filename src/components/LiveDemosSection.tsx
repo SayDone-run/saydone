@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { OrbitCoreCanvas } from "./OrbitCoreCanvas";
+import { DemoBackdrop } from "./DemoBackdrop";
 
 type DemoId = "messengers" | "computer" | "drive";
 
@@ -22,6 +23,7 @@ export function LiveDemosSection() {
 
   return (
     <section id="demos" className="demos-band" aria-labelledby="demos-heading">
+      <DemoBackdrop />
       <div className="wrap">
         <div className="demos-head">
           <div>
@@ -83,7 +85,10 @@ export function LiveDemosSection() {
                 </div>
                 <div className="dm-bubble">
                   <span>On my way, 10 mins</span>
-                  <span className="dm-sent-pill">Sent ✓</span>
+                  <span className="dm-status">
+                    <span className="dm-draft-pill">Draft · waiting</span>
+                    <span className="dm-sent-pill">Sent ✓</span>
+                  </span>
                 </div>
               </div>
 
