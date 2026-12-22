@@ -1,0 +1,374 @@
+import { describe, expect, it, vi } from "vitest";
+import { NativeOsEngine } from "../src/main/os/engine";
+import { normalizeXdotoolHotkey } from "../src/main/os/linuxNativeUiAdapter";
+import {
+  findMatchingNativeElements,
+  UnsupportedNativeUiAdapter,
+  type NativeUiAdapter,
+  type NativeUiElement,
+  type NativeWindowInfo,
+} from "../src/main/os/nativeUiAdapter";
+
+const sampleWindow: NativeWindowInfo = {
+  id: "4194307",
+  title: "SayDone Note Pad",
+  appName: "Wish",
+  wmClass: "wish.Wish",
+  pid: 12345,
+  bounds: { x: 100, y: 100, width: 500, height: 320 },
+  scaleFactor: 1,
+  focused: true,
+};
+
+const sampleElements: NativeUiElement[] = [
+  {
+    id: "el_1",
+    name: "Note Input",
+    role: "text",
+    bounds: { x: 120, y: 150, width: 460, height: 120 },
+    states: ["focusable", "editable"],
+    isPassword: false,
+    isSensitive: false,
+    actions: [],
+    source: "at-spi",
+  },
+  {
+    id: "el_2",
+    name: "Save Draft",
+    role: "button",
+    bounds: { x: 120, y: 290, width: 120, height: 36 },
+    states: ["focusable", "enabled"],
+    isPassword: false,
+    isSensitive: false,
+    actions: ["click"],
+    source: "at-spi",
+  },
+  {
+    id: "el_3",
+    name: "Delete Note",
+    role: "button",
+    bounds: { x: 260, y: 290, width: 120, height: 36 },
+    states: ["focusable", "enabled"],
+    isPassword: false,
+    isSensitive: false,
+    actions: ["click"],
+    source: "at-spi",
+  },
+  {
+    id: "el_4",
+    name: "Master Password",
+    role: "password",
+    bounds: { x: 120, y: 340, width: 200, height: 30 },
+    states: ["focusable"],
+    isPassword: true,
+    isSensitive: true,
+    actions: [],
+    source: "at-spi",
+  },
+];
+
+function createMockLinuxAdapter(overrides?: Partial<NativeUiAdapter>): NativeUiAdapter {
+  let fpCounter = 0;
+  return {
+    platform: "linux",
+    backend: "linux-atspi-x11",
+    isAvailable: vi.fn(async () => ({
+      available: true,
+      backend: "linux-atspi-x11",
+      platform: "linux" as const,
+      capabilities: { windowInfo: true, accessibilityTree: true, inputControl: true },
+    })),
+    getActiveWindow: vi.fn(async () => sampleWindow),
+    listWindows: vi.fn(async () => [sampleWindow]),
+    focusWindow: vi.fn(async () => sampleWindow),
+    getElementTree: vi.fn(async () => ({
+      window: sampleWindow,
+      elements: sampleElements,
+      source: "at-spi" as const,
+      atSpiAvailable: true,
+      passwordFieldBounds: [sampleElements[3].bounds],
+    })),
+    clickElement: vi.fn(async (el) => ({
+      method: "xdotool" as const,
+      point: {
+        x: Math.round(el.bounds.x + el.bounds.width / 2),
+        y: Math.round(el.bounds.y + el.bounds.height / 2),
+      },
+    })),
+    clickPoint: vi.fn(async () => {}),
+    typeText: vi.fn(async () => {}),
+    scroll: vi.fn(async () => {}),
+    pressHotkey: vi.fn(async () => {}),
+    captureWindowFingerprint: vi.fn(async () => `fp_${++fpCounter}`),
+    ...overrides,
+  };
+}
+
+describe("Cross-platform NativeUiAdapter honesty & hotkey normalization", () => {
+  it("reports macOS and Windows native UI control honestly as unavailable", async () => {
+    for (const plat of ["darwin", "win32"] as const) {
+      const adapter = new UnsupportedNativeUiAdapter(plat);
+      const avail = await adapter.isAvailable();
+      expect(avail.available).toBe(false);
+      expect(avail.reason).toMatch(/not available yet/i);
+
+      const engine = new NativeOsEngine({ platform: plat, nativeUiAdapter: adapter });
+      const res = await engine.dispatch({
+        id: `u_${plat}`,
+        tool: "native_inspect",
+        payload: {},
+      });
+      expect(res.status).toBe("error");
+      expect(res.error).toMatch(/not available yet/i);
+    }
+  });
+
+  it("normalizes common hotkey strings for xdotool", () => {
+    expect(normalizeXdotoolHotkey("Ctrl+Shift+S")).toBe("ctrl+shift+s");
+    expect(normalizeXdotoolHotkey("Enter")).toBe("Return");
+    expect(normalizeXdotoolHotkey("Esc")).toBe("Escape");
+    expect(normalizeXdotoolHotkey("Alt+F4")).toBe("alt+F4");
+  });
+
+  it("ranks exact element name matches above substring matches", () => {
+    const matches = findMatchingNativeElements(sampleElements, { name: "Save Draft", role: "button" });
+    expect(matches).toHaveLength(1);
+    expect(matches[0].id).toBe("el_2");
+  });
+});
+
+describe("Unimplemented messenger/email/delete tools never fall through to vision stub", () => {
+  it("pauses on Confirm before approval, and returns honest unavailable error after approval", async () => {
+    const visionSpy = vi.fn();
+    const engine = new NativeOsEngine({
+      visionAdapter: { captureAndAnalyze: visionSpy },
+      nativeUiAdapter: createMockLinuxAdapter(),
+    });
+
+    const tools = [
+      { tool: "telegram_send", payload: { recipient: "Alex", message: "Hi" } },
+      { tool: "whatsapp_send", payload: { recipient: "Alex", message: "Hi" } },
+      { tool: "email_send", payload: { recipient: "a@b.com", message: "Hi" } },
+      { tool: "slack_send", payload: { recipient: "#general", message: "Hi" } },
+      { tool: "email_delete", payload: { id: "msg_1" } },
+    ];
+
+    for (const tc of tools) {
+      const before = await engine.dispatch({ id: `pre_${tc.tool}`, tool: tc.tool, payload: tc.payload });
+      expect(before.status, `${tc.tool} before approval`).toBe("needs_confirm");
+
+      const after = await engine.dispatch(
+        { id: `post_${tc.tool}`, tool: tc.tool, payload: tc.payload },
+        { approvedByUser: true },
+      );
+      expect(after.status, `${tc.tool} after approval`).toBe("error");
+      expect(after.error).toMatch(/not available yet/i);
+    }
+
+    expect(visionSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("Linux native app control (AT-SPI, vision fallback, confirm guard, sensitive block, abort)", () => {
+  it("inspects, clicks, types, scrolls, and presses hotkeys with post-action verification", async () => {
+    const adapter = createMockLinuxAdapter();
+    const engine = new NativeOsEngine({ platform: "linux", nativeUiAdapter: adapter });
+
+    const inspect = await engine.dispatch({ id: "n1", tool: "native_inspect", payload: { expectedWindow: "Note Pad" } });
+    expect(inspect.status).toBe("executed");
+    expect((inspect.output as { elementCount: number }).elementCount).toBe(4);
+
+    const click = await engine.dispatch({
+      id: "n2",
+      tool: "native_click",
+      payload: { name: "Save Draft", role: "button", expectedWindow: "Note Pad" },
+    });
+    expect(click.status).toBe("executed");
+    expect(adapter.clickElement).toHaveBeenCalledTimes(1);
+    expect((click.output as { verified: boolean; screenChanged: boolean }).verified).toBe(true);
+    expect((click.output as { screenChanged: boolean }).screenChanged).toBe(true);
+
+    const typed = await engine.dispatch({
+      id: "n3",
+      tool: "native_type",
+      payload: { name: "Note Input", text: "Hello SayDone", expectedWindow: "Note Pad" },
+    });
+    expect(typed.status).toBe("executed");
+    expect(adapter.typeText).toHaveBeenCalledWith(
+      "Hello SayDone",
+      expect.objectContaining({ element: sampleElements[0] }),
+    );
+
+    const scrolled = await engine.dispatch({
+      id: "n4",
+      tool: "native_scroll",
+      payload: { direction: "down", amount: 4, expectedWindow: "Note Pad" },
+    });
+    expect(scrolled.status).toBe("executed");
+    expect(adapter.scroll).toHaveBeenCalledTimes(1);
+
+    const hk = await engine.dispatch({
+      id: "n5",
+      tool: "native_hotkey",
+      payload: { keys: "Ctrl+A", expectedWindow: "Note Pad" },
+    });
+    expect(hk.status).toBe("executed");
+    expect(adapter.pressHotkey).toHaveBeenCalledWith("Ctrl+A", undefined);
+  });
+
+  it("falls back to Screen Vision when AT-SPI has no elements and clicks mapped point", async () => {
+    const adapter = createMockLinuxAdapter({
+      getElementTree: vi.fn(async () => ({
+        window: sampleWindow,
+        elements: [],
+        source: "window-only" as const,
+        atSpiAvailable: false,
+        passwordFieldBounds: [],
+      })),
+    });
+    const visionSpy = vi.fn(async () => ({
+      summary: "Found Save Draft button",
+      targetFound: true,
+      targetLabel: "Save Draft",
+      suggestedPoint: { x: 180, y: 308 },
+      suggestedPhysicalPoint: { x: 180, y: 308 },
+      maskedFields: 0,
+    }));
+
+    const engine = new NativeOsEngine({
+      platform: "linux",
+      nativeUiAdapter: adapter,
+      visionAdapter: { captureAndAnalyze: visionSpy },
+    });
+
+    const res = await engine.dispatch({
+      id: "vf1",
+      tool: "native_click",
+      payload: { name: "Save Draft", expectedWindow: "Note Pad" },
+    });
+    expect(res.status).toBe("executed");
+    expect(visionSpy).toHaveBeenCalledTimes(1);
+    expect(adapter.clickPoint).toHaveBeenCalledWith(180, 308, expect.any(Object));
+    expect((res.output as { resolutionSource: string }).resolutionSource).toBe("vision-fallback");
+  });
+
+  it("blocks banking/password windows for BOTH reading and acting with zero tree/vision/input calls", async () => {
+    const bankWin: NativeWindowInfo = {
+      ...sampleWindow,
+      title: "Fake Bank — Enter Password & Wire Transfer",
+      appName: "BankApp",
+    };
+    const adapter = createMockLinuxAdapter({
+      getActiveWindow: vi.fn(async () => bankWin),
+    });
+    const visionSpy = vi.fn();
+    const engine = new NativeOsEngine({
+      platform: "linux",
+      nativeUiAdapter: adapter,
+      visionAdapter: { captureAndAnalyze: visionSpy },
+    });
+
+    const r1 = await engine.dispatch({ id: "b1", tool: "native_inspect", payload: {} });
+    const r2 = await engine.dispatch({ id: "b2", tool: "native_click", payload: { name: "Transfer" } });
+    const r3 = await engine.dispatch({ id: "b3", tool: "native_type", payload: { text: "1234" } });
+    const r4 = await engine.dispatch({ id: "b4", tool: "native_hotkey", payload: { keys: "Return" } });
+
+    expect(r1.status).toBe("blocked");
+    expect(r2.status).toBe("blocked");
+    expect(r3.status).toBe("blocked");
+    expect(r4.status).toBe("blocked");
+    expect(adapter.getElementTree).not.toHaveBeenCalled();
+    expect(adapter.clickElement).not.toHaveBeenCalled();
+    expect(adapter.clickPoint).not.toHaveBeenCalled();
+    expect(adapter.typeText).not.toHaveBeenCalled();
+    expect(adapter.pressHotkey).not.toHaveBeenCalled();
+    expect(visionSpy).not.toHaveBeenCalled();
+  });
+
+  it("blocks clicking or typing into a password element inside a normal window", async () => {
+    const adapter = createMockLinuxAdapter();
+    const engine = new NativeOsEngine({ platform: "linux", nativeUiAdapter: adapter });
+
+    const r1 = await engine.dispatch({ id: "pw1", tool: "native_click", payload: { elementId: "el_4" } });
+    const r2 = await engine.dispatch({ id: "pw2", tool: "native_type", payload: { elementId: "el_4", text: "secret" } });
+    expect(r1.status).toBe("blocked");
+    expect(r2.status).toBe("blocked");
+    expect(adapter.clickElement).not.toHaveBeenCalled();
+    expect(adapter.typeText).not.toHaveBeenCalled();
+  });
+
+  it("rejects wrong window and missing element without clicking", async () => {
+    const adapter = createMockLinuxAdapter();
+    const engine = new NativeOsEngine({ platform: "linux", nativeUiAdapter: adapter });
+
+    const wrongWin = await engine.dispatch({
+      id: "ww1",
+      tool: "native_click",
+      payload: { name: "Save Draft", expectedWindow: "Calculator" },
+    });
+    expect(wrongWin.status).toBe("error");
+    expect(wrongWin.error).toMatch(/Wrong active window/i);
+
+    const missing = await engine.dispatch({
+      id: "me1",
+      tool: "native_click",
+      payload: { name: "Nonexistent Button", expectedWindow: "Note Pad" },
+    });
+    expect(missing.status).toBe("error");
+    expect(missing.error).toMatch(/not found/i);
+    expect(adapter.clickElement).not.toHaveBeenCalled();
+    expect(adapter.clickPoint).not.toHaveBeenCalled();
+  });
+
+  it("pauses on Confirm for Delete button and destructive hotkey, then executes on approval", async () => {
+    const adapter = createMockLinuxAdapter();
+    const engine = new NativeOsEngine({ platform: "linux", nativeUiAdapter: adapter });
+
+    const preClick = await engine.dispatch({
+      id: "c1",
+      tool: "native_click",
+      payload: { name: "Delete Note", expectedWindow: "Note Pad" },
+    });
+    expect(preClick.status).toBe("needs_confirm");
+    expect(adapter.clickElement).not.toHaveBeenCalled();
+
+    const postClick = await engine.dispatch(
+      { id: "c1", tool: "native_click", payload: { name: "Delete Note", expectedWindow: "Note Pad" } },
+      { approvedByUser: true },
+    );
+    expect(postClick.status).toBe("executed");
+    expect(adapter.clickElement).toHaveBeenCalledTimes(1);
+
+    const preHk = await engine.dispatch({
+      id: "c2",
+      tool: "native_hotkey",
+      payload: { keys: "Alt+F4", expectedWindow: "Note Pad" },
+    });
+    expect(preHk.status).toBe("needs_confirm");
+    expect(adapter.pressHotkey).not.toHaveBeenCalled();
+  });
+
+  it("aborts in-progress native action immediately when AbortSignal fires", async () => {
+    const controller = new AbortController();
+    const adapter = createMockLinuxAdapter({
+      getElementTree: vi.fn(async () => {
+        controller.abort();
+        return {
+          window: sampleWindow,
+          elements: sampleElements,
+          source: "at-spi" as const,
+          atSpiAvailable: true,
+          passwordFieldBounds: [],
+        };
+      }),
+    });
+    const engine = new NativeOsEngine({ platform: "linux", nativeUiAdapter: adapter });
+    const res = await engine.dispatch(
+      { id: "ab1", tool: "native_click", payload: { name: "Save Draft" } },
+      { signal: controller.signal },
+    );
+    expect(res.status).toBe("blocked");
+    expect(res.error).toMatch(/Aborted|Stopped/i);
+    expect(adapter.clickElement).not.toHaveBeenCalled();
+  });
+});

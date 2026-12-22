@@ -43,6 +43,8 @@ import { registerMcpIpc } from "../mcp/ipc";
 import { McpSecretStore } from "../mcp/secretStore";
 import { DEFAULT_GUARDRAILS } from "../os/confirmGuard";
 import { NativeOsEngine, type ToolCallInput } from "../os/engine";
+import { LinuxNativeUiAdapter } from "../os/linuxNativeUiAdapter";
+import { UnsupportedNativeUiAdapter, type NativeUiAdapter } from "../os/nativeUiAdapter";
 import { checkSensitiveSurface } from "../os/sensitiveSurface";
 import {
   LinuxX11CaptureProvider,
@@ -202,7 +204,12 @@ export class DesktopIpcBridge {
       },
     });
 
-    const captureProvider = this.createScreenCaptureProvider();
+    const nativeUiAdapter: NativeUiAdapter =
+      process.platform === "linux"
+        ? new LinuxNativeUiAdapter()
+        : new UnsupportedNativeUiAdapter(process.platform);
+
+    const captureProvider = this.createScreenCaptureProvider(nativeUiAdapter);
     const visionService = new RealScreenVisionService({
       captureProvider,
       getLlmConfig: () => ({
@@ -220,6 +227,7 @@ export class DesktopIpcBridge {
       dryRunController: this.dryRunCtrl,
       guardrails: this.settings.guardrails,
       visionAdapter: visionService,
+      nativeUiAdapter,
     });
 
     this.emergencyStopCtrl = new EmergencyStopController({
@@ -1033,9 +1041,19 @@ export class DesktopIpcBridge {
     ]);
   }
 
-  private createScreenCaptureProvider(): ScreenCaptureProvider {
+  private createScreenCaptureProvider(nativeUiAdapter?: NativeUiAdapter): ScreenCaptureProvider {
     if (process.platform === "linux") {
-      return new LinuxX11CaptureProvider();
+      return new LinuxX11CaptureProvider({
+        getPasswordBounds: nativeUiAdapter
+          ? async (_win, signal) => {
+              const tree = await nativeUiAdapter.getElementTree({ signal });
+              return {
+                bounds: tree.passwordFieldBounds,
+                hasUnmaskable: tree.hasUnmaskablePasswordField,
+              };
+            }
+          : undefined,
+      });
     }
 
     // Electron cross-platform capture provider (prefers active window via desktopCapturer)

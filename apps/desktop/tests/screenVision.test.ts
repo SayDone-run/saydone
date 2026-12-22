@@ -283,7 +283,7 @@ describe("RealScreenVisionService & NativeOsEngine Tier 3 integration", () => {
           description: "Note Pad with Save Note button",
           targetFound: true,
           targetLabel: "Save Note",
-          targetPoint: { x: 250, y: 280 },
+          targetPoint: { x: 500, y: 875 },
           confidence: 0.96,
         }),
         model: "gemini-3.1-flash-lite",

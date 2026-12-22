@@ -155,6 +155,85 @@ export const DEFAULT_OS_TOOLS: ToolDefinition[] = [
     },
   },
   {
+    name: "native_inspect",
+    description: "Inspect the active native desktop app window and its accessibility UI element tree (AT-SPI on Linux), falling back to screen vision when needed.",
+    parameters: {
+      type: "object",
+      properties: {
+        expectedWindow: { type: "string", description: "Optional app or window title that must be active" },
+        prompt: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "native_find_elements",
+    description: "Find interactive UI elements in the active native app window by name and/or role.",
+    parameters: {
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        role: { type: "string", description: "e.g. button, text, menu_item, checkbox, tab" },
+        expectedWindow: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "native_click",
+    description: "Click a UI element in a native desktop app by elementId, name, or role (AT-SPI first, screen vision fallback, xdotool input).",
+    parameters: {
+      type: "object",
+      properties: {
+        elementId: { type: "string" },
+        name: { type: "string" },
+        role: { type: "string" },
+        expectedWindow: { type: "string" },
+        doubleClick: { type: "boolean" },
+      },
+    },
+  },
+  {
+    name: "native_type",
+    description: "Type text into a native desktop app input control (by elementId/name or focused control). Refuses password fields and sensitive apps.",
+    parameters: {
+      type: "object",
+      properties: {
+        text: { type: "string" },
+        elementId: { type: "string" },
+        name: { type: "string" },
+        role: { type: "string" },
+        pressEnter: { type: "boolean" },
+        clearFirst: { type: "boolean" },
+        expectedWindow: { type: "string" },
+      },
+      required: ["text"],
+    },
+  },
+  {
+    name: "native_scroll",
+    description: "Scroll the active native desktop app window in a direction.",
+    parameters: {
+      type: "object",
+      properties: {
+        direction: { type: "string", enum: ["up", "down", "left", "right"] },
+        amount: { type: "number" },
+        expectedWindow: { type: "string" },
+      },
+      required: ["direction"],
+    },
+  },
+  {
+    name: "native_hotkey",
+    description: "Send a keyboard shortcut (e.g. Ctrl+A, Ctrl+S, Return, Escape) to the active native desktop app window.",
+    parameters: {
+      type: "object",
+      properties: {
+        keys: { type: "string" },
+        expectedWindow: { type: "string" },
+      },
+      required: ["keys"],
+    },
+  },
+  {
     name: "screen_vision_inspect",
     description: "Capture the active window (or screen) and analyze visible UI elements using a multimodal vision model.",
     parameters: {

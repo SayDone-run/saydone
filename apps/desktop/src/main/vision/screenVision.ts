@@ -87,6 +87,8 @@ export interface MapVisionCoordsInput {
   captureBounds: BoundingBox;
   scaleFactor?: number;
   boundsSpace?: "logical" | "physical";
+  /** "image_pixels" (0..imageWidth, 0..imageHeight) or "normalized_1000" (0..1000). */
+  coordSpace?: "image_pixels" | "normalized_1000";
 }
 
 export interface MappedVisionCoords {
@@ -113,12 +115,14 @@ export function mapVisionCoordsToScreen(input: MapVisionCoordsInput): MappedVisi
     throw new Error(`Invalid capture bounds: ${captureBounds.width}x${captureBounds.height}`);
   }
 
+  const refW = input.coordSpace === "normalized_1000" ? 1000 : imageWidth;
+  const refH = input.coordSpace === "normalized_1000" ? 1000 : imageHeight;
   const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
-  const ix = clamp(imagePoint.x, 0, imageWidth);
-  const iy = clamp(imagePoint.y, 0, imageHeight);
+  const ix = clamp(imagePoint.x, 0, refW);
+  const iy = clamp(imagePoint.y, 0, refH);
 
-  const mappedX = captureBounds.x + (ix / imageWidth) * captureBounds.width;
-  const mappedY = captureBounds.y + (iy / imageHeight) * captureBounds.height;
+  const mappedX = captureBounds.x + (ix / refW) * captureBounds.width;
+  const mappedY = captureBounds.y + (iy / refH) * captureBounds.height;
 
   const logicalPoint =
     space === "logical"
@@ -133,15 +137,15 @@ export function mapVisionCoordsToScreen(input: MapVisionCoordsInput): MappedVisi
   let logicalBox: BoundingBox | undefined;
   let physicalBox: BoundingBox | undefined;
   if (imageBox && imageBox.width > 0 && imageBox.height > 0) {
-    const bx = clamp(imageBox.x, 0, imageWidth);
-    const by = clamp(imageBox.y, 0, imageHeight);
-    const bw = clamp(imageBox.width, 1, imageWidth - bx);
-    const bh = clamp(imageBox.height, 1, imageHeight - by);
+    const bx = clamp(imageBox.x, 0, refW);
+    const by = clamp(imageBox.y, 0, refH);
+    const bw = clamp(imageBox.width, 1, refW - bx);
+    const bh = clamp(imageBox.height, 1, refH - by);
 
-    const mx = captureBounds.x + (bx / imageWidth) * captureBounds.width;
-    const my = captureBounds.y + (by / imageHeight) * captureBounds.height;
-    const mw = (bw / imageWidth) * captureBounds.width;
-    const mh = (bh / imageHeight) * captureBounds.height;
+    const mx = captureBounds.x + (bx / refW) * captureBounds.width;
+    const my = captureBounds.y + (by / refH) * captureBounds.height;
+    const mw = (bw / refW) * captureBounds.width;
+    const mh = (bh / refH) * captureBounds.height;
 
     if (space === "logical") {
       logicalBox = {
@@ -380,10 +384,26 @@ export class LinuxX11CaptureProvider implements ScreenCaptureProvider {
       );
     }
 
-    const w = Math.max(16, Math.round(active.bounds.width));
-    const h = Math.max(16, Math.round(active.bounds.height));
-    const x = Math.max(0, Math.round(active.bounds.x));
-    const y = Math.max(0, Math.round(active.bounds.y));
+    let x = Math.max(0, Math.round(active.bounds.x));
+    let y = Math.max(0, Math.round(active.bounds.y));
+    let w = Math.max(16, Math.round(active.bounds.width));
+    let h = Math.max(16, Math.round(active.bounds.height));
+    try {
+      const dg = await runAbortableProcess("xdotool", ["getdisplaygeometry"], {
+        signal: options?.signal,
+        timeoutMs: 3000,
+      });
+      const parts = dg.stdout.toString("utf8").trim().split(/\s+/).map(Number);
+      if (parts.length >= 2 && parts[0] > 0 && parts[1] > 0) {
+        const [screenW, screenH] = parts;
+        x = Math.min(x, Math.max(0, screenW - 16));
+        y = Math.min(y, Math.max(0, screenH - 16));
+        w = Math.max(16, Math.min(w, screenW - x));
+        h = Math.max(16, Math.min(h, screenH - y));
+      }
+    } catch {
+      // fall back to unclamped bounds if getdisplaygeometry unavailable
+    }
     const disp = process.env.DISPLAY ?? this.display;
 
     const { stdout: png } = await runAbortableProcess(
@@ -498,6 +518,35 @@ export class RealScreenVisionService {
       signal?: AbortSignal;
     },
   ): Promise<VisionAnalysisOutput> {
+    const mode = options?.mode ?? "inspect";
+    const maxAttempts = mode === "locate" ? 2 : 1;
+    let lastResult: VisionAnalysisOutput | null = null;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const result = await this.captureAndAnalyzeOnce(prompt, options);
+      lastResult = result;
+      if (mode !== "locate") return result;
+      if (result.suggestedPoint) return result;
+      // If model explicitly said targetFound: false with high confidence, don't waste a retry
+      if (result.targetFound === false && (result.confidence ?? 0) >= 0.8) {
+        return result;
+      }
+      if (attempt < maxAttempts && !options?.signal?.aborted) {
+        continue;
+      }
+    }
+    return lastResult!;
+  }
+
+  private async captureAndAnalyzeOnce(
+    prompt: string,
+    options?: {
+      mode?: "inspect" | "locate";
+      target?: string;
+      expectedWindow?: string;
+      signal?: AbortSignal;
+    },
+  ): Promise<VisionAnalysisOutput> {
     if (options?.signal?.aborted) {
       throw new Error("Aborted by user stop.");
     }
@@ -570,13 +619,11 @@ export class RealScreenVisionService {
     const visionPrompt =
       mode === "locate"
         ? [
-            `Image dimensions: ${capture.imageWidth}x${capture.imageHeight} pixels.`,
-            `Active window: "${capture.activeWindow.windowTitle || capture.activeWindow.appName}" (${capture.scope} capture).`,
-            `Task: Locate the UI element matching: "${targetDesc}".`,
-            `Return ONLY valid JSON with this exact schema:`,
-            `{"description":"short visual description of the window","targetFound":true|false,"targetLabel":"exact visible label of the matched element","targetPoint":{"x":number,"y":number},"targetBox":{"x":number,"y":number,"width":number,"height":number},"confidence":0.0-1.0,"elements":[{"label":"...","role":"button|input|menu|text|other","point":{"x":number,"y":number}}]}`,
-            `Coordinates MUST be in image pixels (0..${capture.imageWidth} for x, 0..${capture.imageHeight} for y) at the center of the target element.`,
-            `If the requested element is NOT visible in this screenshot, set targetFound to false and omit targetPoint.`,
+            `Active window: "${capture.activeWindow.windowTitle || capture.activeWindow.appName}" (${capture.imageWidth}x${capture.imageHeight}px).`,
+            `Locate the UI element matching: "${targetDesc}".`,
+            `Reply ONLY with compact JSON: {"targetFound":true|false,"targetLabel":"visible label","targetPoint":{"x":0..1000,"y":0..1000},"confidence":0.0-1.0,"description":"brief 5-word summary"}`,
+            `Use normalized 0..1000 integers (0=left/top edge, 1000=right/bottom edge) at the center of the element.`,
+            `If not visible, set targetFound:false and omit targetPoint.`,
           ].join("\n")
         : [
             `Image dimensions: ${capture.imageWidth}x${capture.imageHeight} pixels.`,
@@ -584,7 +631,7 @@ export class RealScreenVisionService {
             `User question: ${prompt}`,
             `Return ONLY valid JSON with this schema:`,
             `{"description":"concise factual description answering the question based ONLY on what is visibly shown","elements":[{"label":"...","role":"button|input|menu|text|other","point":{"x":number,"y":number}}]}`,
-            `Coordinates MUST be in image pixels (0..${capture.imageWidth} for x, 0..${capture.imageHeight} for y).`,
+            `Coordinates MUST be normalized 0..1000 integers (0=left/top edge, 1000=right/bottom edge of the screenshot).`,
           ].join("\n");
 
     const completion = await this.runVisionFn({
@@ -625,6 +672,7 @@ export class RealScreenVisionService {
             captureBounds: capture.captureBounds,
             scaleFactor: capture.scaleFactor,
             boundsSpace: capture.boundsSpace,
+            coordSpace: "normalized_1000",
           });
           mappedPoint = m.logicalPoint;
           mappedPhys = m.physicalPoint;
@@ -644,14 +692,39 @@ export class RealScreenVisionService {
     let suggestedPhysicalPoint: { x: number; y: number } | undefined;
     let suggestedBox: BoundingBox | undefined;
 
-    if (
-      parsed.targetFound !== false &&
+    const rawTargetPoint =
       parsed.targetPoint &&
       typeof parsed.targetPoint.x === "number" &&
       typeof parsed.targetPoint.y === "number"
-    ) {
+        ? { x: parsed.targetPoint.x, y: parsed.targetPoint.y }
+        : parsed.targetBox &&
+            typeof parsed.targetBox.x === "number" &&
+            typeof parsed.targetBox.y === "number" &&
+            typeof parsed.targetBox.width === "number" &&
+            typeof parsed.targetBox.height === "number"
+          ? {
+              x: parsed.targetBox.x + parsed.targetBox.width / 2,
+              y: parsed.targetBox.y + parsed.targetBox.height / 2,
+            }
+          : Array.isArray(parsed.elements)
+            ? (() => {
+                const needle = (options?.target ?? prompt).toLowerCase();
+                const hit = parsed.elements.find(
+                  (e) =>
+                    e &&
+                    typeof e.label === "string" &&
+                    e.point &&
+                    typeof e.point.x === "number" &&
+                    typeof e.point.y === "number" &&
+                    (e.label.toLowerCase().includes(needle) || needle.includes(e.label.toLowerCase())),
+                );
+                return hit?.point ? { x: hit.point.x!, y: hit.point.y! } : null;
+              })()
+            : null;
+
+    if (parsed.targetFound !== false && rawTargetPoint) {
       const mapped = mapVisionCoordsToScreen({
-        imagePoint: { x: parsed.targetPoint.x, y: parsed.targetPoint.y },
+        imagePoint: rawTargetPoint,
         imageBox:
           parsed.targetBox &&
           typeof parsed.targetBox.x === "number" &&
@@ -670,6 +743,7 @@ export class RealScreenVisionService {
         captureBounds: capture.captureBounds,
         scaleFactor: capture.scaleFactor,
         boundsSpace: capture.boundsSpace,
+        coordSpace: "normalized_1000",
       });
       suggestedPoint = mapped.logicalPoint;
       suggestedPhysicalPoint = mapped.physicalPoint;

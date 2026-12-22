@@ -17,6 +17,15 @@ import {
   validateSafeFsPath,
   type ConfirmEvaluation,
 } from "./confirmGuard";
+import { LinuxNativeUiAdapter } from "./linuxNativeUiAdapter";
+import {
+  findMatchingNativeElements,
+  UnsupportedNativeUiAdapter,
+  type NativeUiAdapter,
+  type NativeUiElement,
+  type NativeWindowInfo,
+} from "./nativeUiAdapter";
+import { checkSensitiveSurface } from "./sensitiveSurface";
 
 const execFileAsync = promisify(execFile);
 
@@ -89,7 +98,34 @@ const TIER1_TOOLS = new Set([
   "clipboard_write",
   "notify",
   "media_control",
+  "native_inspect",
+  "native_find_elements",
+  "native_click",
+  "native_type",
+  "native_scroll",
+  "native_hotkey",
 ]);
+
+const UNIMPLEMENTED_TOOLS = new Set([
+  "telegram_send",
+  "whatsapp_send",
+  "email_send",
+  "slack_send",
+  "message_send",
+  "post_publish",
+  "fs_delete",
+  "fs_trash",
+  "file_remove",
+  "email_delete",
+  "payment_checkout",
+  "purchase_confirm",
+  "transfer_funds",
+  "browser_submit_form",
+]);
+
+const CONFIRM_HOTKEY_PATTERNS: RegExp[] = [
+  /^(?:alt\+f4|ctrl\+q|ctrl\+w|cmd\+q|cmd\+w|ctrl\+return|ctrl\+enter|cmd\+return|cmd\+enter|shift\+delete|delete)$/i,
+];
 
 const TIER2_TOOLS = new Set([
   "fs_list",
@@ -167,6 +203,7 @@ export class NativeOsEngine {
   private guardrails: GuardrailSettings;
   private visionAdapter?: ScreenVisionAdapter;
   private browserEngine?: CdpBrowserEngine;
+  private nativeUiAdapter: NativeUiAdapter;
   private platform: NodeJS.Platform;
   private runCmd: CommandRunner;
   private isAbortedCheck?: () => boolean;
@@ -178,6 +215,7 @@ export class NativeOsEngine {
     visionAdapter?: ScreenVisionAdapter;
     browserEngine?: CdpBrowserEngine;
     dryRunController?: DryRunController;
+    nativeUiAdapter?: NativeUiAdapter;
     platform?: NodeJS.Platform;
     execCommand?: CommandRunner;
     backupRoot?: string;
@@ -187,6 +225,11 @@ export class NativeOsEngine {
     this.browserEngine = options?.browserEngine;
     this.dryRunController = options?.dryRunController;
     this.platform = options?.platform ?? process.platform;
+    this.nativeUiAdapter =
+      options?.nativeUiAdapter ??
+      (this.platform === "linux"
+        ? new LinuxNativeUiAdapter()
+        : new UnsupportedNativeUiAdapter(this.platform));
     this.runCmd = options?.execCommand ?? defaultExecCommand;
     this.fileOps = new FileOpsEngine({
       platform: this.platform,
@@ -338,18 +381,41 @@ export class NativeOsEngine {
       }
     }
 
+    const normalizedTool = input.tool.trim().toLowerCase();
+    if (UNIMPLEMENTED_TOOLS.has(normalizedTool) && !FILE_TOOLS.has(normalizedTool)) {
+      return {
+        status: "error",
+        tier: "tier4_confirm_guard",
+        error: `${normalizedTool} is not available yet — no message was sent and no file or external state was changed.`,
+        evaluation,
+      };
+    }
+
+    if (
+      !TIER1_TOOLS.has(normalizedTool) &&
+      !TIER2_TOOLS.has(normalizedTool) &&
+      !FILE_TOOLS.has(normalizedTool) &&
+      !TIER3_TOOLS.has(normalizedTool)
+    ) {
+      return {
+        status: "error",
+        tier: "tier1_native_api",
+        error: `Unsupported tool: ${input.tool} is not available yet.`,
+        evaluation,
+      };
+    }
+
     const execTier = resolveActionTier(input.tool, false);
 
     try {
+      let output: unknown;
       if (execTier === "tier1_native_api") {
-        const output = await this.executeTier1(input);
-        return { status: "executed", tier: execTier, output, evaluation };
+        output = await this.executeTier1(input, options);
+      } else if (execTier === "tier2_fs_browser") {
+        output = await this.executeTier2(input, options?.signal);
+      } else {
+        output = await this.executeTier3(input, options);
       }
-      if (execTier === "tier2_fs_browser") {
-        const output = await this.executeTier2(input, options?.signal);
-        return { status: "executed", tier: execTier, output, evaluation };
-      }
-      const output = await this.executeTier3(input, options);
       if (output && typeof output === "object" && "__needsConfirm" in output) {
         const confirmObj = output as {
           __needsConfirm: true;
@@ -363,10 +429,10 @@ export class NativeOsEngine {
           evaluation: confirmObj.evaluation,
         };
       }
-      return { status: "executed", tier: "tier3_screen_vision", output, evaluation };
+      return { status: "executed", tier: execTier, output, evaluation };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      if (/^Blocked\b/i.test(msg)) {
+      if (/^(?:Blocked|Stopped by emergency stop|Aborted by user stop)\b/i.test(msg)) {
         return {
           status: "blocked",
           tier: "tier4_confirm_guard",
@@ -383,8 +449,527 @@ export class NativeOsEngine {
     }
   }
 
-  private async executeTier1(input: ToolCallInput): Promise<unknown> {
+  private assertNotAborted(options?: { isAborted?: () => boolean; signal?: AbortSignal }): void {
+    if (options?.isAborted?.() || this.isAbortedCheck?.() || options?.signal?.aborted) {
+      throw new Error("Aborted by user stop.");
+    }
+  }
+
+  private async ensureSafeActiveNativeWindow(
+    expectedWindow?: string,
+    options?: { isAborted?: () => boolean; signal?: AbortSignal },
+  ): Promise<NativeWindowInfo> {
+    this.assertNotAborted(options);
+    const avail = await this.nativeUiAdapter.isAvailable(options?.signal);
+    if (!avail.available) {
+      throw new Error(
+        avail.reason ?? `Native app UI control is not available on ${this.platform} yet.`,
+      );
+    }
+
+    const active = await this.nativeUiAdapter.getActiveWindow(options?.signal);
+    const sens = checkSensitiveSurface(
+      active
+        ? {
+            appName: active.appName,
+            windowTitle: active.title,
+            wmClass: active.wmClass,
+          }
+        : null,
+    );
+    if (sens.blocked || !active) {
+      throw new Error(
+        sens.reason ?? "Blocked (fail-closed): cannot verify active window as non-sensitive.",
+      );
+    }
+
+    if (expectedWindow && expectedWindow.trim()) {
+      const needle = expectedWindow.trim().toLowerCase();
+      const hay = `${active.title} ${active.appName} ${active.wmClass ?? ""}`.toLowerCase();
+      if (!hay.includes(needle)) {
+        throw new Error(
+          `Wrong active window: expected "${expectedWindow}", but active window is "${active.title || active.appName}".`,
+        );
+      }
+    }
+
+    return active;
+  }
+
+  private async executeNativeTool(
+    tool: string,
+    input: ToolCallInput,
+    options?: { approvedByUser?: boolean; isAborted?: () => boolean; signal?: AbortSignal },
+  ): Promise<unknown> {
+    const expectedWindow =
+      typeof input.payload.expectedWindow === "string"
+        ? input.payload.expectedWindow
+        : typeof input.payload.app === "string"
+          ? input.payload.app
+          : undefined;
+
+    const active = await this.ensureSafeActiveNativeWindow(expectedWindow, options);
+
+    if (tool === "native_inspect") {
+      const tree = await this.nativeUiAdapter.getElementTree({
+        windowId: active.id,
+        maxNodes: typeof input.payload.maxNodes === "number" ? input.payload.maxNodes : 120,
+        signal: options?.signal,
+      });
+      this.assertNotAborted(options);
+      if (tree.hasUnmaskablePasswordField) {
+        throw new Error(
+          "Blocked (fail-closed): password field detected whose bounds could not be reliably determined.",
+        );
+      }
+
+      let visionFallback: unknown;
+      const useVision = input.payload.useVisionFallback !== false;
+      if (tree.elements.length === 0 && useVision && this.visionAdapter) {
+        visionFallback = await this.visionAdapter.captureAndAnalyze(
+          String(input.payload.prompt ?? "Describe the active window and its interactive controls."),
+          {
+            mode: "inspect",
+            expectedWindow: expectedWindow ?? (active.title || active.appName),
+            signal: options?.signal,
+          },
+        );
+      }
+
+      return {
+        backend: this.nativeUiAdapter.backend,
+        window: tree.window,
+        source: tree.source,
+        atSpiAvailable: tree.atSpiAvailable,
+        atSpiReason: tree.atSpiReason,
+        elementCount: tree.elements.length,
+        passwordFieldCount: tree.passwordFieldBounds.length,
+        elements: tree.elements.map((e) => ({
+          id: e.id,
+          name: e.name,
+          role: e.role,
+          bounds: e.bounds,
+          states: e.states,
+          isPassword: e.isPassword,
+          actions: e.actions,
+        })),
+        ...(visionFallback ? { visionFallback } : {}),
+      };
+    }
+
+    if (tool === "native_find_elements") {
+      const name = typeof input.payload.name === "string" ? input.payload.name : undefined;
+      const role = typeof input.payload.role === "string" ? input.payload.role : undefined;
+      const tree = await this.nativeUiAdapter.getElementTree({
+        windowId: active.id,
+        signal: options?.signal,
+      });
+      this.assertNotAborted(options);
+      const matches = findMatchingNativeElements(tree.elements, { name, role });
+
+      if (matches.length === 0 && this.visionAdapter && name) {
+        const located = await this.visionAdapter.captureAndAnalyze(name, {
+          mode: "locate",
+          target: name,
+          expectedWindow: expectedWindow ?? (active.title || active.appName),
+          signal: options?.signal,
+        });
+        if (located.targetFound !== false && located.suggestedPoint) {
+          return {
+            backend: this.nativeUiAdapter.backend,
+            window: active,
+            source: "vision-fallback",
+            matches: [
+              {
+                id: "vision_1",
+                name: located.targetLabel || name,
+                role: role || "unknown",
+                point: located.suggestedPhysicalPoint ?? located.suggestedPoint,
+                bounds: located.suggestedBox,
+                source: "vision",
+              },
+            ],
+          };
+        }
+      }
+
+      return {
+        backend: this.nativeUiAdapter.backend,
+        window: active,
+        source: tree.source,
+        matches: matches.map((e) => ({
+          id: e.id,
+          name: e.name,
+          role: e.role,
+          bounds: e.bounds,
+          isPassword: e.isPassword,
+          actions: e.actions,
+          source: e.source,
+        })),
+      };
+    }
+
+    if (tool === "native_click") {
+      const elementId = typeof input.payload.elementId === "string" ? input.payload.elementId : undefined;
+      const name =
+        typeof input.payload.name === "string"
+          ? input.payload.name
+          : typeof input.payload.target === "string"
+            ? input.payload.target
+            : undefined;
+      const role = typeof input.payload.role === "string" ? input.payload.role : undefined;
+      const button = (input.payload.button === "right" || input.payload.button === "middle"
+        ? input.payload.button
+        : "left") as "left" | "right" | "middle";
+      const doubleClick = Boolean(input.payload.doubleClick);
+
+      if (!elementId && !name && !role) {
+        throw new Error("native_click requires elementId, name, or target.");
+      }
+
+      const tree = await this.nativeUiAdapter.getElementTree({
+        windowId: active.id,
+        signal: options?.signal,
+      });
+      this.assertNotAborted(options);
+
+      let matchedEl: NativeUiElement | undefined = findMatchingNativeElements(tree.elements, {
+        elementId,
+        name,
+        role,
+      })[0];
+      let clickPoint: { x: number; y: number } | undefined;
+      let resolvedLabel = matchedEl?.name || name || elementId || "";
+      let resolutionSource: "at-spi" | "vision-fallback" = "at-spi";
+
+      if (matchedEl) {
+        if (matchedEl.isPassword || matchedEl.isSensitive) {
+          throw new Error(
+            `Blocked (fail-closed): cannot click password or sensitive element ("${matchedEl.name || matchedEl.role}").`,
+          );
+        }
+        clickPoint = {
+          x: Math.round(matchedEl.bounds.x + matchedEl.bounds.width / 2),
+          y: Math.round(matchedEl.bounds.y + matchedEl.bounds.height / 2),
+        };
+      } else if (this.visionAdapter && name) {
+        resolutionSource = "vision-fallback";
+        const located = await this.visionAdapter.captureAndAnalyze(name, {
+          mode: "locate",
+          target: name,
+          expectedWindow: expectedWindow ?? (active.title || active.appName),
+          signal: options?.signal,
+        });
+        this.assertNotAborted(options);
+        if (located.targetFound === false || !located.suggestedPoint) {
+          throw new Error(
+            `Element "${name}" not found in "${active.title || active.appName}" via AT-SPI or Screen Vision.`,
+          );
+        }
+        resolvedLabel = located.targetLabel || name;
+        clickPoint = located.suggestedPhysicalPoint ?? located.suggestedPoint;
+      } else {
+        throw new Error(
+          `Element "${name || elementId || role}" not found in "${active.title || active.appName}".`,
+        );
+      }
+
+      // Confirm Guard for send / delete / pay / submit targets
+      const targetEval = evaluateBrowserTargetRisk(
+        {
+          label: resolvedLabel,
+          isPassword: /\b(password|passcode|pin|cvv|cvc|otp|2fa)\b/i.test(resolvedLabel),
+        },
+        this.guardrails,
+      );
+      if (targetEval?.hardBlocked) {
+        throw new Error(targetEval.reason);
+      }
+      if (targetEval?.requiresConfirm && !options?.approvedByUser) {
+        return {
+          __needsConfirm: true as const,
+          proposedAction: {
+            id: input.id,
+            tool: input.tool,
+            title: input.title ?? `Confirm native click "${resolvedLabel}"`,
+            target: resolvedLabel,
+            summary: targetEval.reason,
+            payload: input.payload,
+            tier: "tier4_confirm_guard" as const,
+            risk: targetEval.risk,
+            requiresConfirm: true,
+            reason: targetEval.reason,
+          },
+          evaluation: targetEval,
+        };
+      }
+
+      const beforeFp = this.nativeUiAdapter.captureWindowFingerprint
+        ? await this.nativeUiAdapter.captureWindowFingerprint(active, options?.signal)
+        : null;
+      this.assertNotAborted(options);
+
+      let method: "at-spi-action" | "xdotool" = "xdotool";
+      if (matchedEl && button === "left" && !doubleClick) {
+        const res = await this.nativeUiAdapter.clickElement(matchedEl, options?.signal);
+        method = res.method;
+        clickPoint = res.point;
+      } else if (clickPoint) {
+        await this.nativeUiAdapter.clickPoint(clickPoint.x, clickPoint.y, {
+          button,
+          doubleClick,
+          signal: options?.signal,
+        });
+      }
+
+      this.assertNotAborted(options);
+      const afterWin = await this.nativeUiAdapter.getActiveWindow(options?.signal);
+      const afterFp =
+        afterWin && this.nativeUiAdapter.captureWindowFingerprint
+          ? await this.nativeUiAdapter.captureWindowFingerprint(afterWin, options?.signal)
+          : null;
+
+      return {
+        backend: this.nativeUiAdapter.backend,
+        resolutionSource,
+        method,
+        clicked: resolvedLabel,
+        point: clickPoint,
+        verified: Boolean(afterWin),
+        screenChanged: beforeFp && afterFp ? beforeFp !== afterFp : undefined,
+        activeWindowAfter: afterWin ? { title: afterWin.title, appName: afterWin.appName } : null,
+      };
+    }
+
+    if (tool === "native_type") {
+      const text = String(input.payload.text ?? "");
+      const elementId = typeof input.payload.elementId === "string" ? input.payload.elementId : undefined;
+      const name =
+        typeof input.payload.name === "string"
+          ? input.payload.name
+          : typeof input.payload.target === "string"
+            ? input.payload.target
+            : undefined;
+      const role = typeof input.payload.role === "string" ? input.payload.role : undefined;
+      const pressEnter = Boolean(input.payload.pressEnter);
+      const clearFirst = Boolean(input.payload.clearFirst);
+
+      if (name && /\b(password|passcode|pin|cvv|cvc|otp|2fa)\b/i.test(name)) {
+        throw new Error(
+          `Blocked (fail-closed): cannot type into password or sensitive field ("${name}").`,
+        );
+      }
+
+      let matchedEl: NativeUiElement | undefined;
+      let targetPoint: { x: number; y: number } | undefined;
+      let resolutionSource: "at-spi" | "vision-fallback" | "focused-control" = "focused-control";
+      let resolvedLabel = name || elementId || "focused control";
+
+      if (elementId || name || role) {
+        const tree = await this.nativeUiAdapter.getElementTree({
+          windowId: active.id,
+          signal: options?.signal,
+        });
+        this.assertNotAborted(options);
+        matchedEl = findMatchingNativeElements(tree.elements, { elementId, name, role })[0];
+        if (matchedEl) {
+          if (matchedEl.isPassword || matchedEl.isSensitive) {
+            throw new Error(
+              `Blocked (fail-closed): cannot type into password or sensitive field ("${matchedEl.name || matchedEl.role}").`,
+            );
+          }
+          resolutionSource = "at-spi";
+          resolvedLabel = matchedEl.name || resolvedLabel;
+        } else if (this.visionAdapter && name) {
+          resolutionSource = "vision-fallback";
+          const located = await this.visionAdapter.captureAndAnalyze(name, {
+            mode: "locate",
+            target: name,
+            expectedWindow: expectedWindow ?? (active.title || active.appName),
+            signal: options?.signal,
+          });
+          this.assertNotAborted(options);
+          if (located.targetFound === false || !located.suggestedPoint) {
+            throw new Error(
+              `Input target "${name}" not found in "${active.title || active.appName}" via AT-SPI or Screen Vision.`,
+            );
+          }
+          resolvedLabel = located.targetLabel || name;
+          if (/\b(password|passcode|pin|cvv|cvc|otp|2fa)\b/i.test(resolvedLabel)) {
+            throw new Error(
+              `Blocked (fail-closed): cannot type into password or sensitive field ("${resolvedLabel}").`,
+            );
+          }
+          targetPoint = located.suggestedPhysicalPoint ?? located.suggestedPoint;
+        } else {
+          throw new Error(
+            `Input target "${name || elementId || role}" not found in "${active.title || active.appName}".`,
+          );
+        }
+      }
+
+      if (pressEnter) {
+        const targetEval = evaluateBrowserTargetRisk({ label: resolvedLabel }, this.guardrails);
+        if (targetEval?.requiresConfirm && !options?.approvedByUser) {
+          return {
+            __needsConfirm: true as const,
+            proposedAction: {
+              id: input.id,
+              tool: input.tool,
+              title: input.title ?? `Confirm submit in "${resolvedLabel}"`,
+              target: resolvedLabel,
+              summary: targetEval.reason,
+              payload: input.payload,
+              tier: "tier4_confirm_guard" as const,
+              risk: targetEval.risk,
+              requiresConfirm: true,
+              reason: targetEval.reason,
+            },
+            evaluation: targetEval,
+          };
+        }
+      }
+
+      const beforeFp = this.nativeUiAdapter.captureWindowFingerprint
+        ? await this.nativeUiAdapter.captureWindowFingerprint(active, options?.signal)
+        : null;
+      this.assertNotAborted(options);
+
+      await this.nativeUiAdapter.typeText(text, {
+        element: matchedEl,
+        point: targetPoint,
+        pressEnter,
+        clearFirst,
+        signal: options?.signal,
+      });
+
+      this.assertNotAborted(options);
+      const afterWin = await this.nativeUiAdapter.getActiveWindow(options?.signal);
+      const afterFp =
+        afterWin && this.nativeUiAdapter.captureWindowFingerprint
+          ? await this.nativeUiAdapter.captureWindowFingerprint(afterWin, options?.signal)
+          : null;
+
+      return {
+        backend: this.nativeUiAdapter.backend,
+        resolutionSource,
+        target: resolvedLabel,
+        typedLength: text.length,
+        pressEnter,
+        verified: Boolean(afterWin),
+        screenChanged: beforeFp && afterFp ? beforeFp !== afterFp : undefined,
+        activeWindowAfter: afterWin ? { title: afterWin.title, appName: afterWin.appName } : null,
+      };
+    }
+
+    if (tool === "native_scroll") {
+      const dir = String(input.payload.direction ?? "down").toLowerCase();
+      if (!["up", "down", "left", "right"].includes(dir)) {
+        throw new Error(`Invalid scroll direction: ${dir}`);
+      }
+      const amount = typeof input.payload.amount === "number" ? input.payload.amount : 5;
+      const point = {
+        x: Math.round(active.bounds.x + active.bounds.width / 2),
+        y: Math.round(active.bounds.y + active.bounds.height / 2),
+      };
+
+      const beforeFp = this.nativeUiAdapter.captureWindowFingerprint
+        ? await this.nativeUiAdapter.captureWindowFingerprint(active, options?.signal)
+        : null;
+      this.assertNotAborted(options);
+
+      await this.nativeUiAdapter.scroll(
+        dir as "up" | "down" | "left" | "right",
+        amount,
+        point,
+        options?.signal,
+      );
+
+      this.assertNotAborted(options);
+      const afterWin = await this.nativeUiAdapter.getActiveWindow(options?.signal);
+      const afterFp =
+        afterWin && this.nativeUiAdapter.captureWindowFingerprint
+          ? await this.nativeUiAdapter.captureWindowFingerprint(afterWin, options?.signal)
+          : null;
+
+      return {
+        backend: this.nativeUiAdapter.backend,
+        direction: dir,
+        amount,
+        point,
+        verified: Boolean(afterWin),
+        screenChanged: beforeFp && afterFp ? beforeFp !== afterFp : undefined,
+        activeWindowAfter: afterWin ? { title: afterWin.title, appName: afterWin.appName } : null,
+      };
+    }
+
+    if (tool === "native_hotkey") {
+      const keys = String(input.payload.keys ?? "").trim();
+      if (!keys) throw new Error("native_hotkey requires keys (e.g. 'Ctrl+A', 'Return').");
+
+      if (
+        CONFIRM_HOTKEY_PATTERNS.some((re) => re.test(keys.replace(/\s+/g, ""))) &&
+        !options?.approvedByUser
+      ) {
+        return {
+          __needsConfirm: true as const,
+          proposedAction: {
+            id: input.id,
+            tool: input.tool,
+            title: input.title ?? `Confirm hotkey "${keys}"`,
+            target: active.title || active.appName,
+            summary: `Pressing "${keys}" in "${active.title || active.appName}" may close, delete, or submit data and requires Confirm approval.`,
+            payload: input.payload,
+            tier: "tier4_confirm_guard" as const,
+            risk: "high" as const,
+            requiresConfirm: true,
+            reason: `Hotkey "${keys}" requires explicit human confirmation.`,
+          },
+          evaluation: {
+            requiresConfirm: true,
+            hardBlocked: false,
+            risk: "high" as const,
+            category: "delete" as const,
+            reason: `Hotkey "${keys}" requires explicit human confirmation.`,
+          },
+        };
+      }
+
+      const beforeFp = this.nativeUiAdapter.captureWindowFingerprint
+        ? await this.nativeUiAdapter.captureWindowFingerprint(active, options?.signal)
+        : null;
+      this.assertNotAborted(options);
+
+      await this.nativeUiAdapter.pressHotkey(keys, options?.signal);
+
+      this.assertNotAborted(options);
+      const afterWin = await this.nativeUiAdapter.getActiveWindow(options?.signal);
+      const afterFp =
+        afterWin && this.nativeUiAdapter.captureWindowFingerprint
+          ? await this.nativeUiAdapter.captureWindowFingerprint(afterWin, options?.signal)
+          : null;
+
+      return {
+        backend: this.nativeUiAdapter.backend,
+        keys,
+        verified: Boolean(afterWin),
+        screenChanged: beforeFp && afterFp ? beforeFp !== afterFp : undefined,
+        activeWindowAfter: afterWin ? { title: afterWin.title, appName: afterWin.appName } : null,
+      };
+    }
+
+    throw new Error(`Unsupported native tool: ${tool}`);
+  }
+
+  private async executeTier1(
+    input: ToolCallInput,
+    options?: { approvedByUser?: boolean; isAborted?: () => boolean; signal?: AbortSignal },
+  ): Promise<unknown> {
     const tool = input.tool.toLowerCase();
+
+    if (tool.startsWith("native_")) {
+      return this.executeNativeTool(tool, input, options);
+    }
 
     if (tool === "app_focus" || tool === "app_open") {
       const appName = String(input.payload.app ?? input.target ?? "").trim();
@@ -648,10 +1233,38 @@ export class NativeOsEngine {
         };
       }
 
+      const avail = await this.nativeUiAdapter.isAvailable(options?.signal);
+      const execPoint = analysis.suggestedPhysicalPoint ?? analysis.suggestedPoint;
+      let inputExecuted = false;
+      let inputNote: string | undefined;
+
+      if (avail.available && execPoint) {
+        this.assertNotAborted(options);
+        if (tool === "screen_vision_click") {
+          await this.nativeUiAdapter.clickPoint(execPoint.x, execPoint.y, {
+            signal: options?.signal,
+          });
+          inputExecuted = true;
+        } else {
+          await this.nativeUiAdapter.typeText(String(input.payload.text ?? ""), {
+            point: execPoint,
+            pressEnter: Boolean(input.payload.pressEnter),
+            signal: options?.signal,
+          });
+          inputExecuted = true;
+        }
+      } else {
+        inputNote =
+          avail.reason ??
+          `Native input execution is not available on ${this.platform} yet; returned mapped coordinates only.`;
+      }
+
       return {
         ...analysis,
         tool,
         target: labelForRisk,
+        inputExecuted,
+        ...(inputNote ? { inputNote } : {}),
         ...(tool === "screen_vision_type"
           ? { textLength: String(input.payload.text ?? "").length }
           : {}),
