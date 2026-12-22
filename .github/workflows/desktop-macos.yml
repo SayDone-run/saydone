@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: ${{ fromJSON(inputs.runner_mode == 'both' && '["macos-latest", "macos-15-intel"]' || format('["{0}"]', inputs.runner_mode || 'macos-15-intel')) }}
+        runner: ${{ fromJSON(inputs.runner_mode == 'both' && '["macos-26", "macos-15-intel"]' || format('["{0}"]', inputs.runner_mode || 'macos-15-intel')) }}
 
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
@@ -53,10 +53,18 @@ jobs:
 
       - name: Install local free Whisper STT (whisper-cpp + ggml-tiny multilingual)
         run: |
-          brew install whisper-cpp
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          export HOMEBREW_NO_INSTALL_CLEANUP=1
+          export HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
+          if ! brew install --force-bottle whisper-cpp; then
+            git clone --depth 1 https://github.com/ggml-org/whisper.cpp /tmp/whisper.cpp
+            cmake -B /tmp/whisper.cpp/build -S /tmp/whisper.cpp -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON
+            cmake --build /tmp/whisper.cpp/build --target whisper-cli -j"$(sysctl -n hw.ncpu)"
+            sudo cp /tmp/whisper.cpp/build/bin/whisper-cli /usr/local/bin/whisper-cli
+          fi
           curl -fsSL -o /tmp/ggml-tiny.bin "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin"
           ls -lh /tmp/ggml-tiny.bin
-          which whisper-cli
+          which whisper-cli || ls -l /opt/homebrew/bin/whisper-cli /usr/local/bin/whisper-cli
 
       - name: Install dependencies
         run: npm ci
