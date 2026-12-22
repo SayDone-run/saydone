@@ -1,7 +1,7 @@
 name: Mac Film Trial
 
 # Tries whether a throwaway GitHub Mac can record its own screen and a virtual microphone.
-# The pictures and the log are kept with the run. Nothing is released from here.
+# The pictures and the log go to a "test-results" branch. Nothing is released from here.
 on:
   push:
     branches: ["release-test/mac-test-film"]
@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   film:
@@ -71,7 +71,12 @@ jobs:
           ls -la >> log.txt
       - name: Store the result
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: mac-film-${{ matrix.os }}
-          path: ${{ runner.temp }}/out
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/out"
+          git init -q .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Film trial for ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/test-results/mac-${{ matrix.os }}"
