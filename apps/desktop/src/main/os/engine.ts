@@ -8,6 +8,7 @@ import type {
   ProposedAction,
 } from "../../shared/types";
 import { CdpBrowserEngine } from "../browser/cdpEngine";
+import { DryRunController, isReadOnlyTool } from "../control/dryRun";
 import {
   DEFAULT_GUARDRAILS,
   evaluateActionRisk,
@@ -168,17 +169,20 @@ export class NativeOsEngine {
   private platform: NodeJS.Platform;
   private runCmd: CommandRunner;
   private isAbortedCheck?: () => boolean;
+  private dryRunController?: DryRunController;
 
   constructor(options?: {
     guardrails?: GuardrailSettings;
     visionAdapter?: ScreenVisionAdapter;
     browserEngine?: CdpBrowserEngine;
+    dryRunController?: DryRunController;
     platform?: NodeJS.Platform;
     execCommand?: CommandRunner;
   }) {
     this.guardrails = options?.guardrails ?? DEFAULT_GUARDRAILS;
     this.visionAdapter = options?.visionAdapter;
     this.browserEngine = options?.browserEngine;
+    this.dryRunController = options?.dryRunController;
     this.platform = options?.platform ?? process.platform;
     this.runCmd = options?.execCommand ?? defaultExecCommand;
   }
@@ -207,6 +211,12 @@ export class NativeOsEngine {
         error: "Stopped by emergency stop.",
       };
     }
+    if (this.dryRunController?.isEnabled() && !isReadOnlyTool(input.tool)) {
+      return this.dryRunController.simulateTool(input, {
+        browserEngine: this.browserEngine,
+      });
+    }
+
     const evaluation = evaluateActionRisk(
       {
         tool: input.tool,

@@ -1254,6 +1254,33 @@ export class CdpBrowserEngine {
     };
   }
 
+  /**
+   * Read-only target highlight for Dry Run mode: resolves and highlights the
+   * target element without performing any click, focus, or typing.
+   */
+  public async highlightTargetOnly(
+    target: string | number,
+    actionLabel = "Dry run target",
+  ): Promise<{ label: string; selector: string; highlighted: boolean; bbox: BoundingBox }> {
+    await this.connectOrLaunch();
+    await this.assertSafeCurrentPage();
+    const el = await this.resolveTargetElement(target);
+    this.onTargetHighlight?.({
+      ...el.bbox,
+      radius: el.radius,
+      actionLabel: `${actionLabel}: "${el.label}"`,
+      state: "thinking",
+      elementTag: el.tag,
+      timestamp: Date.now(),
+    });
+    return {
+      label: el.label,
+      selector: el.selector,
+      highlighted: true,
+      bbox: el.bbox,
+    };
+  }
+
   public async click(target: string | number): Promise<{
     clicked: boolean;
     label: string;

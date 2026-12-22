@@ -48,6 +48,7 @@ export interface LlmRequestOptions {
   tools?: ToolDefinition[];
   systemPromptOverride?: string;
   signal?: AbortSignal;
+  systemNote?: string;
   requestTimeoutMs?: number;
   onStatus?: (message: string) => void;
   fetchImpl?: typeof fetch;
@@ -390,8 +391,9 @@ export function checkVisionModelSupport(
 }
 
 export function buildProviderRequest(options: LlmRequestOptions): PreparedHttpRequest {
-  const { config, apiKey, toneMode, messages, tools } = options;
-  const systemPrompt = options.systemPromptOverride ?? buildSystemPrompt(toneMode);
+  const { config, apiKey, toneMode, messages, tools, systemNote } = options;
+  const baseSystemPrompt = options.systemPromptOverride ?? buildSystemPrompt(toneMode);
+  const systemPrompt = systemNote ? `${baseSystemPrompt}\n\n${systemNote}` : baseSystemPrompt;
   const url = resolveEndpoint(config.provider, config.baseUrl);
 
   if (config.provider === "ollama") {

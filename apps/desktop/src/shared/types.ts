@@ -72,6 +72,7 @@ export interface AppSettings {
   hotkey: string;
   bargeInThresholdMs: number;
   followActiveTarget: boolean;
+  dryRun?: boolean;
   guardrails: GuardrailSettings;
 }
 
@@ -151,6 +152,16 @@ export interface EmergencyStopEvent {
   abortedHandles: number;
   killedProcesses: number;
   releasedKeys: string[];
+}
+
+export interface DryRunPlanEntry {
+  id: string;
+  tool: string;
+  target: string;
+  summary: string;
+  highlighted: boolean;
+  bbox?: BoundingBox;
+  timestamp: number;
 }
 
 export interface EmergencyStopStatus {

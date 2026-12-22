@@ -283,6 +283,48 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
             <div className="perm-item" style={{ marginTop: 10 }}>
               <span className="perm-left" style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--ink-1)" }}>
+                  <Eye size={13} /> Dry run mode
+                </span>
+                <span style={{ fontSize: 10.5, color: "var(--ink-3)" }}>
+                  Plan and highlight targets without clicking, typing, or changing data
+                </span>
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(settings.dryRun)}
+                aria-label="Dry run mode"
+                onClick={() => onUpdate({ dryRun: !settings.dryRun })}
+                style={{
+                  width: 38,
+                  height: 22,
+                  borderRadius: 999,
+                  border: "1px solid rgba(255,255,255,0.18)",
+                  background: settings.dryRun
+                    ? "rgba(236, 238, 242, 0.92)"
+                    : "rgba(255, 255, 255, 0.08)",
+                  padding: 2,
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: settings.dryRun ? "flex-end" : "flex-start",
+                  transition: "background 180ms ease",
+                }}
+              >
+                <span
+                  style={{
+                    width: 16,
+                    height: 16,
+                    borderRadius: "50%",
+                    background: settings.dryRun ? "#0B0C0F" : "#A1A1AA",
+                  }}
+                />
+              </button>
+            </div>
+
+            <div className="perm-item" style={{ marginTop: 10 }}>
+              <span className="perm-left" style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--ink-1)" }}>
                   <Lock size={13} /> SayDone browser profile
                 </span>
                 <span style={{ fontSize: 10.5, color: "var(--ink-3)" }}>

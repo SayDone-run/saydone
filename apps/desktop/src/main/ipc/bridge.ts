@@ -19,6 +19,7 @@ import type {
   VoiceSessionSnapshot,
 } from "../../shared/types";
 import { CdpBrowserEngine } from "../browser/cdpEngine";
+import { DRY_RUN_SYSTEM_NOTE, DryRunController } from "../control/dryRun";
 import {
   EmergencyStopController,
   releaseLinuxModifierKeys,
@@ -52,6 +53,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   hotkey: process.platform === "darwin" ? "Option+Space" : "Alt+Space",
   bargeInThresholdMs: 120,
   followActiveTarget: true,
+  dryRun: false,
   guardrails: DEFAULT_GUARDRAILS,
 };
 
@@ -90,6 +92,7 @@ export class DesktopIpcBridge {
   private pendingTool: ToolCallInput | null = null;
   private pendingResume: AgentResumeState | null = null;
   private emergencyStopCtrl: EmergencyStopController;
+  private dryRunCtrl = new DryRunController();
   private activeCommandEpoch = 0;
   private getWindow: () => BrowserWindow | null;
   private isHotkeyRegistered: () => boolean;
@@ -137,8 +140,11 @@ export class DesktopIpcBridge {
       getMaskPasswordFields: () => this.settings.guardrails.maskPasswordFields,
     });
 
+        this.dryRunCtrl.setEnabled(Boolean(this.settings.dryRun));
+
     this.engine = new NativeOsEngine({
       browserEngine: this.browserEngine,
+      dryRunController: this.dryRunCtrl,
       guardrails: this.settings.guardrails,
       visionAdapter: visionService,
     });
@@ -193,6 +199,7 @@ export class DesktopIpcBridge {
             : this.settings.guardrails,
         };
         this.engine.setGuardrails(this.settings.guardrails);
+        this.dryRunCtrl.setEnabled(Boolean(this.settings.dryRun));
         this.overlayManager?.setEnabled(this.settings.followActiveTarget);
         this.savePersistedState();
         return this.settings;
@@ -438,6 +445,9 @@ export class DesktopIpcBridge {
   private async handleCommand(text: string): Promise<VoiceSessionSnapshot> {
     const epoch = this.emergencyStopCtrl.getEpoch();
     this.activeCommandEpoch = epoch;
+    if (this.dryRunCtrl.isEnabled()) {
+      this.dryRunCtrl.clearPlan();
+    }
     const signal = this.pipeline.createTurnAbortSignal();
     this.pipeline.setTranscript(text);
     this.pipeline.setState("thinking");
@@ -451,6 +461,7 @@ export class DesktopIpcBridge {
           apiKey,
           toneMode: this.settings.toneMode,
           messages: [{ role: "user", content: text }],
+          systemNote: this.dryRunCtrl.isEnabled() ? DRY_RUN_SYSTEM_NOTE : undefined,
           signal,
           onStatus: (status) => {
             if (!signal.aborted) {
@@ -553,6 +564,7 @@ export class DesktopIpcBridge {
             : this.settings.guardrails,
         };
         this.engine.setGuardrails(this.settings.guardrails);
+        this.dryRunCtrl.setEnabled(Boolean(this.settings.dryRun));
         this.overlayManager?.setEnabled(this.settings.followActiveTarget);
         this.savePersistedState();
         return this.settings;
@@ -615,6 +627,7 @@ export class DesktopIpcBridge {
       emergencyStop: (source: "double_esc" | "button" | "instant_command" | "api" = "api") =>
         this.emergencyStopCtrl.trigger(source),
       getEmergencyStopStatus: () => this.emergencyStopCtrl.getStatus(),
+      getDryRunPlan: () => this.dryRunCtrl.getPlan(),
       handleEscPress: (isAutoRepeat = false) => this.emergencyStopCtrl.handleEscPress(isAutoRepeat),
       resolveConfirm: async (id: string, approved: boolean) => {
         if (!this.pendingTool || this.pendingTool.id !== id) {
