@@ -709,4 +709,44 @@ describe("Spreadsheet from plain text", () => {
       await fs.rm(dir, { recursive: true, force: true });
     }
   });
+
+  it("works out a sales report with a formula in every row", async () => {
+    const dir = await makeTmpDir();
+    try {
+      const file = path.join(dir, "Report.xlsx");
+      const rows = [["January", 1200.5, 700, "=B2-C2", "=D2/B2"], ["February", 1500, 800, "=B3-C3", "=D3/B3"], ["March", 1800, 900, "=B4-C4", "=D4/B4"], ["Total", "=SUM(B2:B4)", "=SUM(C2:C4)", "=SUM(D2:D3)", "=D5/B5"]];
+      await new NativeOsEngine({}).dispatch({ id: "r", tool: "fs_create_document", payload: { path: file, headers: ["Month", "Revenue", "Costs", "Profit", "Margin"], rows } });
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.readFile(file);
+      const ws = wb.worksheets[0];
+      expect(ws.getCell("D2").value).toEqual({ formula: "B2-C2", result: 500.5 });
+      expect(ws.getCell("D5").value).toEqual({ formula: "SUM(D2:D4)", result: 2100.5 });
+      expect(ws.getCell("E5").result).toBeCloseTo(2100.5 / 4500.5, 8);
+      expect([ws.getCell("B3").numFmt, ws.getCell("C3").numFmt, ws.getCell("E3").numFmt]).toEqual(["#,##0.00", "#,##0", "0.0%"]);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("gives totals that are added later the look of the table", async () => {
+    const dir = await makeTmpDir();
+    try {
+      const file = path.join(dir, "Later.xlsx");
+      const engine = new NativeOsEngine({});
+      await engine.dispatch({ id: "a", tool: "fs_create_document", payload: { path: file, headers: ["Month", "Revenue"], rows: [["January", 38600], ["February", 41200], ["Total"]] } });
+      const edit = await engine.dispatch({ id: "b", tool: "fs_edit_document", payload: { path: file, mode: "set_cells", cells: [{ cell: "B4", formula: "SUM(B2:B3)" }] } });
+      expect(edit.status).toBe("executed");
+      await engine.dispatch({ id: "c", tool: "fs_edit_document", payload: { path: file, mode: "append_rows", rows: [["Average", "=AVERAGE(B2:B3)"]] } });
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.readFile(file);
+      const ws = wb.worksheets[0];
+      expect(ws.getCell("B4").value).toEqual({ formula: "SUM(B2:B3)", result: 79800 });
+      expect(ws.getCell("B4").numFmt).toBe("#,##0");
+      expect(ws.getCell("B4").font.bold).toBe(true);
+      expect(ws.getCell("B4").fill).toEqual(ws.getCell("A4").fill);
+      expect(ws.getCell("B5").value).toEqual({ formula: "AVERAGE(B2:B3)", result: 39900 });
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
 });

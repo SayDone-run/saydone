@@ -104,44 +104,97 @@ function colLettersToNum(letters: string): number {
 }
 
 /**
- * Evaluates simple numeric Excel formulas (SUM, AVERAGE, MIN, MAX, COUNT) over a
- * cell range so the cached result stored alongside the formula is immediately accurate.
+ * Works out plain Excel formulas (+ - * / with cells, brackets, SUM, AVERAGE, MIN, MAX, COUNT), so the
+ * result stored next to the formula is right before Excel ever opens the file. Other cells that hold
+ * formulas are worked out on the way. Anything it does not know, or a circle, gives undefined.
  */
-function tryComputeSimpleFormulaResult(ws: ExcelJS.Worksheet, formula: string): number | undefined {
-  const clean = formula.trim().replace(/^=/, "");
-  const m = clean.match(/^(SUM|AVERAGE|AVG|MIN|MAX|COUNT)\(([A-Za-z]+)(\d+):([A-Za-z]+)(\d+)\)$/i);
-  if (!m) return undefined;
-
-  const fn = m[1].toUpperCase();
-  const c1 = colLettersToNum(m[2]);
-  const r1 = parseInt(m[3], 10);
-  const c2 = colLettersToNum(m[4]);
-  const r2 = parseInt(m[5], 10);
-
-  const nums: number[] = [];
-  for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++) {
-    for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) {
-      const val = ws.getCell(r, c).value;
-      let num: number | null = null;
-      if (typeof val === "number" && Number.isFinite(val)) {
-        num = val;
-      } else if (typeof val === "string" && val.trim() !== "" && Number.isFinite(Number(val))) {
-        num = Number(val);
-      } else if (val && typeof val === "object" && "result" in val && typeof val.result === "number") {
-        num = val.result;
-      }
-      if (num !== null) nums.push(num);
+function tryComputeSimpleFormulaResult(ws: ExcelJS.Worksheet, formula: string, open: string[] = []): number | undefined {
+  const tokens = formula.replace(/^\s*=/, "").match(/\d+(?:\.\d+)?(?![\d.A-Z])|\$?[A-Z]{1,3}\$?\d+|[A-Z]+|[-+*/():,]|\S/gi) ?? [];
+  let at = 0;
+  const fail = (): never => {
+    throw new Error("unknown formula");
+  };
+  const isRef = (t?: string) => /^\$?[A-Z]{1,3}\$?\d+$/i.test(t ?? "");
+  const place = (t: string) => {
+    const m = /^([A-Z]+)(\d+)$/i.exec(t.replace(/\$/g, ""))!;
+    return { c: colLettersToNum(m[1]), r: Number(m[2]) };
+  };
+  /** The number in a cell; null for a text or an empty cell. */
+  const read = (r: number, c: number): number | null => {
+    const cell = ws.getCell(r, c);
+    const v = cell.value;
+    if (typeof v === "number") return Number.isFinite(v) ? v : null;
+    const inner = typeof v === "string" && v.startsWith("=") ? v : cell.formula;
+    if (inner) {
+      if (open.includes(cell.address) || open.length > 200) return fail();
+      return tryComputeSimpleFormulaResult(ws, inner, [...open, cell.address]) ?? fail();
     }
+    return typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : null;
+  };
+  const args = (): number[] => {
+    const nums: number[] = [];
+    if (tokens[at++] !== "(") fail();
+    do {
+      if (isRef(tokens[at]) && tokens[at + 1] === ":" && isRef(tokens[at + 2])) {
+        const [a, b] = [place(tokens[at]), place(tokens[at + 2])];
+        at += 3;
+        if (Math.abs(a.r - b.r) > 20_000) fail();
+        for (let r = Math.min(a.r, b.r); r <= Math.max(a.r, b.r); r++) {
+          for (let c = Math.min(a.c, b.c); c <= Math.max(a.c, b.c); c++) {
+            const n = read(r, c);
+            if (n !== null) nums.push(n);
+          }
+        }
+      } else nums.push(sum());
+    } while (tokens[at++] === ",");
+    if (tokens[at - 1] !== ")") fail();
+    return nums;
+  };
+  const one = (): number => {
+    const t = tokens[at++] ?? fail();
+    if (t === "-") return -one();
+    if (t === "+") return one();
+    if (t === "(") {
+      const n = sum();
+      return tokens[at++] === ")" ? n : fail();
+    }
+    if (/^\d/.test(t)) return Number(t);
+    if (isRef(t)) {
+      const { r, c } = place(t);
+      return read(r, c) ?? (ws.getCell(r, c).value === null ? 0 : fail());
+    }
+    const nums = tokens[at] === "(" ? args() : fail();
+    const total = nums.reduce((a, b) => a + b, 0);
+    switch (t.toUpperCase()) {
+      case "SUM": return total;
+      case "COUNT": return nums.length;
+      case "AVG":
+      case "AVERAGE": return nums.length ? total / nums.length : 0;
+      case "MIN": return nums.length ? Math.min(...nums) : 0;
+      case "MAX": return nums.length ? Math.max(...nums) : 0;
+      default: return fail();
+    }
+  };
+  const product = (): number => {
+    let n = one();
+    while (tokens[at] === "*" || tokens[at] === "/") n = tokens[at++] === "*" ? n * one() : n / one();
+    return n;
+  };
+  function sum(): number {
+    let n = product();
+    while (tokens[at] === "+" || tokens[at] === "-") n = tokens[at++] === "+" ? n + product() : n - product();
+    return n;
   }
-
-  if (fn === "COUNT") return nums.length;
-  if (nums.length === 0) return 0;
-  if (fn === "SUM") return nums.reduce((a, b) => a + b, 0);
-  if (fn === "AVERAGE" || fn === "AVG") return nums.reduce((a, b) => a + b, 0) / nums.length;
-  if (fn === "MIN") return Math.min(...nums);
-  if (fn === "MAX") return Math.max(...nums);
-  return undefined;
+  try {
+    const n = sum();
+    return at === tokens.length && Number.isFinite(n) ? Math.round(n * 1e10) / 1e10 : undefined;
+  } catch {
+    return undefined;
+  }
 }
+
+/** "=SUM(B2:B4)", given as text. */
+const FORMULA_TEXT = /^=\s*[A-Z0-9(+-][A-Z0-9\s(),:.$*/+-]*$/i;
 
 /** Turns **bold** marks into bold text. */
 function boldRuns(line: string, bold = false, color?: string): TextRun[] {
@@ -342,14 +395,21 @@ async function createXlsxFile(resolvedPath: string, payload: CreateDocumentPaylo
   // A formula given as text ("=SUM(B2:B4)") must count, not stand there as text.
   ws.eachRow((row) =>
     row.eachCell((cell) => {
-      if (typeof cell.value !== "string" || !/^=\s*[A-Z0-9(+-][A-Z0-9\s(),:.$*/+-]*$/i.test(cell.value)) return;
+      if (typeof cell.value !== "string" || !FORMULA_TEXT.test(cell.value)) return;
       const formula = cell.value.slice(1).trim();
-      const result = tryComputeSimpleFormulaResult(ws, formula);
-      cell.value = result !== undefined ? { formula, result } : { formula };
+      cell.value = { formula };
     }),
   );
 
   completeTotals(ws);
+  // Last, when every formula is in its final form.
+  ws.eachRow((row) =>
+    row.eachCell((cell) => {
+      if (!cell.formula) return;
+      const result = tryComputeSimpleFormulaResult(ws, cell.formula);
+      if (result !== undefined) cell.value = { formula: cell.formula, result };
+    }),
+  );
   styleSheet(ws);
   await wb.xlsx.writeFile(resolvedPath);
 }
@@ -362,15 +422,34 @@ function completeTotals(ws: ExcelJS.Worksheet): void {
   const n = ws.rowCount;
   const row = ws.getRow(n);
   if (n < 3 || !isTotalRow(Array.isArray(row.values) ? row.values.slice(1) : [])) return;
+  /** A formula such as =C5-D5 is an amount of its own row; one that reaches other rows is a subtotal. */
+  const sameRow = (v: ExcelJS.CellValue, r: number) =>
+    v !== null && typeof v === "object" && "formula" in v && ((v.formula ?? "").match(/[A-Z]+\$?\d+/gi) ?? []).every((ref) => ref.endsWith(String(r)) && /[A-Z$]$/i.test(ref.slice(0, -String(r).length)));
   row.eachCell((cell) => {
     const m = /^SUM\(([A-Z]+)(\d+):([A-Z]+)(\d+)\)$/i.exec(cell.formula ?? "");
     if (!m || colLettersToNum(m[1]) !== Number(cell.col) || colLettersToNum(m[3]) !== Number(cell.col)) return;
     const [from, to] = [Number(m[2]), Number(m[4])];
     const missed = Array.from({ length: Math.max(0, n - 1 - to) }, (_, i) => ws.getCell(to + 1 + i, Number(cell.col)).value);
-    if (from >= n || to === n - 1 || !missed.every((v) => typeof v === "number")) return;
-    const formula = `SUM(${m[1]}${from}:${m[3]}${n - 1})`;
-    cell.value = { formula, result: tryComputeSimpleFormulaResult(ws, formula) };
+    if (from >= n || to === n - 1 || !missed.every((v, i) => typeof v === "number" || sameRow(v, to + 1 + i))) return;
+    cell.value = { formula: `SUM(${m[1]}${from}:${m[3]}${n - 1})` };
   });
+}
+
+/** A new cell without a look of its own takes the number format and the look of the table it joins. */
+function matchNeighbours(cell: ExcelJS.Cell): void {
+  const [r, c] = [Number(cell.row), Number(cell.col)];
+  if (r < 3 || cell.value === null || cell.numFmt || Object.keys(cell.font ?? {}).length > 0 || cell.fill) return;
+  const above = cell.worksheet.getCell(r - 1, c);
+  if (above.value === null) return;
+  cell.style = structuredClone(above.style);
+  const row = cell.worksheet.getRow(r);
+  if (!row.height && cell.worksheet.getRow(r - 1).height) row.height = cell.worksheet.getRow(r - 1).height;
+  if (!isTotalRow(Array.isArray(row.values) ? row.values.slice(1) : [])) return;
+  cell.font = { ...cell.font, bold: true };
+  let label = 1;
+  while (label < c && row.getCell(label).value === null) label++;
+  const fill = row.getCell(label).fill;
+  if (label < c && fill) cell.fill = structuredClone(fill);
 }
 
 /** Header colour, column widths, right-aligned numbers and a marked total, as a person would do it. */
@@ -392,7 +471,6 @@ function styleSheet(ws: ExcelJS.Worksheet): void {
       cell.border = { bottom: { style: "thin", color: { argb: "FFD5DAE3" } } };
       if (head) cell.fill = fill(`FF${ACCENT}`);
       else if (total) cell.fill = fill("FFEEF2F9");
-      if (isNumber && !cell.numFmt) cell.numFmt = "#,##0.##";
     });
   });
   for (let c = 1; c <= ws.columnCount; c++) {
@@ -404,6 +482,17 @@ function styleSheet(ws: ExcelJS.Worksheet): void {
       if (Number(cell.row) > 1 && cell.alignment?.horizontal === "right") numbers = true;
     });
     column.width = Math.min(48, Math.max(12, longest + 6));
+    const values: number[] = [];
+    column.eachCell((cell) => {
+      const n = typeof cell.value === "number" ? cell.value : cell.formula ? cell.result : undefined;
+      if (typeof n === "number") values.push(n);
+    });
+    // One format for the whole column: no "500." and no column that mixes 12.5 with 12.50.
+    const share = header && /%|margin|маржа|рентаб/i.test(ws.getCell(1, c).text) && values.every((n) => Math.abs(n) <= 1);
+    const format = share ? "0.0%" : values.every(Number.isInteger) ? "#,##0" : "#,##0.00";
+    column.eachCell((cell) => {
+      if ((typeof cell.value === "number" || cell.formula) && !cell.numFmt) cell.numFmt = format;
+    });
     if (numbers && header) ws.getCell(1, c).alignment = { vertical: "middle", horizontal: "right" };
   }
   if (header) ws.views = [{ state: "frozen", ySplit: 1 }];
@@ -682,6 +771,7 @@ async function editXlsxInPlace(
     if (!Array.isArray(cells) || cells.length === 0) {
       throw new Error("Missing 'cells' array for XLSX set_cells.");
     }
+    const touched: ExcelJS.Cell[] = [];
     for (const item of cells) {
       const ws = getTargetSheet(item.sheet ?? payload.sheet);
       const cell = ws.getCell(item.cell);
@@ -695,7 +785,9 @@ async function editXlsxInPlace(
       } else {
         cell.value = item.value ?? null;
       }
+      touched.push(cell);
     }
+    touched.forEach(matchNeighbours);
     await wb.xlsx.writeFile(resolvedPath);
     return {
       edited: true,
@@ -708,8 +800,17 @@ async function editXlsxInPlace(
       throw new Error("Missing 'rows' array for XLSX append_rows.");
     }
     const ws = getTargetSheet(payload.sheet);
-    for (const row of payload.rows) {
-      ws.addRow(row);
+    const added = payload.rows.map((row) => ws.addRow(row));
+    for (const row of added) {
+      row.eachCell((cell) => {
+        // A formula given as text must count here too.
+        if (typeof cell.value === "string" && FORMULA_TEXT.test(cell.value)) {
+          const formula = cell.value.slice(1).trim();
+          const result = tryComputeSimpleFormulaResult(ws, formula);
+          cell.value = result !== undefined ? { formula, result } : { formula };
+        }
+        matchNeighbours(cell);
+      });
     }
     await wb.xlsx.writeFile(resolvedPath);
     return {
