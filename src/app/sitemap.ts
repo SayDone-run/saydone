@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+export const dynamic = "force-static";
 import { SITE } from "@/data/site";
 import { USE_CASES } from "@/data/use-cases";
 
