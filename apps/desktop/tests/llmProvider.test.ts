@@ -583,3 +583,23 @@ describe("Local models on Windows", () => {
     expect(silent.length).toBe(3);
   });
 });
+
+describe("Several calls in one answer", () => {
+  it("keeps calls apart when the provider sends no numbers", async () => {
+    const chunk = (id: string, args: string) =>
+      `data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [{ id, type: "function", function: { name: "math_calculate", arguments: args } }] } }] })}\n\n`;
+    const fetchImpl = (async () =>
+      new Response(chunk("a", '{"expression":"1+1"}') + chunk("b", '{"expression":"2+2"}') + "data: [DONE]\n\n")) as unknown as typeof fetch;
+    const got: unknown[] = [];
+    for await (const c of streamCompletion({
+      config: { provider: "gemini", model: "m", hasStoredKey: true },
+      apiKey: "k",
+      toneMode: "polite",
+      messages: [{ role: "user", content: "x" }],
+      fetchImpl,
+    })) {
+      if (c.toolCall) got.push(c.toolCall.arguments);
+    }
+    expect(got).toEqual([{ expression: "1+1" }, { expression: "2+2" }]);
+  });
+});

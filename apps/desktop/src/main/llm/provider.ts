@@ -1016,7 +1016,10 @@ export async function* streamCompletion(
         if (delta?.tool_calls) {
           for (let pos = 0; pos < delta.tool_calls.length; pos++) {
             const tc = delta.tool_calls[pos];
-            const idx = tc.index ?? pos;
+            // Gemini numbers nothing and sends each call in its own chunk: a new id means a new call.
+            const known = [...pendingOpenAiTools].find(([, t]) => tc.id && t.id === tc.id)?.[0];
+            const taken = pendingOpenAiTools.get(pos);
+            const idx = tc.index ?? known ?? (tc.id && taken?.id ? pendingOpenAiTools.size : pos);
             const prev = pendingOpenAiTools.get(idx) ?? { id: "", name: "", argsRaw: "" };
             pendingOpenAiTools.set(idx, {
               id: tc.id ?? prev.id,
