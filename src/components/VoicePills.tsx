@@ -5,19 +5,6 @@ import { COSMIC_VOICES, type CosmicVoice, type VoiceLang } from "@/data/voices";
 
 const WAVE = [0.35, 0.6, 0.85, 0.5, 0.95, 0.4, 0.7, 1, 0.55, 0.8, 0.3, 0.65, 0.9, 0.45, 0.75, 0.5, 0.85, 0.35, 0.6, 0.4];
 
-function DotRing() {
-  const dots = Array.from({ length: 10 }, (_, i) => {
-    const a = (i / 10) * Math.PI * 2;
-    return <circle key={i} cx={12 + Math.cos(a) * 7} cy={12 + Math.sin(a) * 7} r={1.15} />;
-  });
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="#D7DAE0" aria-hidden="true">
-      {dots}
-      <circle cx="12" cy="12" r="1.3" fill="#8E939C" />
-    </svg>
-  );
-}
-
 function PlayGlyph() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="#0A0B0E" stroke="#0A0B0E" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
@@ -78,9 +65,7 @@ export function VoicePills({ voices = COSMIC_VOICES, describe = true }: { voices
         const lang = langs[voice.slug] ?? "en";
         return (
           <li key={voice.slug} className={isPlaying ? "vpill playing" : "vpill"}>
-            <span className="vpill-badge" aria-hidden="true">
-              <DotRing />
-            </span>
+            <span className="vpill-badge" aria-hidden="true" />
             <div className="vpill-mid">
               <div className="vpill-head">
                 <h3 className="vpill-name">{voice.name}</h3>
