@@ -39,6 +39,24 @@ describe("Guards understand Russian and Ukrainian", () => {
   });
 });
 
+describe("Native field checks", () => {
+  it("treats a Russian password field as sensitive but not Shipping", () => {
+    expect(isPasswordFieldDescriptor({ label: "Пароль" })).toBe(true);
+    expect(isPasswordFieldDescriptor({ label: "Shipping address" })).toBe(false);
+  });
+  it("refuses to type into a field called Пароль", async () => {
+    const win = { id: "1", title: "Notes", appName: "Notes", pid: 1, bounds: { x: 0, y: 0, width: 9, height: 9 }, scaleFactor: 1, focused: true };
+    const typeText = vi.fn();
+    const engine = new NativeOsEngine({
+      platform: "linux",
+      nativeUiAdapter: { isAvailable: async () => ({ available: true }), getActiveWindow: async () => win, typeText } as never,
+    });
+    const res = await engine.dispatch({ id: "2", tool: "native_type", payload: { name: "Пароль", text: "x" } });
+    expect(res.error).toMatch(/password or sensitive field/);
+    expect(typeText).not.toHaveBeenCalled();
+  });
+});
+
 describe("Text never becomes a command", () => {
   it("doubles every quote PowerShell recognises", () => {
     expect(quotePowerShell("it's ‘a’ ‚b‛")).toBe("'it''s ‘‘a’’ ‚‚b‛‛'");

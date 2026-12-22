@@ -345,8 +345,7 @@ case "tree":
     let desc = axString(node, kAXDescriptionAttribute)
     let name = !title.isEmpty ? title : desc
     let isPw = role == "password"
-    let lowerCombined = (name + " " + desc).lowercased()
-    let isSens = isPw || lowerCombined.contains("password") || lowerCombined.contains("passcode") || lowerCombined.contains("otp") || lowerCombined.contains("2fa") || lowerCombined.contains("pin")
+    let isSens = isPw || (name + " " + desc).range(of: #"(?i)\b(?:password|passcode|pin|cvv|cvc|otp|2fa)\b|\b(?:парол|пин-?код|пін-?код|номер (?:карты|картки)|код (?:подтверждения|підтвердження))"#, options: .regularExpression) != nil
     let b = axBounds(node)
 
     if isPw {

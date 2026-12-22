@@ -7,7 +7,8 @@ import type {
   GuardrailSettings,
   ProposedAction,
 } from "../../shared/types";
-import { CdpBrowserEngine } from "../browser/cdpEngine";
+import { CdpBrowserEngine, isPasswordFieldDescriptor } from "../browser/cdpEngine";
+import type { PageFormFillEntry } from "../browser/pageForm";
 import { DryRunController, isReadOnlyTool } from "../control/dryRun";
 import { FILE_TOOLS, FileOpsEngine, inspectFileToolRisk } from "../files";
 import { executePhotoTool, inspectPhotoToolRisk, PHOTO_TOOLS, type PhotoEngine } from "../photos";
@@ -143,6 +144,8 @@ const TIER2_TOOLS = new Set([
   "browser_snapshot",
   "browser_click",
   "browser_type",
+  "browser_form_read",
+  "browser_form_fill",
   "browser_scroll",
   "browser_read_page",
 ]);
@@ -388,17 +391,18 @@ export class NativeOsEngine {
       };
     }
 
-    if (
-      input.tool.trim().toLowerCase() === "browser_click" &&
-      this.browserEngine
-    ) {
+    const browserTool = input.tool.trim().toLowerCase();
+    const pressesEnter = browserTool === "browser_type" && Boolean(input.payload.pressEnter);
+    if ((browserTool === "browser_click" || pressesEnter) && this.browserEngine) {
       const rawTarget =
         typeof input.payload.target === "number" || typeof input.payload.target === "string"
           ? input.payload.target
           : String(input.payload.selector ?? input.payload.id ?? "");
       if (rawTarget !== "") {
-        const meta = await this.browserEngine.inspectTarget(rawTarget);
-        const targetEval = evaluateBrowserTargetRisk(meta, this.guardrails);
+        const meta = pressesEnter
+          ? await this.browserEngine.inspectEnter(rawTarget)
+          : await this.browserEngine.inspectTarget(rawTarget);
+        const targetEval = meta && evaluateBrowserTargetRisk(meta, this.guardrails);
         if (targetEval?.hardBlocked) {
           return {
             status: "blocked",
@@ -407,7 +411,7 @@ export class NativeOsEngine {
             evaluation: targetEval,
           };
         }
-        if (targetEval?.requiresConfirm && !options?.approvedByUser) {
+        if (meta && targetEval?.requiresConfirm && !options?.approvedByUser) {
           const proposedAction: ProposedAction = {
             id: input.id,
             tool: input.tool,
@@ -737,7 +741,7 @@ export class NativeOsEngine {
       const targetEval = evaluateBrowserTargetRisk(
         {
           label: resolvedLabel,
-          isPassword: /\b(password|passcode|pin|cvv|cvc|otp|2fa)\b/i.test(resolvedLabel),
+          isPassword: isPasswordFieldDescriptor({ label: resolvedLabel }),
         },
         this.guardrails,
       );
@@ -813,7 +817,7 @@ export class NativeOsEngine {
       const pressEnter = Boolean(input.payload.pressEnter);
       const clearFirst = Boolean(input.payload.clearFirst);
 
-      if (name && /\b(password|passcode|pin|cvv|cvc|otp|2fa)\b/i.test(name)) {
+      if (name && isPasswordFieldDescriptor({ label: name })) {
         throw new Error(
           `Blocked (fail-closed): cannot type into password or sensitive field ("${name}").`,
         );
@@ -854,7 +858,7 @@ export class NativeOsEngine {
             );
           }
           resolvedLabel = located.targetLabel || name;
-          if (/\b(password|passcode|pin|cvv|cvc|otp|2fa)\b/i.test(resolvedLabel)) {
+          if (isPasswordFieldDescriptor({ label: resolvedLabel })) {
             throw new Error(
               `Blocked (fail-closed): cannot type into password or sensitive field ("${resolvedLabel}").`,
             );
@@ -1151,7 +1155,16 @@ export class NativeOsEngine {
         await this.runCmd("powershell.exe", [
           "-NoProfile",
           "-Command",
-          `[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; Write-Output ${quotePowerShell(title)}`,
+          [
+            "$ErrorActionPreference = 'Stop'",
+            "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null",
+            "$xml = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)",
+            "$nodes = $xml.GetElementsByTagName('text')",
+            `$nodes.Item(0).AppendChild($xml.CreateTextNode(${quotePowerShell(title)})) | Out-Null`,
+            `$nodes.Item(1).AppendChild($xml.CreateTextNode(${quotePowerShell(body)})) | Out-Null`,
+            "$app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe'",
+            "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($app).Show([Windows.UI.Notifications.ToastNotification]::new($xml))",
+          ].join("; "),
         ]);
         return { notified: true, backend: "windows-toast" };
       }
@@ -1203,6 +1216,22 @@ export class NativeOsEngine {
           String(input.payload.text ?? ""),
           Boolean(input.payload.pressEnter),
         );
+      }
+      if (tool === "browser_form_read") {
+        return browser.readForm();
+      }
+      if (tool === "browser_form_fill") {
+        const entries = Array.isArray(input.payload.fields) ? input.payload.fields : [];
+        const valid = entries.filter(
+          (e): e is PageFormFillEntry =>
+            typeof e === "object" && e !== null &&
+            ["string", "number"].includes(typeof e.field) &&
+            ["string", "number", "boolean"].includes(typeof e.value),
+        );
+        if (valid.length === 0 || valid.length !== entries.length) {
+          throw new Error('Pass fields as [{ "field": number or label, "value": text }].');
+        }
+        return browser.fillForm(valid, signal);
       }
       if (tool === "browser_scroll") {
         const dir = String(input.payload.direction ?? "down") as
@@ -1273,7 +1302,7 @@ export class NativeOsEngine {
       const targetEval = evaluateBrowserTargetRisk(
         {
           label: labelForRisk,
-          isPassword: /\b(password|passcode|pin|cvv|cvc|otp|2fa)\b/i.test(labelForRisk),
+          isPassword: isPasswordFieldDescriptor({ label: labelForRisk }),
         },
         this.guardrails,
       );

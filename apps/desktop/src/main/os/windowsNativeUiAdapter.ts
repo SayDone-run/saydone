@@ -281,14 +281,20 @@ public static class SayDoneWin32 {
     if (list.Count > 0) SendInput((uint)list.Count, list.ToArray(), Marshal.SizeOf(typeof(INPUT)));
   }
 
+  // Page Up/Down, End, Home, arrows, Insert and Delete need the extended flag. Without it Windows
+  // reads them as numpad keys and drops Shift while NumLock is on.
+  static uint ExtendedFlag(ushort vk) {
+    return ((vk >= 0x21 && vk <= 0x28) || vk == 0x2D || vk == 0x2E) ? 0x0001u : 0u;
+  }
+
   public static void SendKeyChord(ushort[] vks) {
     if (vks == null || vks.Length == 0) return;
     var list = new List<INPUT>(vks.Length * 2);
     for (int i = 0; i < vks.Length; i++) {
-      list.Add(new INPUT { type = 1, U = new InputUnion { ki = new KEYBDINPUT { wVk = vks[i] } } });
+      list.Add(new INPUT { type = 1, U = new InputUnion { ki = new KEYBDINPUT { wVk = vks[i], dwFlags = ExtendedFlag(vks[i]) } } });
     }
     for (int i = vks.Length - 1; i >= 0; i--) {
-      list.Add(new INPUT { type = 1, U = new InputUnion { ki = new KEYBDINPUT { wVk = vks[i], dwFlags = 0x0002 } } });
+      list.Add(new INPUT { type = 1, U = new InputUnion { ki = new KEYBDINPUT { wVk = vks[i], dwFlags = ExtendedFlag(vks[i]) | 0x0002 } } });
     }
     SendInput((uint)list.Count, list.ToArray(), Marshal.SizeOf(typeof(INPUT)));
   }
@@ -347,6 +353,14 @@ const VK_MAP: Record<string, number> = {
   f11: 0x7a,
   f12: 0x7b,
 };
+
+/**
+ * Empties the focused field. Ctrl+A does nothing in classic multi-line text boxes, so also
+ * select from the start (Ctrl+Home) to the end (Ctrl+Shift+End) before BackSpace.
+ */
+const WINDOWS_CLEAR_FIELD = [[0x11, 0x41], [0x11, 0x24], [0x11, 0x10, 0x23], [0x08]]
+  .map((keys) => `[SayDoneWin32]::SendKeyChord([uint16[]]@(${keys.join(", ")})); Start-Sleep -Milliseconds 40`)
+  .join("; ");
 
 /**
  * Maps a human-readable hotkey string (e.g. "Ctrl+Shift+S", "Enter", "Alt+F4")
@@ -676,7 +690,7 @@ while ($queue.Count -gt 0 -and $elements.Count -lt $maxNodes) {
       }
     }
     if ($isPw) { $role = 'password' }
-    $isSens = $isPw -or (($name + ' ' + $autoId) -match '(?i)\\b(password|passcode|pin|cvv|cvc|otp|2fa)\\b')
+    $isSens = $isPw -or (($name + ' ' + $autoId) -match '(?i)\\b(password|passcode|pin|cvv|cvc|otp|2fa)\\b|\\b(?:парол|пин-?код|пін-?код|номер (?:карты|картки)|код (?:подтверждения|підтвердження))')
 
     $r = $cur.BoundingRectangle
     $hasRect = (-not [double]::IsInfinity($r.X)) -and (-not [double]::IsNaN($r.X)) -and ($r.Width -gt 0) -and ($r.Height -gt 0)
@@ -759,7 +773,7 @@ if ($elements.Count -eq 0) {
         if ($ipw) { $rl = 'password' }
         $nm = if ($c.Name) { $c.Name.Trim() } else { '' }
         $aid = if ($c.AutomationId) { $c.AutomationId.Trim() } else { '' }
-        $isS = $ipw -or (($nm + ' ' + $aid) -match '(?i)\\b(password|passcode|pin|cvv|cvc|otp|2fa)\\b')
+        $isS = $ipw -or (($nm + ' ' + $aid) -match '(?i)\\b(password|passcode|pin|cvv|cvc|otp|2fa)\\b|\\b(?:парол|пин-?код|пін-?код|номер (?:карты|картки)|код (?:подтверждения|підтвердження))')
         $rr = $c.BoundingRectangle
         $hr = (-not [double]::IsInfinity($rr.X)) -and (-not [double]::IsNaN($rr.X)) -and ($rr.Width -gt 0) -and ($rr.Height -gt 0)
         if ($ipw -and -not $hr) { $hasUnmaskable = $true }
@@ -957,7 +971,7 @@ Write-Output 'FALLBACK'
       }
     }
 
-    // Fallback: click target to focus, optionally clear with Ctrl+A + BackSpace, then SendInput KEYEVENTF_UNICODE
+    // Fallback: click target to focus, optionally clear it, then SendInput KEYEVENTF_UNICODE
     if (options?.element) {
       const cx = Math.round(options.element.bounds.x + options.element.bounds.width / 2);
       const cy = Math.round(options.element.bounds.y + options.element.bounds.height / 2);
@@ -968,7 +982,7 @@ Write-Output 'FALLBACK'
 
     const script = `
 ${psPrelude(false)}
-${options?.clearFirst ? "[SayDoneWin32]::SendKeyChord([uint16[]]@(0x11, 0x41)); Start-Sleep -Milliseconds 40; [SayDoneWin32]::SendKeyChord([uint16[]]@(0x08)); Start-Sleep -Milliseconds 40" : ""}
+${options?.clearFirst ? WINDOWS_CLEAR_FIELD : ""}
 $txt = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${textB64}'))
 [SayDoneWin32]::TypeUnicode($txt)
 ${options?.pressEnter ? "Start-Sleep -Milliseconds 30; [SayDoneWin32]::SendKeyChord([uint16[]]@(0x0D))" : ""}

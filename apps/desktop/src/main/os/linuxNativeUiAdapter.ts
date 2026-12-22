@@ -85,7 +85,9 @@ function defaultLinuxProcessRunner(
 }
 
 const ATSPI_TREE_PYTHON = `
-import json, sys
+import json, re, sys
+
+SENSITIVE_RE = re.compile(r"\\b(?:password|passcode|pin|cvv|cvc|otp|2fa)\\b|\\b(?:парол|пин-?код|пін-?код|номер (?:карты|картки)|код (?:подтверждения|підтвердження))", re.I)
 
 target_pid = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 0
 target_title = (sys.argv[2] if len(sys.argv) > 2 else "").lower()
@@ -140,7 +142,7 @@ try:
             state_set = node.get_state_set()
             states = [s.value_nick for s in state_set.get_states()] if state_set else []
             is_pw = role == "password" or "password" in raw_role.lower()
-            is_sensitive = is_pw or any(k in (name + " " + desc).lower() for k in ("password", "passcode", "pin", "cvv", "otp", "2fa"))
+            is_sensitive = is_pw or bool(SENSITIVE_RE.search(name + " " + desc))
 
             bounds = {"x": 0, "y": 0, "width": 0, "height": 0}
             try:
