@@ -27,6 +27,10 @@ use MIT, Apache-2.0, or BSD-compatible licenses (no GPL or AGPL libraries are bu
 | `@kenjiuno/msgreader` | ^1.29.0 | Apache-2.0 | Reading Outlook .msg files and attachments |
 | `mdb-reader` | ^4.0.0 | MIT | Reading Microsoft Access .mdb/.accdb databases |
 
+## Website Voice Previews
+
+- **VoxCPM2** (Apache-2.0, OpenBMB): the previews in `public/audio` were generated with this model. The model is not bundled.
+
 ## Optional System Software (Not Bundled)
 
 - **LibreOffice** (MPL-2.0): If already installed on the user's computer, SayDone can invoke `soffice` in headless mode (isolated profile, macros disabled) for high-fidelity Office/OpenDocument conversions. LibreOffice is never bundled in SayDone installers.

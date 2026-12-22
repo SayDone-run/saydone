@@ -6,9 +6,9 @@ import { VoiceGallery } from "@/components/VoiceGallery";
 import { SITE } from "@/data/site";
 
 export const metadata: Metadata = {
-  title: "10 Cosmic Voices & Tone Control",
+  title: "18 AI Voices with Emotion & Whisper",
   description:
-    "Audition all 10 original SayDone cosmic voices (Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Atlas, Kronos, Solon) plus Polite/Direct/Unfiltered tone control. In the app they use your own OpenAI key; voice cloning is coming soon.",
+    "Listen to 18 AI-generated SayDone voices in English and Russian: Mira, Stella, Kira, Aurora, Elara, Selena, Diana, Carina, Leo, Max, Rigel, Orpheus, Sirius, Altair, Draco, Regulus, Antares and Perseus. Each one speaks normally, with emotion and in a whisper.",
   alternates: { canonical: `${SITE.url}/voices` },
 };
 
@@ -19,12 +19,13 @@ export default function VoicesPage() {
 
       <section className="page-hero">
         <div className="wrap">
-          <span className="eyebrow">Audio architecture with 10 cosmic voices</span>
+          <span className="eyebrow">18 voices · English and Russian</span>
           <h1 className="page-title">Voices engineered from scratch.</h1>
           <p className="page-lead">
-            Ten cosmic voices, 4 female and 6 male, with Polite, Direct and
-            Unfiltered tone. In the desktop app they use your own OpenAI key;
-            without a key, SayDone answers through your system voice.
+            Eight women and ten men, from a cheeky girl to a trailer bass. Every
+            preview changes tone: normal, emotional, then quiet. The voices are
+            coming to the desktop app; today it answers through your system
+            voice, or an OpenAI voice with your own key.
           </p>
         </div>
       </section>

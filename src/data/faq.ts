@@ -50,7 +50,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     category: "Voices & Platforms",
     q: "What voices come with SayDone?",
-    a: `Without extra setup, SayDone answers through your computer's system voice. The ten cosmic voices (Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Atlas, Kronos, Solon) use your own OpenAI key in the desktop app. Polite, Direct and Unfiltered tones are available. ${withStatus("voiceClone", "Your own voice clone")}.`,
+    a: `Without extra setup, SayDone answers through your computer's system voice. With your own OpenAI key, it can use OpenAI voices. The 18 new SayDone voices (Mira, Stella, Kira, Aurora, Elara, Selena, Diana, Carina, Leo, Max, Rigel, Orpheus, Sirius, Altair, Draco, Regulus, Antares and Perseus) can be heard on the Voices page and are coming to the desktop app. Polite, Direct and Unfiltered tones are available. ${withStatus("voiceClone", "Your own voice clone")}.`,
   },
   {
     category: "Voices & Platforms",

@@ -102,7 +102,7 @@ export default function HomePage() {
               </div>
               <div className="spec-row">
                 <span className="spec-val">Voices</span>
-                <span className="spec-label">10 cosmic (your OpenAI key) or system voice</span>
+                <span className="spec-label">System voice today, 18 new voices coming</span>
               </div>
               <div className="spec-row">
                 <span className="spec-val">Confirm</span>
@@ -142,15 +142,15 @@ export default function HomePage() {
 
             <Link href="/voices" className="slab s-5">
               <div>
-                <h3 className="slab-title">10 Cosmic Voices</h3>
+                <h3 className="slab-title">18 New Voices</h3>
                 <p className="slab-desc">
-                  Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Atlas, Kronos and
-                  Solon with your own OpenAI key, or your system voice with no key.
+                  Eight women and ten men, each with a normal voice, emotion and a
+                  whisper. Listen here now; they are coming to the desktop app.
                   Polite, Direct or Unfiltered tone. Voice clone coming soon.
                 </p>
               </div>
               <div className="slab-foot">
-                <span>Audition all 10 voices</span>
+                <span>Audition all 18 voices</span>
                 <span>Listen →</span>
               </div>
             </Link>
@@ -220,11 +220,11 @@ export default function HomePage() {
 
       <section className="home-voices" aria-labelledby="home-voices-title">
         <div className="wrap">
-          <span className="eyebrow">Cosmic voices in English and Russian</span>
-          <h2 id="home-voices-title" className="section-h2">Two of our ten voices. Tap to listen.</h2>
-          <VoicePills describe={false} voices={COSMIC_VOICES.filter((v) => v.slug === "nova" || v.slug === "orion")} />
+          <span className="eyebrow">New voices in English and Russian</span>
+          <h2 id="home-voices-title" className="section-h2">Two of our 18 voices. Tap to listen.</h2>
+          <VoicePills describe={false} voices={COSMIC_VOICES.filter((v) => v.slug === "mira" || v.slug === "sirius")} />
           <div className="home-voices-cta">
-            <Link href="/voices" className="btn-ghost">Hear all 10 voices →</Link>
+            <Link href="/voices" className="btn-ghost">Hear all 18 voices →</Link>
           </div>
         </div>
       </section>

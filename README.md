@@ -14,7 +14,7 @@
 - Open and focus apps, clipboard, notifications, media keys
 - List, search and organize local files
 - Spoken replies through the system voice (macOS say, Windows speech, espeak-ng or speech-dispatcher on Linux)
-- 10 cosmic voices (Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Atlas, Kronos, Solon) using your own OpenAI key in the desktop app
+- OpenAI voices using your own OpenAI key in the desktop app
 - Polite, Direct and Unfiltered reply tone
 - Supported model providers: Ollama, LM Studio, Groq, Google Gemini, OpenRouter, GitHub Models, OpenAI, Anthropic Claude, xAI Grok, custom OpenAI-compatible URL (only Gemini free tier tested end to end so far)
 - Speech recognition through your OpenAI or Groq key, or a whisper-cli you install
@@ -28,6 +28,7 @@
 - Bundled offline speech recognition
 - Wake word
 - Show Once macros, Screen Watcher, parallel tasks, scheduled routines
+- 18 new SayDone voices in the desktop app (previews on the website: Mira, Stella, Kira, Aurora, Elara, Selena, Diana, Carina, Leo, Max, Rigel, Orpheus, Sirius, Altair, Draco, Regulus, Antares and Perseus)
 - Voice clone
 - Android app and Drive Mode
 
@@ -40,7 +41,7 @@ Next.js App Router, static export:
 
 - `/` — landing page
 - `/download` — macOS, Windows, Linux (public installers coming soon), Android coming soon
-- `/voices` — the 10 cosmic voices (Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Atlas, Kronos, Solon) with MP3 previews and Polite / Direct / Unfiltered tone
+- `/voices` — 18 AI-generated voices with MP3 previews in English and Russian (normal, emotional, quiet or whispered) and Polite / Direct / Unfiltered tone
 - `/docs` — Quick Start, model setup, feature status
 - `/security` — Confirm Guard, sensitive-site and protected-field blocking, separate browser profile, no analytics code
 - `/faq` — Q&A with `FAQPage` JSON-LD
