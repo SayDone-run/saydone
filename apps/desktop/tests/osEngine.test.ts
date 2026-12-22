@@ -49,7 +49,7 @@ describe("4-Tier Native OS Engine (macOS, Windows & Linux)", () => {
       payload: { title: "SayDone", body: "Ready on Linux" },
     });
     expect(lxNotify.status).toBe("executed");
-    expect(linuxRunner).toHaveBeenCalledWith("notify-send", ["SayDone", "Ready on Linux"]);
+    expect(linuxRunner).toHaveBeenCalledWith("notify-send", ["--", "SayDone", "Ready on Linux"]);
 
     const lxFocus = await linuxEngine.dispatch({
       id: "l3",

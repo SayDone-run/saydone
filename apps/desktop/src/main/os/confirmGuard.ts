@@ -211,9 +211,9 @@ export interface BrowserTargetMeta {
 }
 
 const SENSITIVE_SUBMIT_EN =
-  /(?:^|[^a-z])(submit|send|delete|remove|trash|purge|buy|purchase|pay|checkout|place\s+order|confirm\s+order|order\s+now|publish|post\s+comment|transfer|wire)(?:$|[^a-z])/i;
-const SENSITIVE_SUBMIT_RU =
-  /(?:^|[^а-яё])(отправить|удалить|купить|оплатить|оформить\s+заказ|подтвердить\s+заказ|опубликовать|перевести)(?:$|[^а-яё])/iu;
+  /(?:^|[^a-z])(submit|send|delete|remove|trash|purge|buy|purchase|pay|checkout|place\s+order|confirm|order\s+now|publish|post\s+comment|transfer|wire)(?:$|[^a-z])/i;
+const SENSITIVE_SUBMIT_CYRILLIC =
+  /(?<!\p{L})(отправить|удалить|удаление|стереть|купить|заказать|оплатить|оплата|оформить|подтвердить|подтверждаю|опубликовать|разместить|перевести|надіслати|видалити|купити|замовити|сплатити|оплатити|оформити|підтвердити|опублікувати|переказати)(?!\p{L})/iu;
 
 /**
  * Evaluates a resolved browser DOM target before click/submit so submit, send,
@@ -250,9 +250,9 @@ export function evaluateBrowserTargetRisk(
   }
 
   const isClickable = !tag || tag === "button" || tag === "a" || tag === "input" || tag === "div" || tag === "span";
-  if (isClickable && (SENSITIVE_SUBMIT_EN.test(combined) || SENSITIVE_SUBMIT_RU.test(combined))) {
-    const isDelete = /(?:delete|remove|trash|purge|удалить)/iu.test(combined);
-    const isPay = /(?:buy|purchase|pay|checkout|order|transfer|wire|купить|оплатить|оформить|перевести)/iu.test(combined);
+  if (isClickable && (SENSITIVE_SUBMIT_EN.test(combined) || SENSITIVE_SUBMIT_CYRILLIC.test(combined))) {
+    const isDelete = /(?:delete|remove|trash|purge|удал|стереть|видалити)/iu.test(combined);
+    const isPay = /(?:buy|purchase|pay|checkout|order|transfer|wire|купить|заказать|оплат|оформить|перевести|купити|замовити|сплатити|оформити|переказати)/iu.test(combined);
     const requires = isDelete
       ? guardrails.alwaysConfirmDelete
       : isPay

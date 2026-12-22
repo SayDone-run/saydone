@@ -30,6 +30,7 @@ import {
   type NativeWindowInfo,
 } from "./nativeUiAdapter";
 import { checkSensitiveSurface } from "./sensitiveSurface";
+import { quoteAppleScript, quotePowerShell } from "./shellQuote";
 
 const execFileAsync = promisify(execFile);
 
@@ -1038,11 +1039,11 @@ export class NativeOsEngine {
         return { focused: appName, backend: "macos-open" };
       }
       if (this.platform === "win32") {
-        const safe = appName.replace(/'/g, "''");
+        const safe = quotePowerShell(appName);
         await this.runCmd("powershell.exe", [
           "-NoProfile",
           "-Command",
-          `$p = Get-Process -Name '${safe}' -ErrorAction SilentlyContinue | Select-Object -First 1; if ($p) { (New-Object -ComObject WScript.Shell).AppActivate($p.Id) } else { Start-Process '${safe}' }`,
+          `$p = Get-Process -Name ${safe} -ErrorAction SilentlyContinue | Select-Object -First 1; if ($p) { (New-Object -ComObject WScript.Shell).AppActivate($p.Id) } else { Start-Process ${safe} }`,
         ]);
         return { focused: appName, backend: "windows-powershell" };
       }
@@ -1071,7 +1072,7 @@ export class NativeOsEngine {
         return { opened: url, backend: "macos-open" };
       }
       if (this.platform === "win32") {
-        await this.runCmd("powershell.exe", ["-NoProfile", "-Command", `Start-Process '${url.replace(/'/g, "''")}'`]);
+        await this.runCmd("powershell.exe", ["-NoProfile", "-Command", `Start-Process ${quotePowerShell(url)}`]);
         return { opened: url, backend: "windows-powershell" };
       }
       await this.runCmd("xdg-open", [url]);
@@ -1126,7 +1127,7 @@ export class NativeOsEngine {
         await this.runCmd("powershell.exe", [
           "-NoProfile",
           "-Command",
-          `Set-Clipboard -Value '${text.replace(/'/g, "''")}'`,
+          `Set-Clipboard -Value ${quotePowerShell(text)}`,
         ]);
         return { copied: true, bytes: text.length, backend: "windows-powershell" };
       }
@@ -1143,20 +1144,18 @@ export class NativeOsEngine {
       const title = String(input.payload.title ?? "SayDone");
       const body = String(input.payload.body ?? input.summary ?? "");
       if (this.platform === "darwin") {
-        const escTitle = title.replace(/"/g, '\\"');
-        const escBody = body.replace(/"/g, '\\"');
-        await this.runCmd("osascript", ["-e", `display notification "${escBody}" with title "${escTitle}"`]);
+        await this.runCmd("osascript", ["-e", `display notification ${quoteAppleScript(body)} with title ${quoteAppleScript(title)}`]);
         return { notified: true, backend: "macos-osascript" };
       }
       if (this.platform === "win32") {
         await this.runCmd("powershell.exe", [
           "-NoProfile",
           "-Command",
-          `[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; Write-Output '${title.replace(/'/g, "''")}'`,
+          `[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; Write-Output ${quotePowerShell(title)}`,
         ]);
         return { notified: true, backend: "windows-toast" };
       }
-      await this.runCmd("notify-send", [title, body]);
+      await this.runCmd("notify-send", ["--", title, body]);
       return { notified: true, backend: "linux-notify-send" };
     }
 

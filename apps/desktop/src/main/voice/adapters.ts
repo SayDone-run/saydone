@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { quotePowerShell } from "../os/shellQuote";
 import type { SttAdapter, TtsAdapter } from "./pipeline";
 
 const execFileAsync = promisify(execFile);
@@ -222,10 +223,10 @@ export class SystemTtsAdapter implements TtsAdapter {
                 [
                   "-NoProfile",
                   "-Command",
-                  `Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak('${clean.replace(/'/g, "''")}')`,
+                  `Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak(${quotePowerShell(clean)})`,
                 ],
               ]
-            : ["espeak-ng", [clean]];
+            : ["espeak-ng", ["--", clean]];
 
       const child = spawn(cmd, args, { stdio: "ignore" });
       const onAbort = () => {

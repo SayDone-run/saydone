@@ -197,6 +197,10 @@ const BANKING_HOST_PATTERNS = [
   /(^|\.)citadele\./i,
   /(^|\.)privat24\.ua$/i,
   /(^|\.)monobank\.ua$/i,
+  /(^|\.)(privatbank|oschadbank|raiffeisen|pumb|sensebank)\.ua$/i,
+  /(^|\.)(sberbank|sber|tbank|tinkoff|vtb|alfabank|gazprombank|raiffeisen|psbank|sovcombank)\.ru$/i,
+  /(^|\.)(belarusbank|priorbank|belinvestbank|alfabank|belapb|mtbank|bgpb)\.by$/i,
+  /(^|\.)(kaspi|halykbank)\.kz$/i,
   /(^|\.)n26\.com$/i,
   /(^|\.)mercury\.com$/i,
   /(^|\.)schwab\.com$/i,
@@ -342,7 +346,7 @@ export function isPasswordFieldDescriptor(el: PasswordFieldDescriptor): boolean 
   if (/(?:^|[^a-z0-9])(password|passwd|passcode|pin|cvv|cvc|csc|otp|totp|2fa|mfa|card[\s_-]*number|cardnumber|credit[\s_-]*card|debit[\s_-]*card|card[\s_-]*exp|expir[a-z]*|security[\s_-]*code|verification[\s_-]*code|sms[\s_-]*code|one[\s_-]*time[\s_-]*code|seed[\s_-]*phrase|private[\s_-]*key)(?:$|[^a-z0-9])/i.test(combined)) {
     return true;
   }
-  if (/(?:^|[^а-яё])(парол[ьяеию]|пин[\s_-]*код|номер[\s_-]*карты|срок[\s_-]*действия|код[\s_-]*подтверждения|одноразовый[\s_-]*код)(?:$|[^а-яё])/iu.test(combined)) {
+  if (/(?<!\p{L})(парол\p{L}*|пин[\s_-]*код|пін[\s_-]*код|номер[\s_-]*(?:карты|картки)|срок[\s_-]*действия|код[\s_-]*(?:подтверждения|підтвердження|безопасности)|одноразов\p{L}*[\s_-]*код)(?!\p{L})/iu.test(combined)) {
     return true;
   }
 
