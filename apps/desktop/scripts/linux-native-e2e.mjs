@@ -270,7 +270,7 @@ for (let run = 1; run <= 3; run++) {
       pressEnter: true,
       expectedWindow: "SayDone Test Terminal",
     },
-  });
+  }, { approvedByUser: true });
   assert.equal(typeRes.status, "executed", "term type " + run + ": " + typeRes.error);
   await sleep(350);
 

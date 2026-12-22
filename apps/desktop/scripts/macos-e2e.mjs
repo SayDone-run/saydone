@@ -38,7 +38,7 @@ const TEST_PAGE_HTML = `<!doctype html>
     </div>
     <div id="status">Status: idle</div>
     <div style="margin-top: 16px;">
-      <button id="ping-btn" type="button">Click Counter</button>
+      <button id="ping-btn" type="button">Show More</button>
       <span id="click-count">Clicks: 0</span>
     </div>
   </div>
