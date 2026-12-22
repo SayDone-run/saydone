@@ -105,12 +105,13 @@ export const HudPill: React.FC<HudPillProps> = ({
         </button>
         <button
           type="button"
-          className="hud-btn"
+          className={isWorking ? "hud-btn hud-stop is-on" : state === "idle" ? "hud-btn hud-stop is-quiet" : "hud-btn hud-stop"}
           onClick={onEmergencyStop ?? onBargeIn}
           title="Stop (press Esc twice)"
           aria-label="Stop"
         >
-          <Square size={14} strokeWidth={0} fill="currentColor" />
+          <Square size={13} strokeWidth={0} fill="currentColor" />
+          {isWorking && <span>Stop</span>}
         </button>
         <button
           type="button"

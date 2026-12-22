@@ -444,6 +444,31 @@ code {
   transform: scale(0.95);
 }
 
+/* While SayDone works, Stop is a white button with its name; at rest it steps back. */
+.hud-stop.is-on {
+  width: auto;
+  height: 38px;
+  padding: 0 16px 0 14px;
+  margin-left: 4px;
+  border-radius: 999px;
+  grid-auto-flow: column;
+  gap: 8px;
+  background: var(--bg-pill-white);
+  color: var(--ink-on-white);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.hud-stop.is-on:hover {
+  background: var(--bg-pill-white-hover);
+  color: var(--ink-on-white);
+}
+
+.hud-stop.is-quiet:not(:hover) {
+  opacity: 0.4;
+}
+
 /* The microphone sits in a circle of moving colour: calm at rest, alive while it hears or works. */
 .hud-mic {
   --loud: 0;
