@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildProviderRequest,
   buildSystemPrompt,
+  extractPageCodes,
+  restoreVerbatimPageCodes,
   resumeAgentTurn,
   runAgentTurn,
   streamCompletion,
@@ -491,4 +493,17 @@ describe("Unified LLM Provider (Ollama + BYOK) & Tool Loop", () => {
     expect(statuses.some((s) => /slow.*retrying/i.test(s))).toBe(true);
     expect(statuses.some((s) => /switching to gemini-4-hydrogen/i.test(s))).toBe(true);
   }, 15000);
+
+  it("deterministically restores transliterated page codes without corrupting ordinary text", () => {
+    const codes = extractPageCodes("Current reference code: SD-7429 and invoice INV-2026.");
+    expect(codes).toEqual(["SD-7429", "INV-2026"]);
+    expect(restoreVerbatimPageCodes("Код: «СД-7429».", codes)).toBe("Код: «SD-7429».");
+    expect(restoreVerbatimPageCodes("Код для проверки портала: Эс-Дэ-7429.", codes)).toBe(
+      "Код для проверки портала: SD-7429.",
+    );
+    expect(restoreVerbatimPageCodes("Код — «Эс-Дэ семьдесят четыре двадцать девять».", ["SD-7429"])).toContain("SD-7429");
+    expect(restoreVerbatimPageCodes("Обычный русский текст без кодов.", codes)).toBe(
+      "Обычный русский текст без кодов.",
+    );
+  });
 });

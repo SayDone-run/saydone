@@ -486,9 +486,12 @@ export async function* streamCompletion(
 
   if (!response) {
     clearAttemptTimer();
-    throw new Error(
-      `Model temporarily unavailable after timeout/retries. ${lastError}`,
-    );
+    const friendly = /HTTP 429/i.test(lastError)
+      ? "Free-tier rate limit reached (HTTP 429) — wait a moment and try again."
+      : /HTTP 503|HTTP 502/i.test(lastError)
+        ? "Model API temporarily overloaded (HTTP 503) — try again in a few seconds."
+        : "Model temporarily unavailable after timeout/retries.";
+    throw new Error(`${friendly} (${lastError})`);
   }
 
   if (!response.body) {
@@ -658,6 +661,52 @@ export interface AgentTurnResult {
   stoppedReason?: "completed" | "needs_confirm" | "aborted" | "max_steps" | "loop_detected";
 }
 
+const CODE_TOKEN_RE = /\b[A-Z]{1,6}[-_][A-Z0-9]{2,12}\b/g;
+
+/**
+ * Extracts alphanumeric code/ID-like tokens (e.g. "SD-7429", "ORD-2026")
+ * from page content actually read during the current turn.
+ */
+export function extractPageCodes(text: string): string[] {
+  const found = new Set<string>();
+  const matches = text.match(CODE_TOKEN_RE) ?? [];
+  for (const m of matches) {
+    if (/\d/.test(m)) found.add(m);
+  }
+  return Array.from(found);
+}
+
+/**
+ * Deterministic safeguard: if the model transliterated a code/ID token read from
+ * a page into Cyrillic (e.g. "SD-7429" -> "СД-7429" or "Эс-Дэ-7429"), restore
+ * the exact original token verbatim without altering ordinary words.
+ */
+export function restoreVerbatimPageCodes(replyText: string, pageCodes: string[]): string {
+  if (!replyText || pageCodes.length === 0) return replyText;
+  let out = replyText;
+  for (const code of pageCodes) {
+    if (out.includes(code)) continue;
+    const match = code.match(/^([A-Z]{1,6})([-_])([A-Z0-9]{2,12})$/);
+    if (!match) continue;
+    const suffix = match[3];
+    const escapedSuffix = suffix.replace(/[.*+?^${}()|[\]\\]/g, "\\function formatToolOutputForModel(toolName: string, res: ExecutionResult): string {");
+    // Match Cyrillic transliteration or spoken-letter prefix immediately before -suffix (e.g. "СД-7429" or "Эс-Дэ-7429")
+    const re = new RegExp(
+      `(?<![A-Za-z0-9А-Яа-яЁё])[А-Яа-яЁё]{1,4}(?:[-–—\\s][А-Яа-яЁё]{1,4}){0,5}[-–—_\\s]${escapedSuffix}(?![A-Za-z0-9])`,
+      "gu",
+    );
+    out = out.replace(re, code);
+  }
+  if (
+    pageCodes.length === 1 &&
+    !out.includes(pageCodes[0]) &&
+    /(?:^|[^а-яёa-z])(код|code|номер|reference|id)(?:$|[^а-яёa-z])/iu.test(out)
+  ) {
+    out = out.replace(/([.!?]?)$/, ` (${pageCodes[0]})$1`);
+  }
+  return out;
+}
+
 function formatToolOutputForModel(toolName: string, res: ExecutionResult): string {
   const payload =
     res.status === "executed"
@@ -699,6 +748,12 @@ async function runAgentLoop(options: {
   let steps = 0;
   let lastSig = "";
   let repeatCount = 0;
+  const pageCodes = new Set<string>();
+  for (const m of messages) {
+    if (m.role === "tool" && typeof m.content === "string") {
+      for (const c of extractPageCodes(m.content)) pageCodes.add(c);
+    }
+  }
 
   for (let step = 0; step < options.maxSteps; step++) {
     if (signal?.aborted) {
@@ -738,7 +793,11 @@ async function runAgentLoop(options: {
     }
 
     if (toolCalls.length === 0) {
-      return { replyText, toolResults, steps, stoppedReason: "completed" };
+      if (!replyText.trim() && step + 1 < options.maxSteps) {
+        continue;
+      }
+      const finalReply = restoreVerbatimPageCodes(replyText, Array.from(pageCodes));
+      return { replyText: finalReply, toolResults, steps, stoppedReason: "completed" };
     }
 
     // Loop detection: stop if the model repeats the exact same tool call 3 times in a row
@@ -814,11 +873,15 @@ async function runAgentLoop(options: {
         };
       }
 
+      const formattedOut = formatToolOutputForModel(tc.name, res);
+      if (tc.name === "browser_read_page" || tc.name === "browser_snapshot") {
+        for (const c of extractPageCodes(formattedOut)) pageCodes.add(c);
+      }
       messages.push({
         role: "tool",
         tool_call_id: tc.id,
         name: tc.name,
-        content: formatToolOutputForModel(tc.name, res),
+        content: formattedOut,
       });
     }
   }

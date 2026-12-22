@@ -147,6 +147,7 @@ export interface SayDoneBridge {
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
   saveApiKey(provider: ProviderId, apiKey: string): Promise<{ ok: boolean }>;
   clearApiKey(provider: ProviderId): Promise<{ ok: boolean }>;
+  clearBrowserData?(): Promise<{ ok: boolean }>;
   getPermissions(): Promise<PermissionSnapshot>;
   requestPermission?(kind: "microphone" | "accessibility" | "screenRecording"): Promise<PermissionSnapshot>;
   getSession(): Promise<VoiceSessionSnapshot>;

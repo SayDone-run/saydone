@@ -16,6 +16,7 @@ const api: SayDoneBridge = {
     ipcRenderer.invoke("saydone:save-api-key", provider, apiKey),
   clearApiKey: (provider: ProviderId) =>
     ipcRenderer.invoke("saydone:clear-api-key", provider),
+  clearBrowserData: () => ipcRenderer.invoke("saydone:clear-browser-data"),
   getPermissions: () => ipcRenderer.invoke("saydone:get-permissions"),
   requestPermission: (kind: "microphone" | "accessibility" | "screenRecording") =>
     ipcRenderer.invoke("saydone:request-permission", kind),

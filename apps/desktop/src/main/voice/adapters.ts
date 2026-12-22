@@ -58,7 +58,8 @@ export class WhisperSttAdapter implements SttAdapter {
     }
 
     // Local offline fallback via whisper-cli / whisper binary
-    const tmpFile = path.join(os.tmpdir(), `saydone-stt-${Date.now()}.webm`);
+    const localExt = mimeType.includes("wav") ? "wav" : mimeType.includes("mp3") ? "mp3" : "webm";
+    const tmpFile = path.join(os.tmpdir(), `saydone-stt-${Date.now()}.${localExt}`);
     await fs.writeFile(tmpFile, audioChunk);
     try {
       const args = ["-f", tmpFile, "-nt"];

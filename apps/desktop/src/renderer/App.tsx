@@ -276,6 +276,9 @@ export const App: React.FC = () => {
           onUpdate={handleUpdateSettings}
           onSaveKey={handleSaveKey}
           onRequestPermission={handleRequestPermission}
+          onClearBrowserData={async () => {
+            await window.saydone?.clearBrowserData?.();
+          }}
           onClose={() => setSettingsOpen(false)}
         />
       )}

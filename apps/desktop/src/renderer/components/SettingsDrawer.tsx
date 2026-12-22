@@ -28,6 +28,7 @@ interface SettingsDrawerProps {
   onUpdate: (patch: Partial<AppSettings>) => void;
   onSaveKey: (provider: ProviderId, key: string) => void;
   onRequestPermission?: (kind: "microphone" | "accessibility" | "screenRecording") => void;
+  onClearBrowserData?: () => Promise<void> | void;
   onClose: () => void;
 }
 
@@ -37,9 +38,11 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   onUpdate,
   onSaveKey,
   onRequestPermission,
+  onClearBrowserData,
   onClose,
 }) => {
   const [apiKeyDraft, setApiKeyDraft] = useState("");
+  const [browserDataCleared, setBrowserDataCleared] = useState(false);
   const activePreset = getProviderPreset(settings.provider.provider);
   const showEndpointField =
     activePreset.id === "ollama" ||
@@ -271,6 +274,29 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     background: settings.followActiveTarget ? "#0B0C0F" : "#A1A1AA",
                   }}
                 />
+              </button>
+            </div>
+
+            <div className="perm-item" style={{ marginTop: 10 }}>
+              <span className="perm-left" style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--ink-1)" }}>
+                  <Lock size={13} /> SayDone browser profile
+                </span>
+                <span style={{ fontSize: 10.5, color: "var(--ink-3)" }}>
+                  Isolated cookies &amp; logins stored locally
+                </span>
+              </span>
+              <button
+                type="button"
+                className="status-pill prompt"
+                style={{ border: "none", cursor: "pointer" }}
+                onClick={async () => {
+                  await onClearBrowserData?.();
+                  setBrowserDataCleared(true);
+                  setTimeout(() => setBrowserDataCleared(false), 2500);
+                }}
+              >
+                {browserDataCleared ? "Cleared" : "Clear SayDone browser data"}
               </button>
             </div>
 

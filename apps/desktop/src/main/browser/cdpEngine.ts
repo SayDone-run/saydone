@@ -822,6 +822,15 @@ export class CdpBrowserEngine {
       }
       this.activeBrowserName = browser.name;
 
+      fs.mkdirSync(this.userDataDir, { recursive: true, mode: 0o700 });
+      if (process.platform !== "win32") {
+        try {
+          fs.chmodSync(this.userDataDir, 0o700);
+        } catch {
+          // ignore if filesystem does not support chmod
+        }
+      }
+
       const args = [
         `--remote-debugging-port=${this.port}`,
         `--user-data-dir=${this.userDataDir}`,
@@ -1613,10 +1622,39 @@ export class CdpBrowserEngine {
     this.onTargetClear?.();
   }
 
+  public getProfileDir(): string {
+    return this.userDataDir;
+  }
+
+  /**
+   * Closes any SayDone-managed browser session and wipes SayDone's isolated
+   * Chrome profile directory, recreating it empty with owner-only (0700) permissions.
+   */
+  public async clearBrowserData(): Promise<{ ok: boolean; profileDir: string }> {
+    await this.close();
+    await sleep(300);
+    fs.rmSync(this.userDataDir, { recursive: true, force: true });
+    fs.mkdirSync(this.userDataDir, { recursive: true, mode: 0o700 });
+    if (process.platform !== "win32") {
+      try {
+        fs.chmodSync(this.userDataDir, 0o700);
+      } catch {
+        // ignore
+      }
+    }
+    return { ok: true, profileDir: this.userDataDir };
+  }
+
   public async close(): Promise<void> {
     this.stopTrackingNow();
     this.onTargetClear?.();
     if (this.transport) {
+      if (this.spawnedProcess) {
+        await Promise.race([
+          this.send("Browser.close").catch(() => {}),
+          sleep(600),
+        ]);
+      }
       try {
         this.transport.close();
       } catch {
@@ -1625,12 +1663,23 @@ export class CdpBrowserEngine {
       this.transport = null;
     }
     if (this.spawnedProcess) {
-      try {
-        this.spawnedProcess.kill("SIGTERM");
-      } catch {
-        // ignore
-      }
+      const proc = this.spawnedProcess;
       this.spawnedProcess = null;
+      await new Promise<void>((resolve) => {
+        if (proc.exitCode !== null) return resolve();
+        const timer = setTimeout(() => {
+          try {
+            proc.kill("SIGTERM");
+          } catch {
+            // ignore
+          }
+          resolve();
+        }, 1200);
+        proc.once("exit", () => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
     }
   }
 }

@@ -72,6 +72,10 @@ export class DesktopIpcBridge {
     const chromeProfileDir =
       process.env.SAYDONE_CHROME_PROFILE ||
       path.join(app.getPath("userData"), "chrome-profile");
+    fs.mkdirSync(chromeProfileDir, { recursive: true, mode: 0o700 });
+    if (process.platform !== "win32") {
+      try { fs.chmodSync(chromeProfileDir, 0o700); } catch { /* ignore */ }
+    }
 
     this.browserEngine = new CdpBrowserEngine({
       userDataDir: chromeProfileDir,
@@ -160,6 +164,10 @@ export class DesktopIpcBridge {
         return { ok: true };
       },
     );
+
+    ipcMain.handle("saydone:clear-browser-data", async () => {
+      return this.browserEngine.clearBrowserData();
+    });
 
     ipcMain.handle("saydone:clear-api-key", (_event, provider: ProviderId) => {
       delete this.secrets[provider];
