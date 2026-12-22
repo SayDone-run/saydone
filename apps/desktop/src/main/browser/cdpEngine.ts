@@ -568,7 +568,33 @@ const DEEP_QUERY_FN = String.raw`function (sel) {
     }
     return null;
   };
-  return search(document, []);
+  const direct = search(document, []);
+  if (direct) return direct;
+  // Not a selector: take the words written on the control, but only when exactly one control has them.
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const said = sel.match(/(?:has-text|contains|text)\(\s*["']?(.+?)["']?\s*\)\s*$/i);
+  const want = tidy((said ? said[1] : sel).replace(/^text\s*=\s*/i, '').replace(/^["'«“](.*)["'»”]$/, '$1'));
+  if (!want) return null;
+  const hits = [];
+  const collect = (root, frames) => {
+    for (const n of root.querySelectorAll('*')) {
+      if (n.shadowRoot) collect(n.shadowRoot, frames);
+      if (n.tagName === 'IFRAME') {
+        let doc = null;
+        try { doc = n.contentDocument; } catch (e) { doc = null; }
+        if (doc) collect(doc, frames.concat([n]));
+      }
+      if (!n.matches('a[href], button, input, textarea, select, summary, [role="button"], [role="link"], [role="menuitem"], [role="tab"], [role="option"], [role="checkbox"], [role="radio"], [role="switch"], [contenteditable="true"]')) continue;
+      const box = n.getBoundingClientRect();
+      if (!box.width || !box.height) continue;
+      const field = /^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName);
+      const names = [n.getAttribute('aria-label'), n.getAttribute('placeholder'), n.getAttribute('title'), field ? '' : n.innerText || n.textContent,
+        /^(button|submit|reset)$/.test(n.type) ? n.value : '', ...Array.from(n.labels || []).map((l) => l.innerText)];
+      if (names.some((x) => tidy(x) === want)) hits.push({ el: n, frames });
+    }
+  };
+  collect(document, []);
+  return hits.length === 1 ? hits[0] : null;
 }`;
 
 /** In-page: bounds in top-level viewport CSS px, visible part after scroll/iframe clipping, radius, metrics. */
@@ -1198,7 +1224,7 @@ export class CdpBrowserEngine {
     })()`);
 
     if (!resolved || !resolved.found) {
-      throw new Error(`Element not found for target: ${String(target)}`);
+      throw new Error(`Element not found for target: ${String(target)}. Call browser_snapshot and use the number of the element.`);
     }
 
     const isPassword = isPasswordFieldDescriptor({
@@ -1788,22 +1814,21 @@ export class CdpBrowserEngine {
       { key: "Alt", code: "AltLeft", windowsVirtualKeyCode: 18 },
       { key: "Meta", code: "MetaLeft", windowsVirtualKeyCode: 91 },
     ];
+    // A hidden page may never answer, and the stop command must not wait for it.
     const released: string[] = [];
-    for (const m of mods) {
-      try {
-        await this.send("Input.dispatchKeyEvent", {
+    const all = Promise.all(
+      mods.map((m) =>
+        this.send("Input.dispatchKeyEvent", {
           type: "keyUp",
           key: m.key,
           code: m.code,
           windowsVirtualKeyCode: m.windowsVirtualKeyCode,
           modifiers: 0,
-        });
-        released.push(m.key);
-      } catch {
-        // ignore if CDP transport disconnected
-      }
-    }
-    return released;
+        }).then(() => released.push(m.key), () => undefined),
+      ),
+    );
+    await Promise.race([all, new Promise((resolve) => setTimeout(resolve, 500))]);
+    return [...released];
   }
 
   public getProfileDir(): string {

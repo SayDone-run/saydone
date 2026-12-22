@@ -121,7 +121,7 @@ export const DEFAULT_OS_TOOLS: ToolDefinition[] = [
     description: "Click a page element by snapshot numeric ID or CSS selector, gliding the Orbit Target Follower to it first.",
     parameters: {
       type: "object",
-      properties: { target: { type: "string", description: "Snapshot element ID or CSS selector" } },
+      properties: { target: { type: "string", description: "Snapshot element ID, CSS selector, or the exact words written on the element" } },
       required: ["target"],
     },
   },
@@ -131,7 +131,7 @@ export const DEFAULT_OS_TOOLS: ToolDefinition[] = [
     parameters: {
       type: "object",
       properties: {
-        target: { type: "string", description: "Snapshot element ID or CSS selector" },
+        target: { type: "string", description: "Snapshot element ID, CSS selector, or the exact name of the field" },
         text: { type: "string" },
         pressEnter: { type: "boolean" },
       },

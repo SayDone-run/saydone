@@ -37,7 +37,7 @@ export const FORMS_MATH_TOOLS: ToolDefinition[] = [
   {
     name: "form_fill_save",
     description:
-      "Fill a PDF, Word (.docx), or Excel (.xlsx) form and save to a NEW copy after user confirmation. Original file is never modified. Embeds a Unicode font (Latin, Cyrillic, Arabic). Never signs or ticks legal declarations without explicit user decision.",
+      "Fill an existing blank PDF, Word (.docx), or Excel (.xlsx) form (to write a new invoice, letter or table use fs_create_document) and save to a NEW copy after user confirmation. Original file is never modified. Embeds a Unicode font (Latin, Cyrillic, Arabic). Never signs or ticks legal declarations without explicit user decision.",
     parameters: {
       type: "object",
       properties: {

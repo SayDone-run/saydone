@@ -338,9 +338,11 @@ await direct("Команда «стоп»", async () => {
   await sleep(1500);
   const t = Date.now();
   await call("/emergency-stop", { source: "double_esc" });
+  const answered = Date.now() - t;
   await running;
-  must(Date.now() - t < 3000, `took ${Date.now() - t} ms`);
-  return `${Date.now() - t} мс`;
+  const took = Date.now() - t;
+  must(took < 3000, `took ${took} ms, the stop itself answered in ${answered} ms`);
+  return `${took} мс`;
 });
 await direct("Голос компьютера", async () => {
   const r = await call("/test-tts", { text: "SayDone is ready" });

@@ -881,6 +881,12 @@ export class FileOpsEngine {
         throw new Error(`File or folder does not exist: ${check.resolved}`);
       }
 
+      // On Linux shell.openPath can freeze the whole app until the opened program is closed.
+      if (this.platform === "linux") {
+        await this.runCmd("xdg-open", [check.resolved]);
+        return { opened: true, path: check.resolved, backend: "linux-xdg-open" };
+      }
+
       // Prefer Electron shell.openPath when running inside Electron
       try {
         // eslint-disable-next-line @typescript-eslint/no-var-requires

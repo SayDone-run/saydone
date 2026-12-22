@@ -102,6 +102,16 @@ describe.skipIf(!browser)("unknown buttons on a real page", () => {
     expect(await hits()).toEqual([]);
   }, 60_000);
 
+  it("finds a control by the words on it, and still asks", async () => {
+    for (const target of ["Kustuta", " kustuta ", "text=Eemalda", 'button:has-text("Kustuta")']) {
+      expect((await run("browser_click", { target })).status, target).toBe("needs_confirm");
+    }
+    // Two controls are called "Next", so it must not guess.
+    expect((await run("browser_click", { target: "Next" })).status).toBe("error");
+    expect((await run("browser_type", { target: "Nimi", text: "Mari" })).status).toBe("executed");
+    expect(await hits()).toEqual([]);
+  }, 60_000);
+
   it("still does harmless things alone and obeys a yes", async () => {
     expect((await run("browser_click", { target: "#more" })).status).toBe("executed");
     expect((await run("browser_type", { target: "#otsi", text: "kohv", pressEnter: true })).status).toBe("executed");
