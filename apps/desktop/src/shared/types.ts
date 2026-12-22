@@ -362,6 +362,7 @@ export interface SayDoneBridge {
   resolveConfirm(id: string, approved: boolean): Promise<VoiceSessionSnapshot>;
   setOrbitState(state: OrbitState): Promise<VoiceSessionSnapshot>;
   resizeWindow(width: number, height: number): Promise<void>;
+  setSettingsOpen?(open: boolean): Promise<void>;
   onSessionUpdate(listener: (snapshot: VoiceSessionSnapshot) => void): () => void;
   onTargetHighlight(listener: (payload: TargetHighlightPayload) => void): () => void;
   onTargetClear(listener: () => void): () => void;

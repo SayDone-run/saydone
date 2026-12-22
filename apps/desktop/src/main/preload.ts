@@ -58,6 +58,7 @@ const api: SayDoneBridge = {
     ipcRenderer.invoke("saydone:resolve-confirm", id, approved),
   setOrbitState: (state: OrbitState) =>
     ipcRenderer.invoke("saydone:set-orbit-state", state),
+  setSettingsOpen: (open: boolean) => ipcRenderer.invoke("saydone:set-settings-open", open === true),
   resizeWindow: (width: number, height: number) =>
     ipcRenderer.invoke("saydone:resize-window", width, height),
   onSessionUpdate: (listener: (snapshot: VoiceSessionSnapshot) => void) => {

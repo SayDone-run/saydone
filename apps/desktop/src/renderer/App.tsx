@@ -273,8 +273,70 @@ export const App: React.FC = () => {
     }));
   }, []);
 
+  const stageRef = useRef<HTMLDivElement | null>(null);
+
+  // Settings opens in a larger, resizable window; main clamps it to the display.
+  useEffect(() => {
+    if (!isElectron || previewMode) return;
+    void window.saydone?.setSettingsOpen?.(settingsOpen);
+  }, [settingsOpen]);
+
+  // While settings is open, report the height its content needs (main clamps it).
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!isElectron || previewMode || !settingsOpen || !stage || typeof ResizeObserver === "undefined") return;
+    let last = 0;
+    const measure = () => {
+      const drawer = stage.querySelector<HTMLElement>(".settings-drawer");
+      const pill = stage.querySelector<HTMLElement>(".hud-pill");
+      if (!drawer) return;
+      const ds = getComputedStyle(drawer);
+      const ss = getComputedStyle(stage);
+      const kids = Array.from(drawer.children) as HTMLElement[];
+      const gap = parseFloat(ds.rowGap) || 0;
+      const inner = kids.reduce((a, k) => a + k.offsetHeight, 0) + gap * Math.max(0, kids.length - 1);
+      const h = Math.ceil(
+        inner + parseFloat(ds.paddingTop) + parseFloat(ds.paddingBottom) + 2 +
+        (pill?.offsetHeight ?? 0) + (parseFloat(ss.rowGap) || 0) +
+        parseFloat(ss.paddingTop) + parseFloat(ss.paddingBottom),
+      );
+      if (Math.abs(h - last) < 2) return;
+      last = h;
+      void window.saydone?.resizeWindow?.(0, h);
+    };
+    const ro = new ResizeObserver(measure);
+    const drawer = stage.querySelector<HTMLElement>(".settings-drawer");
+    if (drawer) Array.from(drawer.children).forEach((k) => ro.observe(k));
+    const mo = new MutationObserver(() => {
+      ro.disconnect();
+      const d = stage.querySelector<HTMLElement>(".settings-drawer");
+      if (d) Array.from(d.children).forEach((k) => ro.observe(k));
+      measure();
+    });
+    if (drawer) mo.observe(drawer, { childList: true });
+    const t = setTimeout(measure, 50);
+    return () => { ro.disconnect(); mo.disconnect(); clearTimeout(t); };
+  }, [settingsOpen]);
+
+  // The HUD grows in height for longer answers and confirmations (main clamps to the work area).
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!isElectron || previewMode || settingsOpen || !el || typeof ResizeObserver === "undefined") return;
+    let last = 0;
+    const report = () => {
+      const h = Math.ceil(el.scrollHeight);
+      if (Math.abs(h - last) < 2) return;
+      last = h;
+      void window.saydone?.resizeWindow?.(660, h);
+    };
+    const ro = new ResizeObserver(report);
+    ro.observe(el);
+    report();
+    return () => ro.disconnect();
+  }, [settingsOpen]);
+
   const hudContent = (
-    <div className={`hud-stage ${settingsOpen ? "settings-open" : ""}`}>
+    <div ref={stageRef} className={`hud-stage ${settingsOpen ? "settings-open" : ""}`}>
       <HudPill
         session={session}
         voiceName={voiceName}

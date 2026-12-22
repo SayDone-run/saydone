@@ -172,7 +172,7 @@ body,
 }
 
 .hud-stage.settings-open {
-  width: 900px;
+  width: 100%;
 }
 
 /* Obsidian Glass Pill */
@@ -1565,3 +1565,41 @@ body,
 .ext-layout .ext-icon-mini,
 .ext-layout .btn-approve,
 .ext-layout .btn-cancel { font-size: 12px; }
+
+
+/* ── Window-fitting layout (sizing only; colours and components unchanged) ──
+   Settings fills the window main sized for the display; cards flow into as many
+   ~400px columns as fit; the panel scrolls inside with the header always visible. */
+html, body { overflow: hidden; }
+.hud-stage { box-sizing: border-box; max-height: 100vh; }
+.hud-stage:not(.settings-open) { overflow-y: auto; }
+.hud-stage.settings-open {
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+}
+.hud-stage.settings-open .settings-drawer {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.hud-stage.settings-open .settings-top {
+  position: sticky;
+  top: -18px;
+  z-index: 5;
+  margin-top: -18px;
+  padding-top: 18px;
+  background: #F5F5F7;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.hud-stage.settings-open .settings-drawer-dark .settings-top { background: #0D0D0F; }
+.hud-stage.settings-open .settings-top > .icon-btn { margin-left: auto; }
+.hud-stage.settings-open .settings-grid,
+.hud-stage.settings-open .ext-layout {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  align-items: start;
+}
+.hud-stage.settings-open .settings-grid > div:not([class]),
+.hud-stage.settings-open .ext-layout > .ext-col { display: contents !important; }

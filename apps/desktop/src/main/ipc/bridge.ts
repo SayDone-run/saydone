@@ -1,3 +1,5 @@
+import type { Rectangle } from "electron";
+import { clampRect, hudBounds, HUD_SIZE, settingsBounds, SETTINGS_MIN } from "../windowGeometry";
 import {
   app,
   BrowserWindow,
@@ -127,6 +129,32 @@ export class DesktopIpcBridge {
   private mcpManager: McpClientManager;
   private mcpHostServer: SayDoneMcpHostServer;
   private getWindow: () => BrowserWindow | null;
+  private settingsWindowOpen = false;
+  private settingsUserSized = false;
+  private hudAnchorY: number | null = null;
+  private ignoreResizeUntil = 0;
+  private hudBoundsBeforeSettings: Rectangle | null = null;
+  private settingsResizeListener: (() => void) | null = null;
+
+  private windowStatePath(): string {
+    return path.join(app.getPath("userData"), "window-state.json");
+  }
+
+  private readWindowState(): { settings?: { width: number; height: number } } {
+    try {
+      return JSON.parse(fs.readFileSync(this.windowStatePath(), "utf8"));
+    } catch {
+      return {};
+    }
+  }
+
+  private writeWindowState(state: { settings?: { width: number; height: number } }): void {
+    try {
+      fs.writeFileSync(this.windowStatePath(), JSON.stringify(state));
+    } catch {
+      /* best effort */
+    }
+  }
   private isHotkeyRegistered: () => boolean;
 
   constructor(
@@ -628,15 +656,60 @@ export class DesktopIpcBridge {
       this.overlayManager?.clear();
     });
 
-    ipcMain.handle(
-      "saydone:resize-window",
-      (_e, width: number, height: number) => {
-        const win = this.getWindow();
-        if (win && !win.isDestroyed()) {
-          win.setSize(Math.round(width), Math.round(height), true);
-        }
-      },
-    );
+    ipcMain.handle("saydone:resize-window", (_e, width: unknown, height: unknown) => {
+      const win = this.getWindow();
+      if (!win || win.isDestroyed()) return;
+      void width;
+      const cur = win.getBounds();
+      const work = screen.getDisplayMatching(cur).workArea;
+      if (this.settingsWindowOpen) {
+        // Settings height follows its content until the user resizes it by hand.
+        if (this.settingsUserSized) return;
+        const h = Math.max(SETTINGS_MIN.height, Number(height) || 0);
+        this.ignoreResizeUntil = Date.now() + 800;
+        win.setBounds(clampRect({ ...cur, height: h }, work, SETTINGS_MIN), false);
+        return;
+      }
+      // Remember the HUD's normal top so it returns there after a long answer shrinks again.
+      if (cur.height <= HUD_SIZE.height || this.hudAnchorY === null) this.hudAnchorY = cur.y;
+      win.setBounds(hudBounds({ ...cur, y: this.hudAnchorY }, Number(height), work), false);
+    });
+
+    ipcMain.handle("saydone:set-settings-open", (_e, open: unknown) => {
+      const win = this.getWindow();
+      if (!win || win.isDestroyed()) return;
+      if (open === true && !this.settingsWindowOpen) {
+        this.settingsWindowOpen = true;
+        const cur = win.getBounds();
+        this.hudBoundsBeforeSettings = { ...cur, y: this.hudAnchorY ?? cur.y, height: HUD_SIZE.height };
+        const work = screen.getDisplayMatching(cur).workArea;
+        const remembered = this.readWindowState().settings;
+        this.settingsUserSized = Boolean(remembered);
+        const b = settingsBounds(cur, work, remembered);
+        this.ignoreResizeUntil = Date.now() + 800;
+        win.setResizable(true);
+        win.setMinimumSize(Math.min(SETTINGS_MIN.width, b.width), Math.min(SETTINGS_MIN.height, b.height));
+        win.setBounds(b, false);
+        const onResized = () => {
+          if (!this.settingsWindowOpen || win.isDestroyed() || Date.now() < this.ignoreResizeUntil) return;
+          this.settingsUserSized = true;
+          const nb = win.getBounds();
+          this.writeWindowState({ settings: { width: nb.width, height: nb.height } });
+        };
+        this.settingsResizeListener = onResized;
+        win.on("resized", onResized);
+      } else if (open === false && this.settingsWindowOpen) {
+        this.settingsWindowOpen = false;
+        if (this.settingsResizeListener) win.removeListener("resized", this.settingsResizeListener);
+        this.settingsResizeListener = null;
+        const prev = this.hudBoundsBeforeSettings ?? win.getBounds();
+        const work = screen.getDisplayMatching(prev).workArea;
+        win.setMinimumSize(1, 1);
+        this.ignoreResizeUntil = Date.now() + 800;
+        win.setBounds(clampRect({ ...prev, width: HUD_SIZE.width, height: Math.max(HUD_SIZE.height, prev.height) }, work, HUD_SIZE), false);
+        win.setResizable(false);
+      }
+    });
   }
 
   public handleWindowEscPress(isAutoRepeat = false): Promise<boolean> {
