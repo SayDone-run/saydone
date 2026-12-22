@@ -113,7 +113,15 @@ export function validateSafeFsPath(
   const rawLower = trimmed.replace(/\\/g, "/").toLowerCase();
   const normalizedLower = resolved.replace(/\\/g, "/").toLowerCase();
 
-  for (const sysPath of PROTECTED_SYSTEM_PATHS) {
+  // macOS os.tmpdir() lives under /var/folders/... (or /private/var/folders/...),
+  // which is user-owned scratch space even though /var itself is protected.
+  const tmpResolved = path.resolve(os.tmpdir()).replace(/\\/g, "/").toLowerCase();
+  const isUserTempPath =
+    normalizedLower === tmpResolved ||
+    normalizedLower.startsWith(tmpResolved + "/") ||
+    normalizedLower.startsWith("/private" + tmpResolved + "/");
+
+  if (!isUserTempPath) for (const sysPath of PROTECTED_SYSTEM_PATHS) {
     const sysLower = sysPath.replace(/\\/g, "/").toLowerCase();
     if (
       normalizedLower === sysLower ||
