@@ -25,7 +25,7 @@ export function LiveDemosSection() {
       <div className="wrap">
         <div className="demos-head">
           <div>
-            <span className="eyebrow">LIVE MINI-DEMOS</span>
+            <span className="eyebrow">Live mini-demos</span>
             <h2 id="demos-heading" className="demos-title">
               See SayDone in action.
             </h2>
@@ -47,7 +47,7 @@ export function LiveDemosSection() {
                   className={isActive ? "demos-tab is-active" : "demos-tab"}
                   onClick={() => setActive(tab.id)}
                 >
-                  <span className="demos-tab-num">{tab.num}</span>
+                  
                   <span>{tab.label}</span>
                 </button>
               );
@@ -104,7 +104,7 @@ export function LiveDemosSection() {
             </div>
 
             <div className="demo-body">
-              <div className="demo-kicker">01 · MESSENGERS + CONFIRM GUARD</div>
+              <div className="demo-kicker">Messengers with confirmation</div>
               <h3 className="demo-card-title">Drafts fast. Waits for your nod.</h3>
               <p className="demo-card-desc">
                 Voice drafts your Telegram, WhatsApp, or Slack reply and locks to the
@@ -196,7 +196,7 @@ export function LiveDemosSection() {
             </div>
 
             <div className="demo-body">
-              <div className="demo-kicker">02 · WHOLE COMPUTER</div>
+              <div className="demo-kicker">Your whole computer</div>
               <h3 className="demo-card-title">Browsers, folders &amp; every app.</h3>
               <p className="demo-card-desc">
                 Clears 47 tabs down to 3 pinned and sorts messy Downloads into clean
@@ -274,7 +274,7 @@ export function LiveDemosSection() {
             </div>
 
             <div className="demo-body">
-              <div className="demo-kicker">03 · PHONE + DRIVE MODE</div>
+              <div className="demo-kicker">Phone and drive mode</div>
               <h3 className="demo-card-title">Hands-free in your pocket &amp; car.</h3>
               <p className="demo-card-desc">
                 Speak through your car mic for accurate place search and instant route

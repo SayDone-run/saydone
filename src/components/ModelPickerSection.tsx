@@ -183,7 +183,7 @@ export function ModelPickerSection() {
   return (
     <section className="section model-picker" aria-labelledby="model-picker-title">
       <div className="wrap">
-        <span className="eyebrow">CHOOSE YOUR MODEL · ZERO LOCK-IN</span>
+        <span className="eyebrow">Choose your model, with zero lock-in</span>
         <h2 id="model-picker-title" className="section-h2">
           Run free offline, free cloud, or your own flagship key.
         </h2>

@@ -54,7 +54,7 @@ export function SiteFooter() {
                 height={36}
                 style={{ width: "36px", height: "36px", borderRadius: "6px", objectFit: "cover" }}
               />
-              <span style={{ fontSize: "13px", fontWeight: 500, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--ink)" }}>
+              <span style={{ fontSize: "13px", fontWeight: 500, color: "var(--ink)" }}>
                 SayDone
               </span>
             </div>

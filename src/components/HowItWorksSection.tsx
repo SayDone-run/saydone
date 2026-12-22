@@ -16,7 +16,7 @@ const STEPS: StepItem[] = [
     num: "02",
     title: "Pick model & voice",
     desc: "Plug in your own API key (Grok, OpenAI, Claude) or run 100% offline with Ollama. Choose from 10 studio cosmic voices & tone mode.",
-    tag: "BYOK · Local Ollama",
+    tag: "Bring your own key or local Ollama",
   },
   {
     num: "03",
@@ -37,7 +37,7 @@ export function HowItWorksSection() {
     <section id="how-it-works" className="hiw-band" aria-labelledby="hiw-heading">
       <div className="wrap">
         <div className="hiw-head">
-          <span className="eyebrow">HOW IT WORKS</span>
+          <span className="eyebrow">How it works</span>
           <h2 id="hiw-heading" className="hiw-title">
             From download to hands-free in 60 seconds.
           </h2>

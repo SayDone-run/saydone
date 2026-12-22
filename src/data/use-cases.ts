@@ -18,7 +18,7 @@ export const USE_CASES: Record<string, UseCasePage> = {
     metaTitle: "macOS Voice Control & Background AI Agent — SayDone",
     metaDescription:
       "Control macOS hands-free without losing your mouse cursor. SayDone uses native Apple Accessibility API, <150ms barge-in, and local Ollama or cloud models.",
-    eyebrow: "USE CASE · MACOS",
+    eyebrow: "Use case for macOS",
     headline: "Native voice control for Mac that never hijacks your cursor.",
     lead: "Built directly on macOS Accessibility (AXUIElement), AppleScript, Shell, and Browser CDP. Keep working in Figma or Xcode while SayDone operates Mail, Finder, Slack, and Chrome in the background.",
     highlights: [
@@ -65,7 +65,7 @@ export const USE_CASES: Record<string, UseCasePage> = {
     metaTitle: "Windows Voice Control & Background AI OS Layer — SayDone",
     metaDescription:
       "Full-duplex voice control for Windows 11 and 10 via native UI Automation (UIA), PowerShell, and Browser CDP. Faster and deeper than built-in Windows Voice Access.",
-    eyebrow: "USE CASE · WINDOWS",
+    eyebrow: "Use case for Windows",
     headline: "Full-duplex voice automation for Windows 11 & 10.",
     lead: "While most AI voice tools are Mac-only, SayDone ships first-class Windows support powered by Microsoft UI Automation (UIA), PowerShell, and Chrome/Edge CDP — with background multi-tasking and zero telemetry.",
     highlights: [
@@ -112,7 +112,7 @@ export const USE_CASES: Record<string, UseCasePage> = {
     metaTitle: "Phone Remote — Control Your Mac or PC by Voice From Anywhere | SayDone",
     metaDescription:
       "Speak into your iPhone or Android via app.saydone.run or the Android APK. End-to-end encrypted commands execute on your desktop and reply by voice.",
-    eyebrow: "USE CASE · PHONE REMOTE",
+    eyebrow: "Use case for Phone Remote",
     headline: "Your entire desktop, one voice command away from your phone.",
     lead: "Step away from your desk without losing momentum. Open app.saydone.run on iPhone or Android (or install the native Android .apk), speak naturally, and your Mac or Windows machine executes over an E2EE tunnel and replies aloud.",
     highlights: [
@@ -159,7 +159,7 @@ export const USE_CASES: Record<string, UseCasePage> = {
     metaTitle: "Voice Control for Telegram, WhatsApp, Slack & Viber — SayDone",
     metaDescription:
       "Dictate, attach files, and reply across Telegram, WhatsApp, Viber, iMessage, Slack, and Discord with Chat-Header Lock and spoken confirmation before sending.",
-    eyebrow: "USE CASE · MESSENGERS",
+    eyebrow: "Use case for messengers",
     headline: "Hands-free messaging that can never send to the wrong chat.",
     lead: "Sending a message to the wrong person is the #1 fear with voice automation. SayDone solves it structurally with Chat-Header Lock and a mandatory spoken read-back at the Safety Gate.",
     highlights: [
@@ -206,7 +206,7 @@ export const USE_CASES: Record<string, UseCasePage> = {
     metaTitle: "Offline Local Voice AI Agent with Ollama ($0/mo) — SayDone",
     metaDescription:
       "Run a full desktop voice assistant completely offline at $0/month. Pair SayDone with Ollama or LM Studio, local Silero VAD, and private on-disk SQLite memory.",
-    eyebrow: "USE CASE · LOCAL OFFLINE AI",
+    eyebrow: "Use case for local offline AI",
     headline: "100% offline voice operating layer. $0 per month.",
     lead: "No API subscriptions, no cloud transcripts, no vendor lock-in. Connect SayDone to Ollama or LM Studio on localhost and keep every spoken word, screen inspection, and macro inside your own machine.",
     highlights: [

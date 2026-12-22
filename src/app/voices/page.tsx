@@ -19,7 +19,7 @@ export default function VoicesPage() {
 
       <section className="page-hero">
         <div className="wrap">
-          <span className="eyebrow">AUDIO ARCHITECTURE · 10 COSMIC VOICES</span>
+          <span className="eyebrow">Audio architecture with 10 cosmic voices</span>
           <h1 className="page-title">Voices engineered from scratch.</h1>
           <p className="page-lead">
             Ten original next-generation cosmic voices — 4 female, 6 male —
@@ -40,7 +40,7 @@ export default function VoicesPage() {
           <div className="grid-2">
             <article className="panel">
               <div>
-                <span className="eyebrow">CUSTOM VOICE CLONE</span>
+                <span className="eyebrow">Custom voice clone</span>
                 <h2 className="panel-title">Your Own Voice, Mastered at 48 kHz</h2>
                 <p className="panel-body">
                   Record a 20-second sample locally on your Mac or PC. SayDone builds
@@ -49,12 +49,12 @@ export default function VoicesPage() {
                   your machine.
                 </p>
               </div>
-              <div className="meta-quiet">LOCAL ON-DISK · ZERO CLOUD UPLOAD</div>
+              <div className="meta-quiet">Stored locally on disk, never uploaded</div>
             </article>
 
             <article className="panel">
               <div>
-                <span className="eyebrow">FULL-DUPLEX AUDIO</span>
+                <span className="eyebrow">Full-duplex audio</span>
                 <h2 className="panel-title">Barge-In Under 150 Milliseconds</h2>
                 <p className="panel-body">
                   Acoustic echo cancellation separates SayDone&apos;s speaker output

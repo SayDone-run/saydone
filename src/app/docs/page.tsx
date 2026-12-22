@@ -50,7 +50,7 @@ export default function DocsPage() {
 
       <section className="page-hero">
         <div className="wrap">
-          <span className="eyebrow">DOCUMENTATION · QUICK START</span>
+          <span className="eyebrow">Documentation and quick start</span>
           <h1 className="page-title">Up and running in sixty seconds.</h1>
           <p className="page-lead">
             Connect any cloud model or local Ollama, enable 4-tier background OS
@@ -62,20 +62,20 @@ export default function DocsPage() {
 
       <section className="section">
         <div className="wrap">
-          <span className="eyebrow">01 · QUICK START</span>
+          <span className="eyebrow">Quick start</span>
           <h2 className="section-h2">Four steps from download to full-duplex control.</h2>
           <div className="grid-2" style={{ marginTop: "32px" }}>
-            <article className="panel"><div><div className="meta-quiet" style={{ marginBottom: "10px" }}>STEP 01</div><h3 className="panel-title">Install &amp; Grant Accessibility</h3><p className="panel-body">Install the native macOS <code>.dmg</code> or Windows <code>.exe</code>. Grant Accessibility (macOS) or UI Automation (Windows) so SayDone can operate apps in the background without moving your mouse cursor.</p></div></article>
-            <article className="panel"><div><div className="meta-quiet" style={{ marginBottom: "10px" }}>STEP 02</div><h3 className="panel-title">Choose Your Model (Zero Lock-In)</h3><p className="panel-body">Enter an API key for OpenAI, Anthropic Claude, xAI Grok, Google Gemini, or DeepSeek — stored only in your OS keychain — or pick local <strong>Ollama / LM Studio</strong> for 100% offline $0 operation.</p></div></article>
-            <article className="panel"><div><div className="meta-quiet" style={{ marginBottom: "10px" }}>STEP 03</div><h3 className="panel-title">Select Voice &amp; Character</h3><p className="panel-body">Pick any of the 10 cosmic voices (Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Atlas, Kronos, Solon) or clone your own voice locally. Toggle Polite, Direct, or Unfiltered tone anytime.</p></div></article>
-            <article className="panel"><div><div className="meta-quiet" style={{ marginBottom: "10px" }}>STEP 04</div><h3 className="panel-title">Pair Phone Remote (Optional)</h3><p className="panel-body">Open <code>app.saydone.run</code> on iPhone or Android and scan the QR code in desktop settings to establish an end-to-end encrypted remote voice bridge.</p></div></article>
+            <article className="panel"><div><div className="meta-quiet" style={{ marginBottom: "10px" }}>Step 1</div><h3 className="panel-title">Install &amp; Grant Accessibility</h3><p className="panel-body">Install the native macOS <code>.dmg</code> or Windows <code>.exe</code>. Grant Accessibility (macOS) or UI Automation (Windows) so SayDone can operate apps in the background without moving your mouse cursor.</p></div></article>
+            <article className="panel"><div><div className="meta-quiet" style={{ marginBottom: "10px" }}>Step 2</div><h3 className="panel-title">Choose Your Model (Zero Lock-In)</h3><p className="panel-body">Enter an API key for OpenAI, Anthropic Claude, xAI Grok, Google Gemini, or DeepSeek — stored only in your OS keychain — or pick local <strong>Ollama / LM Studio</strong> for 100% offline $0 operation.</p></div></article>
+            <article className="panel"><div><div className="meta-quiet" style={{ marginBottom: "10px" }}>Step 3</div><h3 className="panel-title">Select Voice &amp; Character</h3><p className="panel-body">Pick any of the 10 cosmic voices (Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Atlas, Kronos, Solon) or clone your own voice locally. Toggle Polite, Direct, or Unfiltered tone anytime.</p></div></article>
+            <article className="panel"><div><div className="meta-quiet" style={{ marginBottom: "10px" }}>Step 4</div><h3 className="panel-title">Pair Phone Remote (Optional)</h3><p className="panel-body">Open <code>app.saydone.run</code> on iPhone or Android and scan the QR code in desktop settings to establish an end-to-end encrypted remote voice bridge.</p></div></article>
           </div>
         </div>
       </section>
 
       <section className="section">
         <div className="wrap">
-          <span className="eyebrow">02 · MODEL CONFIGURATION</span>
+          <span className="eyebrow">Model configuration</span>
           <h2 className="section-h2">Local Ollama or any frontier provider.</h2>
           <p className="section-sub">Switch providers per task or keep everything strictly on localhost.</p>
           <pre className="code-block">{CONFIG_TOML}</pre>
@@ -84,7 +84,7 @@ export default function DocsPage() {
 
       <section className="section">
         <div className="wrap">
-          <span className="eyebrow">03 · POWER WORKFLOWS</span>
+          <span className="eyebrow">Power workflows</span>
           <h2 className="section-h2">Show Once Macros, Screen Watcher &amp; Parallel Tasks.</h2>
           <div className="grid-3" style={{ marginTop: "32px" }}>
             <article className="panel"><div><h3 className="panel-title">Show Once → Voice Macro</h3><p className="panel-body">Say &ldquo;Record macro: Weekly Export.&rdquo; Perform the click or app sequence once. SayDone stores the semantic AX/UIA steps in local SQLite so you can replay it by voice or on a cron schedule.</p></div></article>

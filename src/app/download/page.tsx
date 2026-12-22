@@ -27,7 +27,7 @@ export default function DownloadPage() {
 
       <section className="page-hero">
         <div className="wrap">
-          <span className="eyebrow">DOWNLOAD · MIT OPEN SOURCE</span>
+          <span className="eyebrow">Download, open source under MIT</span>
           <h1 className="page-title">Install on every screen you own.</h1>
           <p className="page-lead">
             Free, open source, and local-first. Every desktop installer and mobile
@@ -125,7 +125,7 @@ export default function DownloadPage() {
 
       <section className="section">
         <div className="wrap">
-          <span className="eyebrow">BUILD INTEGRITY</span>
+          <span className="eyebrow">Build integrity</span>
           <h2 className="section-h2">Verify every installer with SHA-256.</h2>
           <p className="section-sub">
             Every release on GitHub includes a signed SHA256SUMS.txt manifest next to

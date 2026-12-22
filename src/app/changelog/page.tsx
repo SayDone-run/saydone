@@ -17,7 +17,7 @@ export default function ChangelogPage() {
       <SiteHeader bordered />
       <section className="page-hero">
         <div className="wrap">
-          <span className="eyebrow">CHANGELOG · RELEASES</span>
+          <span className="eyebrow">Changelog and releases</span>
           <h1 className="page-title">Shipping in clean, verifiable stages.</h1>
           <p className="page-lead">Every release is tagged on GitHub Releases with signed SHA-256 manifests.</p>
           <div style={{ marginTop: "24px" }}>
@@ -32,7 +32,7 @@ export default function ChangelogPage() {
           <div className="faq-list">
             <article className="faq-item">
               <div>
-                <div className="meta-quiet">v0.1.0-preview · DECEMBER 2026</div>
+                <div className="meta-quiet">v0.1.0 preview, December 2026</div>
                 <h2 className="faq-q" style={{ marginTop: "8px" }}>Desktop Core, 10 Cosmic Voices &amp; Safety Gate</h2>
               </div>
               <div className="faq-a">
@@ -41,7 +41,7 @@ export default function ChangelogPage() {
             </article>
             <article className="faq-item">
               <div>
-                <div className="meta-quiet">v0.2.0 · NEXT MILESTONE</div>
+                <div className="meta-quiet">v0.2.0, next milestone</div>
                 <h2 className="faq-q" style={{ marginTop: "8px" }}>Phone Remote (app.saydone.run) &amp; Show Once Macros</h2>
               </div>
               <div className="faq-a">

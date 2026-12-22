@@ -17,7 +17,7 @@ export function VoiceGallery() {
       <VoicePills />
 
       <section style={{ marginTop: "72px" }}>
-        <span className="eyebrow">CHARACTER &amp; TONE CONTROL</span>
+        <span className="eyebrow">Character and tone control</span>
         <h2 className="section-h2">Switch character without switching models.</h2>
         <p className="section-sub">
           Every cosmic voice — and your own voice clone — adapts instantly between Polite, Direct, and Unfiltered delivery.
@@ -39,7 +39,7 @@ export function VoiceGallery() {
         </div>
 
         <div className="tone-preview">
-          <div className="meta-quiet">{activeTone.label.toUpperCase()} MODE · {activeTone.summary}</div>
+          <div className="meta-quiet">{activeTone.label} mode: {activeTone.summary}</div>
           <p className="tone-quote">&ldquo;{activeTone.example}&rdquo;</p>
         </div>
       </section>

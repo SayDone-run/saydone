@@ -209,7 +209,7 @@ export default function HomePage() {
                 </p>
               </div>
               <div className="slab-foot">
-                <span>AX / UIA · Browser CDP · Shell · Vision</span>
+                <span>Accessibility, browser, shell and vision</span>
                 <span>Architecture →</span>
               </div>
             </Link>
@@ -219,7 +219,7 @@ export default function HomePage() {
 
       <section className="home-voices" aria-labelledby="home-voices-title">
         <div className="wrap">
-          <span className="eyebrow">COSMIC VOICES · EN / RU</span>
+          <span className="eyebrow">Cosmic voices in English and Russian</span>
           <h2 id="home-voices-title" className="section-h2">Two of our ten voices. Tap to listen.</h2>
           <VoicePills describe={false} voices={COSMIC_VOICES.filter((v) => v.slug === "nova" || v.slug === "orion")} />
           <div className="home-voices-cta">
@@ -240,7 +240,7 @@ export default function HomePage() {
           <div className="plat-top">
             <div className="plat-word">SayDone</div>
             <div className="plat-right">
-              <span className="prism-tag">v0.1 OPEN PREVIEW · MIT</span>
+              <span className="prism-tag">v0.1 open preview, MIT licence</span>
               <span className="plat-caption">
                 One voice layer across every desktop workflow.
               </span>

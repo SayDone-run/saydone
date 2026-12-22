@@ -33,7 +33,7 @@ export default function FaqPage() {
 
       <section className="page-hero">
         <div className="wrap">
-          <span className="eyebrow">FREQUENTLY ASKED QUESTIONS</span>
+          <span className="eyebrow">Frequently asked questions</span>
           <h1 className="page-title">Direct answers. Zero marketing filler.</h1>
           <p className="page-lead">
             Everything you need to know about how SayDone operates on macOS,
@@ -48,7 +48,7 @@ export default function FaqPage() {
             {FAQ_ITEMS.map((item) => (
               <article key={item.q} className="faq-item">
                 <div>
-                  <div className="meta-quiet" style={{ marginBottom: "8px" }}>{item.category.toUpperCase()}</div>
+                  <div className="meta-quiet" style={{ marginBottom: "8px" }}>{item.category}</div>
                   <h2 className="faq-q">{item.q}</h2>
                 </div>
                 <div className="faq-a">

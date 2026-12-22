@@ -79,13 +79,13 @@ export default async function UseCaseRoute({
 
       <section className="section">
         <div className="wrap">
-          <span className="eyebrow">REAL WORKFLOW EXAMPLES</span>
+          <span className="eyebrow">Real workflow examples</span>
           <h2 className="section-h2">Speak once. Executed quietly in the background.</h2>
           <div className="faq-list" style={{ marginTop: "32px" }}>
             {data.workflow.map((w) => (
               <article key={w.step} className="faq-item">
                 <div>
-                  <div className="meta-quiet">STEP {w.step}</div>
+                  <div className="meta-quiet">Step {w.step}</div>
                   <h3 className="faq-q" style={{ marginTop: "8px" }}>{w.command}</h3>
                 </div>
                 <div className="faq-a">
@@ -99,7 +99,7 @@ export default async function UseCaseRoute({
 
       <section className="section">
         <div className="wrap">
-          <span className="eyebrow">TECHNICAL SPECIFICATIONS</span>
+          <span className="eyebrow">Technical specifications</span>
           <div className="spec-list" style={{ maxWidth: "680px", marginTop: "16px" }}>
             {data.specs.map((s) => (
               <div key={s.label} className="spec-row">

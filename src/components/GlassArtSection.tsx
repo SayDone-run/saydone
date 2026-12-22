@@ -36,7 +36,7 @@ export function TierGlassBand() {
           </div>
         </figure>
         <div className="glass-art-copy">
-          <span className="glass-art-kicker">4-TIER NATIVE OS LAYER</span>
+          <span className="glass-art-kicker">Four-tier native OS layer</span>
           <h2 className="glass-art-title">Four layers. One voice.</h2>
           <ol className="glass-art-tiers">
             {tiers.map(([n, t]) => (
