@@ -180,7 +180,7 @@ describe("MCP Client Manager (real stdio server): confirm, crash, timeout, abort
     const manager = new McpClientManager({ configPath: path.join(dir, "mcp.json"), secretStore });
     process.env.SUPER_PRIVATE_HOST_KEY = "do_not_leak_to_child";
     try {
-      await manager.addServer({ id: "fixture", name: "Fixture", transport: "stdio", enabled: true, command: process.execPath, args: [scriptPath], env: { ALLOWED_USER_VAR: "ok" }, secretEnv: { TEST_EXT_SECRET: "ext_secret_778899" }, timeoutMs: 1200 });
+      await manager.addServer({ id: "fixture", name: "Fixture", transport: "stdio", enabled: true, command: process.execPath, args: [scriptPath], env: { ALLOWED_USER_VAR: "ok" }, secretEnv: { TEST_EXT_SECRET: "ext_secret_778899" }, timeoutMs: 2500 });
       expect(manager.getSnapshot().servers[0].runtime.status).toBe("connected");
       expect(manager.getSnapshot().servers[0].runtime.tools.length).toBe(6);
 

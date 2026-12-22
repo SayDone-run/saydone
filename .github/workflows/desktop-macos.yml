@@ -57,7 +57,7 @@ jobs:
           export HOMEBREW_NO_AUTO_UPDATE=1
           export HOMEBREW_NO_INSTALL_CLEANUP=1
           export HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
-          if ! brew install --force-bottle whisper-cpp; then
+          if [ "$(uname -m)" != "arm64" ] || ! brew install --force-bottle whisper-cpp; then
             git clone --depth 1 https://github.com/ggml-org/whisper.cpp /tmp/whisper.cpp
             cmake -B /tmp/whisper.cpp/build -S /tmp/whisper.cpp -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON
             cmake --build /tmp/whisper.cpp/build --target whisper-cli -j"$(sysctl -n hw.ncpu)"
