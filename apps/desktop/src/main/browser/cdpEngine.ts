@@ -1622,6 +1622,36 @@ export class CdpBrowserEngine {
     this.onTargetClear?.();
   }
 
+  public abortCurrentAction(): void {
+    this.clearHighlight();
+  }
+
+  public async releaseModifierKeys(): Promise<string[]> {
+    if (!this.transport) return [];
+    const mods = [
+      { key: "Shift", code: "ShiftLeft", windowsVirtualKeyCode: 16 },
+      { key: "Control", code: "ControlLeft", windowsVirtualKeyCode: 17 },
+      { key: "Alt", code: "AltLeft", windowsVirtualKeyCode: 18 },
+      { key: "Meta", code: "MetaLeft", windowsVirtualKeyCode: 91 },
+    ];
+    const released: string[] = [];
+    for (const m of mods) {
+      try {
+        await this.send("Input.dispatchKeyEvent", {
+          type: "keyUp",
+          key: m.key,
+          code: m.code,
+          windowsVirtualKeyCode: m.windowsVirtualKeyCode,
+          modifiers: 0,
+        });
+        released.push(m.key);
+      } catch {
+        // ignore if CDP transport disconnected
+      }
+    }
+    return released;
+  }
+
   public getProfileDir(): string {
     return this.userDataDir;
   }

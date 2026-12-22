@@ -139,6 +139,7 @@ export class NativeOsEngine {
   private browserEngine?: CdpBrowserEngine;
   private platform: NodeJS.Platform;
   private runCmd: CommandRunner;
+  private isAbortedCheck?: () => boolean;
 
   constructor(options?: {
     guardrails?: GuardrailSettings;
@@ -158,6 +159,10 @@ export class NativeOsEngine {
     this.guardrails = guardrails;
   }
 
+  public setAbortCheck(fn: () => boolean): void {
+    this.isAbortedCheck = fn;
+  }
+
   /**
    * Routes a tool call through Tier 4 Confirm Guard first, then dispatches
    * to Tier 1 (Native OS APIs on macOS, Windows, Linux), Tier 2 (Safe FS & Browser),
@@ -165,8 +170,15 @@ export class NativeOsEngine {
    */
   public async dispatch(
     input: ToolCallInput,
-    options?: { approvedByUser?: boolean },
+    options?: { approvedByUser?: boolean; isAborted?: () => boolean },
   ): Promise<ExecutionResult> {
+    if (options?.isAborted?.() || this.isAbortedCheck?.()) {
+      return {
+        status: "blocked",
+        tier: "tier4_confirm_guard",
+        error: "Stopped by emergency stop.",
+      };
+    }
     const evaluation = evaluateActionRisk(
       {
         tool: input.tool,

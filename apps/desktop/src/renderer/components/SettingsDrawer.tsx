@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import type {
   AppSettings,
+  EmergencyStopStatus,
   PermissionSnapshot,
   ProviderId,
   ToneMode,
@@ -25,6 +26,7 @@ import { COSMIC_VOICES, SUPPORTED_LANGUAGES, TONE_MODES } from "../../shared/voi
 interface SettingsDrawerProps {
   settings: AppSettings;
   permissions: PermissionSnapshot;
+  stopStatus?: EmergencyStopStatus | null;
   onUpdate: (patch: Partial<AppSettings>) => void;
   onSaveKey: (provider: ProviderId, key: string) => void;
   onRequestPermission?: (kind: "microphone" | "accessibility" | "screenRecording") => void;
@@ -35,6 +37,7 @@ interface SettingsDrawerProps {
 export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   settings,
   permissions,
+  stopStatus,
   onUpdate,
   onSaveKey,
   onRequestPermission,
@@ -299,6 +302,12 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 {browserDataCleared ? "Cleared" : "Clear SayDone browser data"}
               </button>
             </div>
+
+            {stopStatus && (
+              <div className="guard-note" style={{ alignItems: "flex-start" }}>
+                <span>Emergency stop: {stopStatus.note}</span>
+              </div>
+            )}
 
             <div className="guard-note">
               <ShieldCheck size={13} color="#8E8E93" />

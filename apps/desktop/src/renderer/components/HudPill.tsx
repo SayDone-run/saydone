@@ -1,5 +1,5 @@
 import React from "react";
-import { Mic, MicOff, SlidersHorizontal, Zap } from "lucide-react";
+import { Mic, MicOff, SlidersHorizontal, Square, Zap } from "lucide-react";
 import type { OrbitState, VoiceSessionSnapshot } from "../../shared/types";
 import { OrbitCoreCanvas } from "./OrbitCoreCanvas";
 
@@ -27,6 +27,7 @@ interface HudPillProps {
   settingsOpen: boolean;
   onToggleMic: () => void;
   onBargeIn: () => void;
+  onEmergencyStop?: () => void;
   onToggleSettings: () => void;
 }
 
@@ -36,6 +37,7 @@ export const HudPill: React.FC<HudPillProps> = ({
   settingsOpen,
   onToggleMic,
   onBargeIn,
+  onEmergencyStop,
   onToggleSettings,
 }) => {
   const meta = STATE_META[session.state];
@@ -96,6 +98,16 @@ export const HudPill: React.FC<HudPillProps> = ({
           title={isListening ? "Stop listening" : "Start listening"}
         >
           {isListening ? <Mic size={16} /> : <MicOff size={16} />}
+        </button>
+
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onEmergencyStop ?? onBargeIn}
+          title="Stop (Double Esc within 1s)"
+          aria-label="Stop"
+        >
+          <Square size={13} />
         </button>
 
         <button

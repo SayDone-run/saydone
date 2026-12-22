@@ -129,6 +129,18 @@ export class VoicePipeline extends EventEmitter {
     return this.getSnapshot();
   }
 
+  public emergencyStop(reason = "Stopped."): VoiceSessionSnapshot {
+    this.cancelActiveTurn();
+    this.pendingConfirm = null;
+    this.ttsAudioBase64 = null;
+    this.activeTier = null;
+    this.state = "idle";
+    this.assistantReply = reason;
+    this.waveform = Array.from({ length: 16 }, () => 0.12);
+    this.emitUpdate();
+    return this.getSnapshot();
+  }
+
   private cancelActiveTurn(): void {
     if (this.activeAbortController) {
       this.activeAbortController.abort();

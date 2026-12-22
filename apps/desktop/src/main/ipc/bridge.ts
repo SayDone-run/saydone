@@ -19,6 +19,10 @@ import type {
   VoiceSessionSnapshot,
 } from "../../shared/types";
 import { CdpBrowserEngine } from "../browser/cdpEngine";
+import {
+  EmergencyStopController,
+  releaseLinuxModifierKeys,
+} from "../control/emergencyStop";
 import { TargetOverlayManager } from "../overlay/targetOverlayManager";
 import { resumeAgentTurn, runAgentTurn, type AgentResumeState } from "../llm/provider";
 import { DEFAULT_GUARDRAILS } from "../os/confirmGuard";
@@ -76,6 +80,8 @@ export class DesktopIpcBridge {
   private overlayManager?: TargetOverlayManager;
   private pendingTool: ToolCallInput | null = null;
   private pendingResume: AgentResumeState | null = null;
+  private emergencyStopCtrl: EmergencyStopController;
+  private activeCommandEpoch = 0;
   private getWindow: () => BrowserWindow | null;
   private isHotkeyRegistered: () => boolean;
 
@@ -127,6 +133,23 @@ export class DesktopIpcBridge {
         },
       },
     });
+
+    this.emergencyStopCtrl = new EmergencyStopController({
+      abortPipeline: (reason) => {
+        this.pipeline.emergencyStop(reason);
+      },
+      clearPendingConfirm: () => {
+        this.pendingTool = null;
+        this.pendingResume = null;
+      },
+      abortBrowserActions: () => {
+        this.browserEngine.abortCurrentAction();
+      },
+      releaseBrowserKeys: () => this.browserEngine.releaseModifierKeys(),
+      releaseOsKeys: () => releaseLinuxModifierKeys(),
+    });
+    this.engine.setAbortCheck(() => !this.emergencyStopCtrl.isEpochCurrent(this.activeCommandEpoch));
+    void this.emergencyStopCtrl.initGlobalListener();
 
     this.pipeline.on("update", (snapshot: VoiceSessionSnapshot) => {
       const win = this.getWindow();
@@ -238,6 +261,12 @@ export class DesktopIpcBridge {
     ipcMain.handle("saydone:start-listening", () => this.pipeline.startListening());
     ipcMain.handle("saydone:stop-listening", () => this.pipeline.stopListening());
     ipcMain.handle("saydone:trigger-barge-in", () => this.pipeline.triggerBargeIn());
+    ipcMain.handle("saydone:emergency-stop", () =>
+      this.emergencyStopCtrl.trigger("button"),
+    );
+    ipcMain.handle("saydone:get-emergency-stop-status", () =>
+      this.emergencyStopCtrl.getStatus(),
+    );
     ipcMain.handle("saydone:set-orbit-state", (_e, state: OrbitState) =>
       this.pipeline.setState(state),
     );
@@ -298,6 +327,8 @@ export class DesktopIpcBridge {
         this.pipeline.setState("acting");
 
         if (resumeState) {
+          const epoch = this.emergencyStopCtrl.getEpoch();
+          this.activeCommandEpoch = epoch;
           const signal = this.pipeline.createTurnAbortSignal();
           const apiKey = this.decryptApiKey(this.settings.provider.provider);
           try {
@@ -348,7 +379,7 @@ export class DesktopIpcBridge {
             const reply = resumed.replyText.trim() || `Done — ${tool.title ?? tool.tool} completed.`;
             return this.finishWithTts(reply);
           } catch (err) {
-            if (signal.aborted) return this.pipeline.getSnapshot();
+            if (signal.aborted || !this.emergencyStopCtrl.isEpochCurrent(epoch)) return this.pipeline.getSnapshot();
             const msg = err instanceof Error ? err.message : String(err);
             return this.pipeline.markDone(`Stopped after confirm: ${msg.slice(0, 120)}`);
           }
@@ -387,7 +418,17 @@ export class DesktopIpcBridge {
     );
   }
 
+  public handleWindowEscPress(isAutoRepeat = false): Promise<boolean> {
+    return this.emergencyStopCtrl.handleEscPress(isAutoRepeat);
+  }
+
+  public triggerEmergencyStop(source: "double_esc" | "button" | "instant_command" | "api" = "api") {
+    return this.emergencyStopCtrl.trigger(source);
+  }
+
   private async handleCommand(text: string): Promise<VoiceSessionSnapshot> {
+    const epoch = this.emergencyStopCtrl.getEpoch();
+    this.activeCommandEpoch = epoch;
     const signal = this.pipeline.createTurnAbortSignal();
     this.pipeline.setTranscript(text);
     this.pipeline.setState("thinking");
@@ -418,7 +459,7 @@ export class DesktopIpcBridge {
         },
       });
 
-      if (signal.aborted) return this.pipeline.getSnapshot();
+      if (signal.aborted || !this.emergencyStopCtrl.isEpochCurrent(epoch)) return this.pipeline.getSnapshot();
 
       if (turn.pendingConfirm?.proposedAction) {
         const pa = turn.pendingConfirm.proposedAction;
@@ -442,7 +483,7 @@ export class DesktopIpcBridge {
       const reply = turn.replyText.trim() || "Completed via native OS engine.";
       return this.finishWithTts(reply);
     } catch (err) {
-      if (signal.aborted) return this.pipeline.getSnapshot();
+      if (signal.aborted || !this.emergencyStopCtrl.isEpochCurrent(epoch)) return this.pipeline.getSnapshot();
       const msg = err instanceof Error ? err.message : String(err);
       return this.pipeline.markDone(`Provider offline or unconfigured: ${msg.slice(0, 120)}`);
     }
@@ -562,6 +603,10 @@ export class DesktopIpcBridge {
         }
       },
       triggerBargeIn: () => this.pipeline.triggerBargeIn(),
+      emergencyStop: (source: "double_esc" | "button" | "instant_command" | "api" = "api") =>
+        this.emergencyStopCtrl.trigger(source),
+      getEmergencyStopStatus: () => this.emergencyStopCtrl.getStatus(),
+      handleEscPress: (isAutoRepeat = false) => this.emergencyStopCtrl.handleEscPress(isAutoRepeat),
       resolveConfirm: async (id: string, approved: boolean) => {
         if (!this.pendingTool || this.pendingTool.id !== id) {
           this.pipeline.setPendingConfirm(null);
@@ -622,6 +667,7 @@ export class DesktopIpcBridge {
   }
 
   public async dispose(): Promise<void> {
+    this.emergencyStopCtrl.dispose();
     this.overlayManager?.destroy();
     await this.browserEngine.close();
   }

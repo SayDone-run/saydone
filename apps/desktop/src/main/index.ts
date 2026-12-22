@@ -153,6 +153,12 @@ function maybeStartE2eHarness(ipcBridge: DesktopIpcBridge): void {
           out = { started: true };
         } else if (req.url === "/barge-in" && req.method === "POST") {
           out = api.triggerBargeIn();
+        } else if (req.url === "/emergency-stop" && req.method === "POST") {
+          out = await api.emergencyStop(body.source ?? "api");
+        } else if (req.url === "/emergency-stop-status") {
+          out = api.getEmergencyStopStatus();
+        } else if (req.url === "/esc-press" && req.method === "POST") {
+          out = { triggered: await api.handleEscPress(Boolean(body.isAutoRepeat)) };
         } else if (req.url === "/resolve-confirm" && req.method === "POST") {
           out = await api.resolveConfirm(String(body.id ?? ""), Boolean(body.approved));
         } else if (req.url === "/submit-audio" && req.method === "POST") {
@@ -201,6 +207,12 @@ app.whenReady().then(() => {
     () => hotkeyRegistered,
   );
   bridge.register();
+  hudWindow.webContents.on("before-input-event", (_event, input) => {
+    // Observe Escape passively without calling preventDefault so ordinary Esc is never stolen
+    if (input.type === "keyDown" && input.key === "Escape") {
+      void bridge?.handleWindowEscPress(Boolean(input.isAutoRepeat));
+    }
+  });
   maybeStartE2eHarness(bridge);
 
   app.on("activate", () => {

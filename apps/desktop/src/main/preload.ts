@@ -24,6 +24,8 @@ const api: SayDoneBridge = {
   startListening: () => ipcRenderer.invoke("saydone:start-listening"),
   stopListening: () => ipcRenderer.invoke("saydone:stop-listening"),
   triggerBargeIn: () => ipcRenderer.invoke("saydone:trigger-barge-in"),
+  emergencyStop: () => ipcRenderer.invoke("saydone:emergency-stop"),
+  getEmergencyStopStatus: () => ipcRenderer.invoke("saydone:get-emergency-stop-status"),
   submitTextCommand: (text: string) =>
     ipcRenderer.invoke("saydone:submit-command", text),
   submitAudio: (audioBase64: string, mimeType: string) =>

@@ -142,6 +142,25 @@ export interface VoiceSessionSnapshot {
   ttsAudioBase64?: string | null;
 }
 
+export type EmergencyStopSource = "double_esc" | "button" | "instant_command" | "api";
+
+export interface EmergencyStopEvent {
+  source: EmergencyStopSource;
+  epoch: number;
+  timestamp: number;
+  abortedHandles: number;
+  killedProcesses: number;
+  releasedKeys: string[];
+}
+
+export interface EmergencyStopStatus {
+  globalDoubleEscSupported: boolean;
+  mode: "global-passive" | "window-only";
+  note: string;
+  stopCount: number;
+  lastStop: EmergencyStopEvent | null;
+}
+
 export interface SayDoneBridge {
   getSettings(): Promise<AppSettings>;
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
@@ -154,6 +173,8 @@ export interface SayDoneBridge {
   startListening(): Promise<VoiceSessionSnapshot>;
   stopListening(): Promise<VoiceSessionSnapshot>;
   triggerBargeIn(): Promise<VoiceSessionSnapshot>;
+  emergencyStop?(): Promise<EmergencyStopEvent>;
+  getEmergencyStopStatus?(): Promise<EmergencyStopStatus>;
   submitTextCommand(text: string): Promise<VoiceSessionSnapshot>;
   submitAudio(audioBase64: string, mimeType: string): Promise<VoiceSessionSnapshot>;
   updateWaveform(levels: number[]): Promise<void>;

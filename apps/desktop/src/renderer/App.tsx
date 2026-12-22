@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   AppSettings,
+  EmergencyStopStatus,
   PermissionSnapshot,
   ProviderId,
   SayDoneBridge,
@@ -107,6 +108,7 @@ export const App: React.FC = () => {
   );
   const [permissions, setPermissions] = useState<PermissionSnapshot>(DEFAULT_PERMISSIONS);
   const [settingsOpen, setSettingsOpen] = useState(previewMode === "settings");
+  const [stopStatus, setStopStatus] = useState<EmergencyStopStatus | null>(null);
   const [session, setSession] = useState<VoiceSessionSnapshot>(() =>
     previewMode === "hud-confirm" ? DEMO_CONFIRM_SESSION : DEFAULT_SESSION,
   );
@@ -148,6 +150,7 @@ export const App: React.FC = () => {
     if (!api) return;
     void api.getSettings().then(setSettings);
     void api.getPermissions().then(setPermissions);
+    void api.getEmergencyStopStatus?.().then(setStopStatus);
     void api.getSession().then(setSession);
     return api.onSessionUpdate(setSession);
   }, []);
@@ -176,6 +179,26 @@ export const App: React.FC = () => {
       setSession((prev) => ({ ...prev, state: "listening" }));
     }
   }, [session.state]);
+
+  const handleEmergencyStop = useCallback(() => {
+    voiceClientRef.current?.stopPlayback();
+    voiceClientRef.current?.stopCapture();
+    if (window.saydone?.emergencyStop) {
+      void window.saydone.emergencyStop().then(async () => {
+        const st = await window.saydone?.getEmergencyStopStatus?.();
+        if (st) setStopStatus(st);
+        const next = await window.saydone?.getSession();
+        if (next) setSession(next);
+      });
+      return;
+    }
+    setSession((prev) => ({
+      ...prev,
+      state: "idle",
+      pendingConfirm: null,
+      assistantReply: "Stopped.",
+    }));
+  }, []);
 
   const handleBargeIn = useCallback(() => {
     voiceClientRef.current?.stopPlayback();
@@ -258,6 +281,7 @@ export const App: React.FC = () => {
         settingsOpen={settingsOpen}
         onToggleMic={handleToggleMic}
         onBargeIn={handleBargeIn}
+        onEmergencyStop={handleEmergencyStop}
         onToggleSettings={() => setSettingsOpen((v) => !v)}
       />
 
@@ -273,6 +297,7 @@ export const App: React.FC = () => {
         <SettingsDrawer
           settings={settings}
           permissions={permissions}
+          stopStatus={stopStatus}
           onUpdate={handleUpdateSettings}
           onSaveKey={handleSaveKey}
           onRequestPermission={handleRequestPermission}
