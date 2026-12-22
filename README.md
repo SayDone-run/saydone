@@ -18,9 +18,10 @@
 - Polite, Direct and Unfiltered reply tone
 - Supported model providers: Ollama, LM Studio, Groq, Google Gemini, OpenRouter, GitHub Models, OpenAI, Anthropic Claude, xAI Grok, custom OpenAI-compatible URL (only Gemini free tier tested end to end so far)
 - Speech recognition through your OpenAI or Groq key, or a whisper-cli you install
+- Public installers for Windows and Linux with checksums (not signed with a paid certificate)
 
 ## Coming soon
-- Public installers for macOS, Windows and Linux with checksums
+- Public installer for macOS
 - Clicking and typing inside native apps (macOS Accessibility / Windows UI Automation)
 - Smart Screen Vision
 - Messenger sending with Chat-Header Lock
@@ -40,7 +41,7 @@ To launch a feature, change its `status` from `"soon"` to `"available"` there. P
 Next.js App Router, static export:
 
 - `/` — landing page
-- `/download` — macOS, Windows, Linux (public installers coming soon), Android coming soon
+- `/download` — Windows and Linux installers; macOS and Android coming soon
 - `/voices` — 18 AI-generated voices with MP3 previews in English and Russian (normal, emotional, quiet or whispered) and Polite / Direct / Unfiltered tone
 - `/docs` — Quick Start, model setup, feature status
 - `/security` — Confirm Guard, sensitive-site and protected-field blocking, separate browser profile, no analytics code

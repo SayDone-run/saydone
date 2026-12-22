@@ -9,7 +9,7 @@ const STEPS: StepItem[] = [
   {
     num: "01",
     title: "Get it free",
-    desc: "Open source under MIT. Public installers for Mac, Windows and Linux are coming soon; the code is on GitHub today.",
+    desc: "Open source under MIT. Download the installer for Windows or Linux; the Mac installer is coming soon.",
     tag: "MIT · Free",
   },
   {

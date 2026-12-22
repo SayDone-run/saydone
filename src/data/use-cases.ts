@@ -109,7 +109,7 @@ export const USE_CASES: Record<string, UseCasePage> = {
     ],
     specs: [
       { label: "Platform", value: "Windows 10 / 11 (x64)" },
-      { label: "Installer", value: "Coming soon" },
+      { label: "Installer", value: "Free download" },
       { label: "Works in", value: "Chrome, apps, files" },
       { label: "Confirm", value: "Before send, delete or pay" },
     ],

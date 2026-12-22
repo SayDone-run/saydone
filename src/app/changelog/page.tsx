@@ -19,7 +19,7 @@ export default function ChangelogPage() {
         <div className="wrap">
           <span className="eyebrow">Changelog and releases</span>
           <h1 className="page-title">Shipping in clean, verifiable stages.</h1>
-          <p className="page-lead">Releases will be tagged on GitHub Releases with SHA-256 checksums. Public installers are coming soon.</p>
+          <p className="page-lead">Releases are published on GitHub Releases with SHA-256 checksums. Installers for Windows and Linux are ready; macOS is coming soon.</p>
           <div style={{ marginTop: "24px" }}>
             <a href={SITE.releasesUrl} target="_blank" rel="noopener noreferrer" className="btn-white">
               <GitHubIcon size={16} /><span>GitHub Releases ↗</span>
@@ -32,7 +32,7 @@ export default function ChangelogPage() {
           <div className="faq-list">
             <article className="faq-item">
               <div>
-                <div className="meta-quiet">v0.1.0 open preview, December 2026 · source on GitHub, installers coming soon</div>
+                <div className="meta-quiet">v0.1.0 open preview, December 2026 · installers for Windows and Linux</div>
                 <h2 className="faq-q" style={{ marginTop: "8px" }}>Chrome Control, Confirm Guard &amp; Sensitive-Site Blocking</h2>
               </div>
               <div className="faq-a">
@@ -45,7 +45,7 @@ export default function ChangelogPage() {
                 <h2 className="faq-q" style={{ marginTop: "8px" }}>Native Apps, Screen Vision, Voice &amp; Installers</h2>
               </div>
               <div className="faq-a">
-                <p>In progress: public installers for macOS, Windows and Linux with checksums; clicking and typing in native apps (Accessibility / UI Automation); Smart Screen Vision; messenger sending with Chat-Header Lock; interrupting by voice (Silero VAD); bundled offline speech recognition; wake word; double-Esc stop; Show Once macros; Screen Watcher; parallel tasks; scheduled routines; voice clone; Android app and Drive Mode.</p>
+                <p>In progress: the macOS installer; clicking and typing in native apps (Accessibility / UI Automation); Smart Screen Vision; messenger sending with Chat-Header Lock; interrupting by voice (Silero VAD); bundled offline speech recognition; wake word; double-Esc stop; Show Once macros; Screen Watcher; parallel tasks; scheduled routines; voice clone; Android app and Drive Mode.</p>
               </div>
             </article>
           </div>
