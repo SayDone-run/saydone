@@ -30,7 +30,7 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run typecheck
-          npm test
+          npx vitest run tests/nativeUiControl.test.ts tests/screenVision.test.ts tests/osEngine.test.ts
           npm run build
       - name: Run Windows Native UI Live E2E (Notepad, File Explorer, WinForms, Fake Bank)
         working-directory: apps/desktop

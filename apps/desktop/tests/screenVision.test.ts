@@ -291,7 +291,23 @@ describe("RealScreenVisionService & NativeOsEngine Tier 3 integration", () => {
       }),
     });
 
-    const engine = new NativeOsEngine({ visionAdapter: service });
+    const engine = new NativeOsEngine({
+      visionAdapter: service,
+      nativeUiAdapter: {
+        platform: "linux",
+        backend: "mock",
+        isAvailable: async () => ({ available: false, backend: "mock", platform: "linux", capabilities: { windowInfo: false, accessibilityTree: false, inputControl: false } }),
+        getActiveWindow: async () => null,
+        listWindows: async () => [],
+        focusWindow: async () => null,
+        getElementTree: async () => { throw new Error("mock"); },
+        clickElement: async () => { throw new Error("mock"); },
+        clickPoint: async () => {},
+        typeText: async () => {},
+        scroll: async () => {},
+        pressHotkey: async () => {},
+      },
+    });
     const res = await engine.dispatch({
       id: "v2",
       tool: "screen_vision_click",

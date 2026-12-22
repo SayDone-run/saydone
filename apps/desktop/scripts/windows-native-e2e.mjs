@@ -136,6 +136,8 @@ const report = {
 };
 
 console.log("Availability:", JSON.stringify(report.availability));
+const initialWindows = await adapter.listWindows();
+console.log("Initial visible windows:", JSON.stringify(initialWindows.map((w) => ({ id: w.id, app: w.appName, title: w.title }))));
 assert.equal(report.availability.available, true, "WindowsNativeUiAdapter must be available on Windows");
 
 // ---------- CASE 1: Real Notepad (3 runs, English + Cyrillic Unicode + clearFirst + exact UIA readback) ----------

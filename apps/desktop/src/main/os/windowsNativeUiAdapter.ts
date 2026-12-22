@@ -380,13 +380,15 @@ export class WindowsNativeUiAdapter implements NativeUiAdapter {
     script: string,
     options?: { signal?: AbortSignal; timeoutMs?: number },
   ): Promise<string> {
+    // Use -EncodedCommand (UTF-16LE base64) so multi-line PowerShell here-strings
+    // and Unicode/Cyrillic strings execute cleanly without -Command - line-splitting.
+    const encoded = Buffer.from(script, "utf16le").toString("base64");
     const { stdout } = await this.runProc(
       "powershell.exe",
-      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", "-"],
+      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
       {
         signal: options?.signal,
         timeoutMs: options?.timeoutMs ?? 15000,
-        input: script + "\n",
       },
     );
     return stdout;
