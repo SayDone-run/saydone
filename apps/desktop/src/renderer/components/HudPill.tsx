@@ -1,29 +1,45 @@
 import React from "react";
-import { Mic, MicOff, SlidersHorizontal, Square, Zap } from "lucide-react";
+import { Mic, SlidersHorizontal, Square } from "lucide-react";
 import type { OrbitState, VoiceSessionSnapshot } from "../../shared/types";
 import { OrbitCoreCanvas } from "./OrbitCoreCanvas";
 
-const STATE_META: Record<OrbitState, { label: string }> = {
-  idle: { label: "Idle" },
-  listening: { label: "Listening" },
-  thinking: { label: "Thinking" },
-  acting: { label: "Acting" },
-  confirm: { label: "Confirm" },
-  done: { label: "Done" },
+const STATE_LABEL: Record<OrbitState, string> = {
+  idle: "Ready",
+  listening: "Listening",
+  thinking: "Thinking",
+  acting: "Working",
+  confirm: "Needs your OK",
+  done: "Done",
 };
-
-const LIVE_STATES = new Set<OrbitState>(["listening", "thinking", "acting"]);
 
 const TIER_LABELS: Record<string, string> = {
-  tier1_native_api: "Native OS",
-  tier2_fs_browser: "Files & browser",
-  tier3_screen_vision: "Smart Vision",
-  tier4_confirm_guard: "Needs your OK",
+  tier1_native_api: "On this computer",
+  tier2_fs_browser: "Files and browser",
+  tier3_screen_vision: "Looking at the screen",
 };
+
+/** Answers come as Markdown; the panel shows plain words. */
+export const plainReply = (text: string): string =>
+  text
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .trim();
+
+/** Words light up one after another, like speech being written down. */
+const LitWords: React.FC<{ text: string }> = ({ text }) => (
+  <React.Fragment key={text}>
+    {text.split(/\s+/).map((word, i) => (
+      <span key={i} className="hud-word" style={{ animationDelay: `${Math.min(i, 24) * 55}ms` }}>
+        {word}{" "}
+      </span>
+    ))}
+  </React.Fragment>
+);
 
 interface HudPillProps {
   session: VoiceSessionSnapshot;
-  voiceName: string;
+  hotkey: string;
   settingsOpen: boolean;
   onToggleMic: () => void;
   onBargeIn: () => void;
@@ -33,94 +49,79 @@ interface HudPillProps {
 
 export const HudPill: React.FC<HudPillProps> = ({
   session,
-  voiceName,
+  hotkey,
   settingsOpen,
   onToggleMic,
   onBargeIn,
   onEmergencyStop,
   onToggleSettings,
 }) => {
-  const meta = STATE_META[session.state];
-  const isListening = session.state === "listening";
+  const { state } = session;
+  const isListening = state === "listening";
+  const isWorking = state === "thinking" || state === "acting";
+  const micLabel = isListening ? "Stop listening" : isWorking ? "Interrupt and speak" : "Start listening";
+  const detail = isWorking
+    ? session.activeTier && TIER_LABELS[session.activeTier]
+    : isListening
+      ? ""
+      : plainReply(session.assistantReply) || `Press ${hotkey} and speak`;
+
+  // Loudness of the voice, 0 to 1: the coloured circle grows with it.
+  const loud = isListening && session.waveform.length > 0 ? Math.min(1, Math.max(...session.waveform)) : 0;
 
   return (
-    <div className="hud-pill" role="region" aria-label="SayDone Floating HUD">
+    <div className={`hud-pill is-${state}`} role="region" aria-label="SayDone Floating HUD">
       <div className="hud-orbit-wrap">
-        <OrbitCoreCanvas state={session.state} size={30} />
+        <OrbitCoreCanvas state={state} size={44} />
       </div>
 
       <div className="hud-center">
-        <div className="hud-meta-row">
-          <span
-            className={LIVE_STATES.has(session.state) ? "hud-state is-live" : "hud-state"}
-            aria-live="polite"
-          >
-            {meta.label}
+        <div className="hud-transcript"><LitWords text={session.transcript || "What should I do?"} /></div>
+        <div className={state === "done" && !settingsOpen ? "hud-sub is-answer" : "hud-sub"}>
+          <span className={isListening || isWorking ? "hud-state is-live" : "hud-state"} aria-live="polite">
+            {STATE_LABEL[state]}
           </span>
-          <span className="hud-detail">
-            {session.activeTier ? TIER_LABELS[session.activeTier] : voiceName}
-          </span>
-        </div>
-
-        <div className="hud-transcript">
-          {session.transcript || "Press ⌥ Space or speak — SayDone is ready."}
-        </div>
-
-        <div className="hud-sub-row">
-          <div className="waveform" aria-hidden="true">
-            {session.waveform.map((amp, idx) => (
-              <span
-                key={idx}
-                className="wave-bar"
-                style={{ height: Math.max(3, Math.round(amp * 14)) + "px" }}
-              />
-            ))}
-          </div>
-          <span className="hud-helper">
-            {session.assistantReply || "Ready when you are"}
-          </span>
+          {detail && <span className="hud-detail">{detail}</span>}
         </div>
       </div>
+
+      {isListening && (
+        <div className="waveform" aria-hidden="true">
+          {session.waveform.map((amp, idx) => (
+            <span key={idx} className="wave-bar" style={{ height: Math.max(3, Math.round(amp * 26)) + "px" }} />
+          ))}
+        </div>
+      )}
 
       <div className="hud-actions">
         <button
           type="button"
-          className={isListening ? "icon-btn active" : "icon-btn"}
-          onClick={onToggleMic}
-          title={isListening ? "Stop listening" : "Start listening"}
-          aria-label={isListening ? "Stop listening" : "Start listening"}
-        >
-          {isListening ? <Mic size={16} strokeWidth={1.6} /> : <MicOff size={16} strokeWidth={1.6} />}
-        </button>
-
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={onEmergencyStop ?? onBargeIn}
-          title="Stop (Double Esc within 1s)"
-          aria-label="Stop"
-        >
-          <Square size={13} strokeWidth={1.6} />
-        </button>
-
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={onBargeIn}
-          title="Instant Barge-in (<150ms)"
-          aria-label="Instant Barge-in"
-        >
-          <Zap size={15} strokeWidth={1.6} />
-        </button>
-
-        <button
-          type="button"
-          className={settingsOpen ? "icon-btn active" : "icon-btn"}
+          className={settingsOpen ? "hud-btn is-on" : "hud-btn"}
           onClick={onToggleSettings}
           title="Settings"
           aria-label="Settings"
         >
-          <SlidersHorizontal size={15} strokeWidth={1.6} />
+          <SlidersHorizontal size={18} strokeWidth={1.7} />
+        </button>
+        <button
+          type="button"
+          className="hud-btn"
+          onClick={onEmergencyStop ?? onBargeIn}
+          title="Stop (press Esc twice)"
+          aria-label="Stop"
+        >
+          <Square size={14} strokeWidth={0} fill="currentColor" />
+        </button>
+        <button
+          type="button"
+          className="hud-mic"
+          style={{ "--loud": loud } as React.CSSProperties}
+          onClick={isWorking ? onBargeIn : onToggleMic}
+          title={micLabel}
+          aria-label={micLabel}
+        >
+          <span className="hud-mic-color" aria-hidden="true"><i /><i /><i /><i /></span>
+          <Mic size={21} strokeWidth={2} />
         </button>
       </div>
     </div>

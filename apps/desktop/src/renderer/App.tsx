@@ -7,7 +7,6 @@ import type {
   SayDoneBridge,
   VoiceSessionSnapshot,
 } from "../shared/types";
-import { COSMIC_VOICES } from "../shared/voices";
 import { VoiceAudioClient } from "./audio/voiceClient";
 import { ConfirmCard } from "./components/ConfirmCard";
 import { HudPill } from "./components/HudPill";
@@ -184,11 +183,6 @@ export const App: React.FC = () => {
     return api.onSessionUpdate(setSession);
   }, []);
 
-  const voiceName = useMemo(
-    () => COSMIC_VOICES.find((v) => v.slug === settings.voiceSlug)?.name ?? "Nova",
-    [settings.voiceSlug],
-  );
-
   const handleToggleMic = useCallback(() => {
     if (session.state === "listening") {
       voiceClientRef.current?.stopCapture();
@@ -323,7 +317,7 @@ export const App: React.FC = () => {
       const gap = parseFloat(ds.rowGap) || 0;
       const inner = kids.reduce((a, k) => a + k.offsetHeight, 0) + gap * Math.max(0, kids.length - 1);
       const h = Math.ceil(
-        inner + parseFloat(ds.paddingTop) + parseFloat(ds.paddingBottom) + 2 +
+        inner + parseFloat(ds.paddingTop) + parseFloat(ds.paddingBottom) +
         (pill?.offsetHeight ?? 0) + (parseFloat(ss.rowGap) || 0) +
         parseFloat(ss.paddingTop) + parseFloat(ss.paddingBottom),
       );
@@ -366,7 +360,7 @@ export const App: React.FC = () => {
     <div ref={stageRef} className={`hud-stage ${settingsOpen ? "settings-open" : ""}`}>
       <HudPill
         session={session}
-        voiceName={voiceName}
+        hotkey={settings.hotkey}
         settingsOpen={settingsOpen}
         onToggleMic={handleToggleMic}
         onBargeIn={handleBargeIn}
