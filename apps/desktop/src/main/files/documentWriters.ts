@@ -349,8 +349,28 @@ async function createXlsxFile(resolvedPath: string, payload: CreateDocumentPaylo
     }),
   );
 
+  completeTotals(ws);
   styleSheet(ws);
   await wb.xlsx.writeFile(resolvedPath);
+}
+
+/**
+ * A model that forgets the header row writes SUM(B1:B3) under four rows, and the total misses the last amount.
+ * The closing total of a new table takes in every plain number down to the row above it, and never itself.
+ */
+function completeTotals(ws: ExcelJS.Worksheet): void {
+  const n = ws.rowCount;
+  const row = ws.getRow(n);
+  if (n < 3 || !isTotalRow(Array.isArray(row.values) ? row.values.slice(1) : [])) return;
+  row.eachCell((cell) => {
+    const m = /^SUM\(([A-Z]+)(\d+):([A-Z]+)(\d+)\)$/i.exec(cell.formula ?? "");
+    if (!m || colLettersToNum(m[1]) !== Number(cell.col) || colLettersToNum(m[3]) !== Number(cell.col)) return;
+    const [from, to] = [Number(m[2]), Number(m[4])];
+    const missed = Array.from({ length: Math.max(0, n - 1 - to) }, (_, i) => ws.getCell(to + 1 + i, Number(cell.col)).value);
+    if (from >= n || to === n - 1 || !missed.every((v) => typeof v === "number")) return;
+    const formula = `SUM(${m[1]}${from}:${m[3]}${n - 1})`;
+    cell.value = { formula, result: tryComputeSimpleFormulaResult(ws, formula) };
+  });
 }
 
 /** Header colour, column widths, right-aligned numbers and a marked total, as a person would do it. */

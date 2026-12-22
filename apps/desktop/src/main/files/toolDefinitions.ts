@@ -82,7 +82,7 @@ export const FILE_DOCUMENT_TOOLS: ToolDefinition[] = [
         rows: {
           type: "array",
           items: { type: "array", items: {} },
-          description: "2D array of rows (for .csv, .xlsx, or .docx table)",
+          description: "2D array of rows (for .csv, .xlsx, or .docx table). With headers, the headers are row 1 of the sheet and the first of these rows is row 2: count formulas like =SUM(B2:B4) from there",
         },
         sheetName: { type: "string", description: "Worksheet name for .xlsx (default Sheet1)" },
         cells: {

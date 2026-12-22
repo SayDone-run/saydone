@@ -686,4 +686,27 @@ describe("Spreadsheet from plain text", () => {
       await fs.rm(dir, { recursive: true, force: true });
     }
   });
+
+  it("never leaves an amount out of the total of a new Excel table", async () => {
+    const dir = await makeTmpDir();
+    try {
+      const total = async (rows: unknown[][], cell: string) => {
+        const file = path.join(dir, `T${Math.random()}.xlsx`);
+        await new NativeOsEngine({}).dispatch({ id: "t", tool: "fs_create_document", payload: { path: file, headers: ["Item", "Amount"], rows } });
+        const wb = new ExcelJS.Workbook();
+        await wb.xlsx.readFile(file);
+        return wb.worksheets[0].getCell(cell).value;
+      };
+      const items = [["Rent", 500], ["Food", 300], ["Transport", 120]];
+      // One row short, because the header was not counted.
+      expect(await total([...items, ["Total", "=SUM(B1:B3)"]], "B5")).toEqual({ formula: "SUM(B1:B4)", result: 920 });
+      // One row too far: a total that would count itself.
+      expect(await total([...items, ["Total", "=SUM(B2:B5)"]], "B5")).toEqual({ formula: "SUM(B2:B4)", result: 920 });
+      // A subtotal in between is left as it is.
+      const invoice = [["Work", 100], ["Subtotal", "=SUM(B2:B2)"], ["VAT", 20], ["Total", "=SUM(B3:B4)"]];
+      expect(await total(invoice, "B5")).toEqual({ formula: "SUM(B3:B4)", result: 120 });
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
 });
