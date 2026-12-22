@@ -67,7 +67,7 @@ export function SiteFooter() {
             <div className="foot-col-title">Product</div>
             <ul>
               <li><Link href="/download">Download (.dmg · .exe · .apk)</Link></li>
-              <li><Link href="/voices">11 Cosmic Voices</Link></li>
+              <li><Link href="/voices">10 Cosmic Voices</Link></li>
               <li><Link href="/docs">Docs &amp; Quick Start</Link></li>
               <li><Link href="/security">Security &amp; Safety Gate</Link></li>
               <li><Link href="/changelog">Changelog</Link></li>

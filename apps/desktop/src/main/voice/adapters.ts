@@ -92,7 +92,6 @@ const COSMIC_TO_OPENAI_VOICE: Record<string, string> = {
   kael: "echo",
   orion: "ash",
   zenith: "onyx",
-  vektor: "fable",
   atlas: "onyx",
   kronos: "onyx",
   solon: "onyx",

@@ -176,11 +176,11 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           </div>
         </div>
 
-        {/* Right column: 11 Cosmic Voices + Language + Tone Mode */}
+        {/* Right column: 10 Cosmic Voices + Language + Tone Mode */}
         <div className="settings-card">
           <div className="section-label">
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <Volume2 size={13} /> 11 Cosmic Voices & Tone
+              <Volume2 size={13} /> 10 Cosmic Voices & Tone
             </span>
             <span style={{ color: "var(--ink-3)", fontSize: 10.5 }}>48 KHZ STUDIO</span>
           </div>

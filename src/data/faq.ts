@@ -13,7 +13,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     category: "General",
     q: "How is SayDone different from built-in Apple Voice Control or Windows Voice Access?",
-    a: "Instead of simple dictation or click-by-voice overlays, SayDone runs natively on macOS, Windows, and Phone Remote (iPhone PWA + Android APK). It uses a 4-tier background OS control stack (Accessibility/UIA + Browser CDP + Shell + Smart Vision fallback), supports parallel tasks, Screen Watcher alerts, Show Once voice macros, Chat-Header Lock for messengers, 11 cosmic voices + voice cloning, and works with any AI model including 100% offline Ollama.",
+    a: "Instead of simple dictation or click-by-voice overlays, SayDone runs natively on macOS, Windows, and Phone Remote (iPhone PWA + Android APK). It uses a 4-tier background OS control stack (Accessibility/UIA + Browser CDP + Shell + Smart Vision fallback), supports parallel tasks, Screen Watcher alerts, Show Once voice macros, Chat-Header Lock for messengers, 10 cosmic voices + voice cloning, and works with any AI model including 100% offline Ollama.",
   },
   {
     category: "General",
@@ -48,7 +48,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     category: "Voices & Platforms",
     q: "What voices come with SayDone?",
-    a: "SayDone includes 11 original next-generation cosmic voices — Lyra, Nova, Vega, Astra (female) and Kael, Orion, Zenith, Vektor, Atlas, Kronos, Solon (male) — plus local 48 kHz custom voice cloning and a character switch between Polite, Direct, and Unfiltered modes.",
+    a: "SayDone includes 10 original next-generation cosmic voices — Lyra, Nova, Vega, Astra (female) and Kael, Orion, Zenith, Atlas, Kronos, Solon (male) — plus local 48 kHz custom voice cloning and a character switch between Polite, Direct, and Unfiltered modes.",
   },
   {
     category: "Voices & Platforms",

@@ -15,7 +15,7 @@ const STEPS: StepItem[] = [
   {
     num: "02",
     title: "Pick model & voice",
-    desc: "Plug in your own API key (Grok, OpenAI, Claude) or run 100% offline with Ollama. Choose from 11 studio cosmic voices & tone mode.",
+    desc: "Plug in your own API key (Grok, OpenAI, Claude) or run 100% offline with Ollama. Choose from 10 studio cosmic voices & tone mode.",
     tag: "BYOK · Local Ollama",
   },
   {

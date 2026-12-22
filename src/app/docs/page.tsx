@@ -19,7 +19,7 @@ const howToJsonLd = {
   step: [
     { "@type": "HowToStep", name: "Install SayDone", text: "Download SayDone .dmg for macOS or .exe for Windows and grant native Accessibility permission." },
     { "@type": "HowToStep", name: "Connect any AI model or local Ollama", text: "Add an API key for OpenAI, Claude, Grok, Gemini, or DeepSeek — or select local Ollama at http://localhost:11434 for $0 offline operation." },
-    { "@type": "HowToStep", name: "Pick a cosmic voice and tone", text: "Select from 11 cosmic voices (such as Nova or Zenith) and set Polite, Direct, or Unfiltered mode." },
+    { "@type": "HowToStep", name: "Pick a cosmic voice and tone", text: "Select from 10 cosmic voices (such as Nova or Zenith) and set Polite, Direct, or Unfiltered mode." },
     { "@type": "HowToStep", name: "Speak naturally", text: "Use voice commands, Show Once macros, or Screen Watcher alerts with Hardware Safety Gate confirmations." },
   ],
 };
@@ -67,7 +67,7 @@ export default function DocsPage() {
           <div className="grid-2" style={{ marginTop: "32px" }}>
             <article className="panel"><div><div className="meta-quiet" style={{ marginBottom: "10px" }}>STEP 01</div><h3 className="panel-title">Install &amp; Grant Accessibility</h3><p className="panel-body">Install the native macOS <code>.dmg</code> or Windows <code>.exe</code>. Grant Accessibility (macOS) or UI Automation (Windows) so SayDone can operate apps in the background without moving your mouse cursor.</p></div></article>
             <article className="panel"><div><div className="meta-quiet" style={{ marginBottom: "10px" }}>STEP 02</div><h3 className="panel-title">Choose Your Model (Zero Lock-In)</h3><p className="panel-body">Enter an API key for OpenAI, Anthropic Claude, xAI Grok, Google Gemini, or DeepSeek — stored only in your OS keychain — or pick local <strong>Ollama / LM Studio</strong> for 100% offline $0 operation.</p></div></article>
-            <article className="panel"><div><div className="meta-quiet" style={{ marginBottom: "10px" }}>STEP 03</div><h3 className="panel-title">Select Voice &amp; Character</h3><p className="panel-body">Pick any of the 11 cosmic voices (Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Vektor, Atlas, Kronos, Solon) or clone your own voice locally. Toggle Polite, Direct, or Unfiltered tone anytime.</p></div></article>
+            <article className="panel"><div><div className="meta-quiet" style={{ marginBottom: "10px" }}>STEP 03</div><h3 className="panel-title">Select Voice &amp; Character</h3><p className="panel-body">Pick any of the 10 cosmic voices (Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Atlas, Kronos, Solon) or clone your own voice locally. Toggle Polite, Direct, or Unfiltered tone anytime.</p></div></article>
             <article className="panel"><div><div className="meta-quiet" style={{ marginBottom: "10px" }}>STEP 04</div><h3 className="panel-title">Pair Phone Remote (Optional)</h3><p className="panel-body">Open <code>app.saydone.run</code> on iPhone or Android and scan the QR code in desktop settings to establish an end-to-end encrypted remote voice bridge.</p></div></article>
           </div>
         </div>

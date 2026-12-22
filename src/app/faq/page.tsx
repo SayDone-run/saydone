@@ -8,7 +8,7 @@ import { SITE } from "@/data/site";
 export const metadata: Metadata = {
   title: "FAQ — SayDone Voice Operating Layer",
   description:
-    "Direct answers to common questions about SayDone: macOS & Windows background OS control, <150ms barge-in, 11 cosmic voices, offline Ollama mode, Chat-Header Lock, and MIT licensing.",
+    "Direct answers to common questions about SayDone: macOS & Windows background OS control, <150ms barge-in, 10 cosmic voices, offline Ollama mode, Chat-Header Lock, and MIT licensing.",
   alternates: { canonical: `${SITE.url}/faq` },
 };
 

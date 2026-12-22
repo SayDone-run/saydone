@@ -11,7 +11,7 @@ SayDone is a free, MIT-licensed, local-first voice operating layer for macOS, Wi
 
 ## Audio & Cosmic Voices (48 kHz Studio Mastered)
 - Female (4): Lyra (23), Nova (29, Studio 48 kHz), Vega (40), Astra (45)
-- Male (7): Kael (23), Orion (28), Zenith (34, Studio 48 kHz), Vektor (38), Atlas (40), Kronos (45), Solon (55)
+- Male (6): Kael (23), Orion (28), Zenith (34, Studio 48 kHz), Atlas (40), Kronos (45), Solon (55)
 - Custom Voice Clone: Local on-disk 48 kHz voice cloning with zero cloud upload.
 - Tone Modes: Polite, Direct, Unfiltered.
 

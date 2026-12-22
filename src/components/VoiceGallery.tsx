@@ -51,7 +51,7 @@ export function VoiceGallery() {
               className={filter === tab ? "pill-btn active" : "pill-btn"}
               onClick={() => setFilter(tab)}
             >
-              {tab === "All" ? "All 11 Voices" : tab === "Female" ? "Female (4)" : "Male (7)"}
+              {tab === "All" ? "All 10 Voices" : tab === "Female" ? "Female (4)" : "Male (6)"}
             </button>
           ))}
         </div>

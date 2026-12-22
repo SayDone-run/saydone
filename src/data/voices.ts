@@ -92,17 +92,6 @@ export const COSMIC_VOICES: CosmicVoice[] = [
     audioSrcRu: "/audio/zenith-ru.mp3",
   },
   {
-    slug: "vektor",
-    name: "Vektor",
-    gender: "Male",
-    ageProfile: 38,
-    timbre: "Focused, dry, surgical precision",
-    role: "DevOps, CI builds & system macros",
-    sampleRate: "48 kHz Studio",
-    audioSrc: "/audio/vektor-en.mp3",
-    audioSrcRu: "/audio/vektor-ru.mp3",
-  },
-  {
     slug: "atlas",
     name: "Atlas",
     gender: "Male",
@@ -164,4 +153,4 @@ export const TONE_MODES = [
 export type VoiceLang = "en" | "ru";
 
 export const VOICE_LANG_NOTE =
-  "Previews in English and Russian. All 11 voices, plus your custom voice clone, natively speak 20+ languages via our open-source multilingual neural voice engine.";
+  "Previews in English and Russian. All 10 voices, plus your custom voice clone, natively speak 20+ languages via our open-source multilingual neural voice engine.";

@@ -7,7 +7,7 @@ import { GitHubIcon } from "@/components/Icons";
 export const metadata: Metadata = {
   title: "Changelog & Roadmap — SayDone",
   description:
-    "Track SayDone releases, v0.1 desktop milestones (macOS .dmg, Windows .exe), 11 cosmic voices, and Phone Remote (app.saydone.run).",
+    "Track SayDone releases, v0.1 desktop milestones (macOS .dmg, Windows .exe), 10 cosmic voices, and Phone Remote (app.saydone.run).",
   alternates: { canonical: `${SITE.url}/changelog` },
 };
 
@@ -33,10 +33,10 @@ export default function ChangelogPage() {
             <article className="faq-item">
               <div>
                 <div className="meta-quiet">v0.1.0-preview · DECEMBER 2026</div>
-                <h2 className="faq-q" style={{ marginTop: "8px" }}>Desktop Core, 11 Cosmic Voices &amp; Safety Gate</h2>
+                <h2 className="faq-q" style={{ marginTop: "8px" }}>Desktop Core, 10 Cosmic Voices &amp; Safety Gate</h2>
               </div>
               <div className="faq-a">
-                <p>Initial public preview architecture for macOS (.dmg) and Windows (.exe): 4-tier background OS control (AXUIElement / UIA + CDP + Shell + Smart Vision), local Silero VAD with &lt;150ms full-duplex barge-in, 11 cosmic voices mastered at 48 kHz (Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Vektor, Atlas, Kronos, Solon), Chat-Header Lock for 6 messengers, Hardware Safety Gate with Esc×2 Kill Switch, and multi-model support including local Ollama.</p>
+                <p>Initial public preview architecture for macOS (.dmg) and Windows (.exe): 4-tier background OS control (AXUIElement / UIA + CDP + Shell + Smart Vision), local Silero VAD with &lt;150ms full-duplex barge-in, 10 cosmic voices mastered at 48 kHz (Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Atlas, Kronos, Solon), Chat-Header Lock for 6 messengers, Hardware Safety Gate with Esc×2 Kill Switch, and multi-model support including local Ollama.</p>
               </div>
             </article>
             <article className="faq-item">

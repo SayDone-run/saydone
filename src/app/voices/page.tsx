@@ -6,9 +6,9 @@ import { VoiceGallery } from "@/components/VoiceGallery";
 import { SITE } from "@/data/site";
 
 export const metadata: Metadata = {
-  title: "11 Next-Gen Cosmic Voices & Custom 48 kHz Voice Clone",
+  title: "10 Next-Gen Cosmic Voices & Custom 48 kHz Voice Clone",
   description:
-    "Audition all 11 original SayDone cosmic voices (Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Vektor, Atlas, Kronos, Solon) mastered at 48 kHz, plus Polite/Direct/Unfiltered tone control and local voice cloning.",
+    "Audition all 10 original SayDone cosmic voices (Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Atlas, Kronos, Solon) mastered at 48 kHz, plus Polite/Direct/Unfiltered tone control and local voice cloning.",
   alternates: { canonical: `${SITE.url}/voices` },
 };
 
@@ -19,10 +19,10 @@ export default function VoicesPage() {
 
       <section className="page-hero">
         <div className="wrap">
-          <span className="eyebrow">AUDIO ARCHITECTURE · 11 COSMIC VOICES</span>
+          <span className="eyebrow">AUDIO ARCHITECTURE · 10 COSMIC VOICES</span>
           <h1 className="page-title">Voices engineered from scratch.</h1>
           <p className="page-lead">
-            Eleven original next-generation cosmic voices — 4 female, 7 male —
+            Ten original next-generation cosmic voices — 4 female, 6 male —
             mastered to 48 kHz studio clarity. Zero robotic artifacts, instant
             character switching, and local custom voice cloning.
           </p>

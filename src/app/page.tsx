@@ -137,15 +137,15 @@ export default function HomePage() {
 
             <Link href="/voices" className="slab s-5">
               <div>
-                <h3 className="slab-title">11 Cosmic Voices + Your Clone</h3>
+                <h3 className="slab-title">10 Cosmic Voices + Your Clone</h3>
                 <p className="slab-desc">
                   Studio-mastered 48 kHz voices — Lyra, Nova, Vega, Astra, Kael,
-                  Orion, Zenith, Vektor, Atlas, Kronos, Solon — plus Polite, Direct,
+                  Orion, Zenith, Atlas, Kronos, Solon — plus Polite, Direct,
                   or Unfiltered tone control.
                 </p>
               </div>
               <div className="slab-foot">
-                <span>Audition all 11 voices</span>
+                <span>Audition all 10 voices</span>
                 <span>Listen →</span>
               </div>
             </Link>

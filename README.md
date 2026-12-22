@@ -1,7 +1,7 @@
 # SayDone (`saydone.run`)
 
 > **Voice operating layer for Mac, Windows & Phone.**  
-> MIT Open Source · Full-duplex `<150ms` barge-in · 4-tier background OS control · 11 Cosmic Voices · 0 bytes telemetry.
+> MIT Open Source · Full-duplex `<150ms` barge-in · 4-tier background OS control · 10 Cosmic Voices · 0 bytes telemetry.
 
 **Live:** https://saydone.run · **Created by:** Viacheslav · **License:** MIT · **Deploy:** GitHub Pages (static export via `.github/workflows/deploy-pages.yml`)
 
@@ -10,7 +10,7 @@ This repository contains the official multi-page SEO + AEO/GEO website for **Say
 
 - `/` — Studio v3 monumental landing page
 - `/download` — macOS `.dmg`, Windows `.exe`, Android `.apk`, Phone Remote (`app.saydone.run`), SHA-256 verification
-- `/voices` — Interactive audio gallery of all 11 cosmic voices (`Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Vektor, Atlas, Kronos, Solon`) with real 48 kHz MP3 demos & Tone control (`Polite / Direct / Unfiltered`)
+- `/voices` — Interactive audio gallery of all 10 cosmic voices (`Lyra, Nova, Vega, Astra, Kael, Orion, Zenith, Atlas, Kronos, Solon`) with real 48 kHz MP3 demos & Tone control (`Polite / Direct / Unfiltered`)
 - `/docs` — 1-minute Quick Start, model setup (OpenAI, Claude, Grok, Gemini, DeepSeek, Ollama), Show Once macros, Screen Watcher
 - `/security` — Zero-telemetry architecture, Chat-Header Lock, OS-level password masking, Hardware Safety Gate (`Esc × 2`)
 - `/faq` — Direct Q&A with `FAQPage` JSON-LD

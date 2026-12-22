@@ -67,15 +67,6 @@ export const COSMIC_VOICES: CosmicVoiceProfile[] = [
     badge: "STUDIO",
   },
   {
-    slug: "vektor",
-    name: "Vektor",
-    gender: "Male",
-    ageProfile: 38,
-    timbre: "Focused, dry, surgical precision",
-    role: "DevOps, CI builds & system macros",
-    sampleRate: "48 kHz Studio",
-  },
-  {
     slug: "atlas",
     name: "Atlas",
     gender: "Male",
