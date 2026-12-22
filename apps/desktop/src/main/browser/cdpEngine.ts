@@ -1,3 +1,4 @@
+import { isForeignSecretField } from "../os/riskWords";
 import { spawn, type ChildProcess } from "node:child_process";
 import {
   fillFieldScript,
@@ -360,7 +361,7 @@ export function isPasswordFieldDescriptor(el: PasswordFieldDescriptor): boolean 
     return true;
   }
 
-  return false;
+  return isForeignSecretField(combined);
 }
 
 /**

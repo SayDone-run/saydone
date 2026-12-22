@@ -1,3 +1,4 @@
+import { foreignRisk } from "./riskWords";
 import type { GuardrailSettings, RiskLevel } from "../../shared/types";
 import { validateSafeFilePath } from "../files/pathGuard";
 
@@ -250,9 +251,10 @@ export function evaluateBrowserTargetRisk(
   }
 
   const isClickable = !tag || tag === "button" || tag === "a" || tag === "input" || tag === "div" || tag === "span";
-  if (isClickable && (SENSITIVE_SUBMIT_EN.test(combined) || SENSITIVE_SUBMIT_CYRILLIC.test(combined))) {
-    const isDelete = /(?:delete|remove|trash|purge|удал|стереть|видалити)/iu.test(combined);
-    const isPay = /(?:buy|purchase|pay|checkout|order|transfer|wire|купить|заказать|оплат|оформить|перевести|купити|замовити|сплатити|оформити|переказати)/iu.test(combined);
+  const foreign = isClickable ? foreignRisk(label) : null;
+  if (isClickable && (foreign || SENSITIVE_SUBMIT_EN.test(combined) || SENSITIVE_SUBMIT_CYRILLIC.test(combined))) {
+    const isDelete = foreign === "delete" || /(?:delete|remove|trash|purge|удал|стереть|видалити)/iu.test(combined);
+    const isPay = foreign === "payment" || /(?:buy|purchase|pay|checkout|order|transfer|wire|купить|заказать|оплат|оформить|перевести|купити|замовити|сплатити|оформити|переказати)/iu.test(combined);
     const requires = isDelete
       ? guardrails.alwaysConfirmDelete
       : isPay
