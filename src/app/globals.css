@@ -2368,25 +2368,38 @@ a.slab:hover,.demo-card:hover{border:0;box-shadow:none;background:rgba(190,196,2
 .hero-demo{position:relative;isolation:isolate;z-index:3;width:min(1040px,calc(100% - 48px));margin:44px auto 72px;padding:22px;border-radius:44px;background:linear-gradient(135deg,rgba(38,30,38,.62),rgba(20,24,36,.56) 55%,rgba(24,34,52,.62));-webkit-backdrop-filter:blur(26px) saturate(150%);backdrop-filter:blur(26px) saturate(150%);box-shadow:inset 0 0 44px rgba(150,165,205,.07),0 40px 90px rgba(0,0,0,.5)}
 /* Coloured light behind the plate, so the glass has something to let through. */
 .hero::after{content:"";position:absolute;z-index:0;left:0;right:0;bottom:0;height:820px;pointer-events:none;background:radial-gradient(ellipse 34% 46% at 14% 44%,rgba(150,34,50,.62),transparent 72%),radial-gradient(ellipse 36% 50% at 88% 52%,rgba(44,84,164,.62),transparent 72%),radial-gradient(ellipse 24% 22% at 62% 76%,rgba(196,96,44,.4),transparent 72%)}
-.hero-demo-screen{position:relative;overflow:hidden;border-radius:26px;aspect-ratio:1440/896;background:#0b0d14}
+.hero-demo-screen{position:relative;overflow:hidden;border-radius:26px;aspect-ratio:1920/1190;background:#0b0d14}
 .hero-demo-screen img,.hero-demo-screen video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .hero-demo-screen video{opacity:0;transition:opacity .35s ease}
 .hero-demo-screen video.started{opacity:1}
 /* Otherwise the light picture shines through along the round corners. */
 .hero-demo-screen:has(video.started) picture{opacity:0;transition:opacity 0s .35s}
-.hero-demo figcaption{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:18px 6px 0 10px;text-align:left}
-.hero-demo-text{min-width:0}
-.hero-demo-app{display:block;font-size:14px;color:rgba(245,246,248,.66);letter-spacing:-.01em}
-.hero-demo-said{display:block;margin-top:3px;font-size:21px;line-height:1.3;letter-spacing:-.02em;color:var(--ink)}
-.hero-demo button{flex:0 0 48px;width:48px;height:48px;border:0;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
-.hero-demo button:hover{background:rgba(255,255,255,.2)}
-.hero-demo button svg{fill:currentColor}
-.hero-demo-note{margin:10px 10px 2px;font-size:13px;color:rgba(245,246,248,.58);text-align:left}
+.glass-stars{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.hero-demo figcaption{position:relative;display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding:20px 6px 0 10px;text-align:left}
+.hero-demo-text{min-width:0;flex:1}
+.hero-demo-wave{display:flex;align-items:center;gap:3px;height:24px}
+.hero-demo-wave i{width:3px;height:24px;border-radius:3px;background:#a9c4f5;transform:scaleY(.12)}
+.hero-demo-said{display:block;margin-top:8px;min-height:2.6em;font-size:21px;line-height:1.3;letter-spacing:-.02em;color:var(--ink);text-wrap:pretty}
+.hero-demo-said span{transition:opacity .18s ease}
+.hero-demo-said .later{opacity:.22}
+.hero-demo-buttons{display:flex;gap:10px}
+.hero-demo-buttons button{flex:0 0 48px;width:48px;height:48px;border:0;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.hero-demo-buttons button:hover{background:rgba(255,255,255,.2)}
+.hero-demo-buttons svg{fill:currentColor}
+.hero-demo-scenes{position:relative;display:flex;gap:4px;margin:10px 0 0 -4px}
+.hero-demo-scenes button{min-height:44px;padding:0 14px;border:0;border-radius:999px;background:none;color:rgba(245,246,248,.62);font:inherit;font-size:15px;cursor:pointer}
+.hero-demo-scenes button:hover{color:#fff}
+.hero-demo-scenes button[aria-pressed=true]{background:rgba(255,255,255,.12);color:#fff}
+.hero-demo-note{position:relative;margin:8px 10px 2px;font-size:13px;color:rgba(245,246,248,.58);text-align:left}
 @media (max-width:760px){
 .hero-demo{width:calc(100% - 32px);margin:30px auto 52px;padding:12px;border-radius:34px}
-.hero-demo-screen{aspect-ratio:824/720;border-radius:23px}
+.hero-demo-screen{aspect-ratio:1080/944;border-radius:23px}
 .hero-demo figcaption{padding:14px 4px 0 8px;gap:12px}
-.hero-demo-said{font-size:17px;min-height:2.6em}
+.hero-demo-said{font-size:16px;min-height:6.5em}
+.hero-demo-buttons{gap:8px}
+.hero-demo-buttons button{flex-basis:44px;width:44px;height:44px}
+.hero-demo-scenes{justify-content:space-between;gap:0;margin:4px 0 0}
+.hero-demo-scenes button{padding:0 10px;font-size:14px}
 .hero-demo-note{margin:8px 8px 4px}
 .hero::after{height:640px;background:radial-gradient(ellipse 62% 40% at 0 40%,rgba(150,34,50,.6),transparent 74%),radial-gradient(ellipse 66% 42% at 100% 62%,rgba(44,84,164,.6),transparent 74%)}
 }
