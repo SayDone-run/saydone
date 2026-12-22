@@ -2,6 +2,7 @@ import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { MottoCanvas } from "@/components/MottoCanvas";
+import { OrbitCoreSection } from "@/components/OrbitCoreSection";
 import { SITE } from "@/data/site";
 import { AppleIcon, GitHubIcon, PhoneIcon, ShieldIcon, WindowsIcon } from "@/components/Icons";
 
@@ -208,6 +209,8 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      <OrbitCoreSection />
 
       {/* ACT 4: PLATINUM-WHITE STUDIO EDITORIAL INTERLUDE */}
       <section className="platinum-band">
