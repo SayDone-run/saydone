@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { Check, ShieldAlert, X } from "lucide-react";
 import type { ConfirmRequest } from "../../shared/types";
 import { PillButton } from "./ui";
@@ -15,12 +15,20 @@ export const ConfirmCard: React.FC<ConfirmCardProps> = ({
   onCancel,
 }) => {
   const { action } = request;
+  // The second question must be read, not clicked through by the click that answered the first.
+  const [ready, setReady] = useState(action.confirmStep !== 2);
+  useEffect(() => {
+    if (action.confirmStep !== 2) return setReady(true);
+    setReady(false);
+    const t = window.setTimeout(() => setReady(true), 1200);
+    return () => window.clearTimeout(t);
+  }, [request.id, action.confirmStep]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Enter") {
         e.preventDefault();
-        onApprove(request.id);
+        if (ready && !e.repeat) onApprove(request.id);
       } else if (e.key === "Escape") {
         e.preventDefault();
         onCancel(request.id);
@@ -28,12 +36,13 @@ export const ConfirmCard: React.FC<ConfirmCardProps> = ({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [request.id, onApprove, onCancel]);
+  }, [request.id, onApprove, onCancel, ready]);
 
   // A bare number is the page's inner index of a button; its name already stands in the header.
   const entries = Object.entries(action.payload).filter(([key, value]) => key !== "target" || !/^\d+$/.test(String(value)));
-  const riskLabel =
-    action.risk.charAt(0).toUpperCase() + action.risk.slice(1) + " risk · Confirm";
+  const riskLabel = action.confirmStep
+    ? `Confirmation ${action.confirmStep} of 2`
+    : action.risk.charAt(0).toUpperCase() + action.risk.slice(1) + " risk · Confirm";
 
   return (
     <div className="confirm-card" role="dialog" aria-label="Confirm sensitive action">
@@ -72,7 +81,7 @@ export const ConfirmCard: React.FC<ConfirmCardProps> = ({
             <X size={14} strokeWidth={1.6} />
             Cancel <span className="kbd-hint">Esc</span>
           </PillButton>
-          <PillButton variant="primary" onClick={() => onApprove(request.id)}>
+          <PillButton variant="primary" disabled={!ready} onClick={() => onApprove(request.id)}>
             <Check size={14} strokeWidth={1.6} />
             Approve <span className="kbd-hint">↵</span>
           </PillButton>

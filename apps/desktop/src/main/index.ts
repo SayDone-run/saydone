@@ -173,6 +173,10 @@ function maybeStartE2eHarness(ipcBridge: DesktopIpcBridge): void {
           out = api.memory.delete(String(body.id ?? ""));
         } else if (req.url === "/memory/clear" && req.method === "POST") {
           out = api.memory.clear();
+        } else if (req.url === "/profile" && req.method === "GET") {
+          out = api.profile.get();
+        } else if (req.url === "/profile" && req.method === "POST") {
+          out = api.profile.update(body);
         } else if (req.url === "/recordings" && req.method === "GET") {
           out = api.recordings.get();
         } else if (req.url === "/recordings/start" && req.method === "POST") {

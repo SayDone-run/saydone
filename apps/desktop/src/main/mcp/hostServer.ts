@@ -360,6 +360,12 @@ export class SayDoneMcpHostServer {
           },
           { approvedByUser: true },
         );
+        if (result.status === "needs_confirm") {
+          return {
+            isError: true,
+            content: [{ type: "text", text: "This action needs a second confirmation and can only be done in SayDone itself. Nothing was done." }],
+          };
+        }
       }
 
       if (result.status === "blocked") {

@@ -12,6 +12,7 @@ import type {
 } from "../../shared/types";
 import { CdpBrowserEngine, isPasswordFieldDescriptor } from "../browser/cdpEngine";
 import type { PageFormFillEntry } from "../browser/pageForm";
+import { findBankDetails } from "../business/bankDetails";
 import type { ProfileStore } from "../profile/profileStore";
 import { DryRunController, isReadOnlyTool } from "../control/dryRun";
 import { FILE_TOOLS, FileOpsEngine, inspectFileToolRisk } from "../files";
@@ -165,6 +166,8 @@ const TIER2_TOOLS = new Set([
 /** Local file tools: whatever they write stays on this computer. */
 const PROFILE_FILE_TOOLS = /^(fs_(create|edit|read|search)|doc_|form_|excel_)/;
 
+const DOCUMENT_WRITE_TOOLS = new Set(["fs_create_document", "fs_edit_document", "form_fill_save"]);
+
 const TIER3_TOOLS = new Set([
   "screen_vision_inspect",
   "screen_vision_click",
@@ -304,14 +307,59 @@ export class NativeOsEngine {
     this.isAbortedCheck = fn;
   }
 
+  /** A wrong account number sends someone's money away, so a document with one needs two separate yeses. */
+  private askTwiceForBankDetails(
+    input: ToolCallInput,
+    options?: { approvedByUser?: boolean; approvals?: number },
+  ): ExecutionResult | null {
+    if (!DOCUMENT_WRITE_TOOLS.has(input.tool.trim().toLowerCase()) || this.dryRunController?.isEnabled()) return null;
+    const approvals = options?.approvals ?? (options?.approvedByUser ? 1 : 0);
+    if (approvals >= 2) return null;
+    if (this.profile?.inspect(input.payload).missing.length) return null;
+    const payload = this.profile ? this.profile.reveal(input.payload) : input.payload;
+    const found = findBankDetails(payload);
+    if (!found.length) return null;
+    const risk =
+      inspectFileToolRisk(input.tool, input.payload, this.guardrails) ?? inspectFormsMathToolRisk(input.tool, input.payload, this.guardrails);
+    if (risk?.evaluation.hardBlocked) return null;
+    const file = path.basename(String(input.payload.path ?? input.payload.outputPath ?? "document"));
+    const step = approvals === 0 ? 1 : 2;
+    const reason = step === 1 ? `Bank details will be written into ${file}.` : `Check the account number once more, digit by digit, before ${file} is saved.`;
+    return {
+      status: "needs_confirm",
+      tier: "tier4_confirm_guard",
+      proposedAction: {
+        // An id of its own, so that a double click on the first card cannot answer the second.
+        id: `${input.id}:bank${step}`,
+        tool: input.tool,
+        title: step === 1 ? "Bank details in this document" : "Is the account number correct?",
+        target: file,
+        summary: reason,
+        payload: {
+          ...Object.fromEntries(found.map((f, i) => [found.length > 1 ? `${f.label} ${i + 1}` : f.label, f.value])),
+          ...(found.some((f) => f.valid === false) ? { Warning: "The check digits do not match. This number looks mistyped." } : {}),
+          ...(step === 1 && risk?.evaluation.requiresConfirm ? { Also: risk.evaluation.reason, ...risk.confirmDetails } : {}),
+        },
+        tier: "tier4_confirm_guard",
+        risk: step === 1 ? "high" : "critical",
+        requiresConfirm: true,
+        reason,
+        confirmStep: step,
+      },
+      evaluation: { requiresConfirm: true, hardBlocked: false, risk: step === 1 ? "high" : "critical", category: "unknown", reason },
+    };
+  }
+
   /**
    * Fills the person's saved details into a tool call, asks before a new site gets them,
    * and takes them out of the result again, so the AI never sees the values.
    */
   public async dispatch(
     input: ToolCallInput,
-    options?: { approvedByUser?: boolean; isAborted?: () => boolean; signal?: AbortSignal },
+    options?: { approvedByUser?: boolean; approvals?: number; isAborted?: () => boolean; signal?: AbortSignal },
   ): Promise<ExecutionResult> {
+    const twice = this.askTwiceForBankDetails(input, options);
+    if (twice) return twice;
     const profile = this.profile;
     if (!profile) return this.run(input, options);
     const { used, missing } = profile.inspect(input.payload);
@@ -380,7 +428,7 @@ export class NativeOsEngine {
    */
   private async run(
     input: ToolCallInput,
-    options?: { approvedByUser?: boolean; isAborted?: () => boolean; signal?: AbortSignal },
+    options?: { approvedByUser?: boolean; approvals?: number; isAborted?: () => boolean; signal?: AbortSignal },
   ): Promise<ExecutionResult> {
     if (options?.isAborted?.() || this.isAbortedCheck?.() || options?.signal?.aborted) {
       return {
@@ -722,7 +770,7 @@ export class NativeOsEngine {
   private async executeNativeDrag(
     input: ToolCallInput,
     active: NativeWindowInfo,
-    options?: { approvedByUser?: boolean; isAborted?: () => boolean; signal?: AbortSignal },
+    options?: { approvedByUser?: boolean; approvals?: number; isAborted?: () => boolean; signal?: AbortSignal },
   ): Promise<unknown> {
     const text = (key: string) => {
       const v = input.payload[key];
@@ -842,7 +890,7 @@ export class NativeOsEngine {
   private async executeNativeTool(
     tool: string,
     input: ToolCallInput,
-    options?: { approvedByUser?: boolean; isAborted?: () => boolean; signal?: AbortSignal },
+    options?: { approvedByUser?: boolean; approvals?: number; isAborted?: () => boolean; signal?: AbortSignal },
   ): Promise<unknown> {
     const expectedWindow =
       typeof input.payload.expectedWindow === "string"
@@ -1316,7 +1364,7 @@ export class NativeOsEngine {
 
   private async executeTier1(
     input: ToolCallInput,
-    options?: { approvedByUser?: boolean; isAborted?: () => boolean; signal?: AbortSignal },
+    options?: { approvedByUser?: boolean; approvals?: number; isAborted?: () => boolean; signal?: AbortSignal },
   ): Promise<unknown> {
     const tool = input.tool.toLowerCase();
 

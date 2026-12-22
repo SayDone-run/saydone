@@ -131,6 +131,8 @@ export class DesktopIpcBridge {
   private dryRunCtrl = new DryRunController();
   private memoryStore: LocalMemoryStore;
   private profile: ProfileStore;
+  /** Kept so that the AI still knows it after the person has answered a question. */
+  private turnSystemNote: string | undefined;
   private recorderStore: BrowserRecorderStore;
   private scheduleManager: ScheduleManager;
   private photoEngine: PhotoEngine;
@@ -798,6 +800,12 @@ export class DesktopIpcBridge {
       );
     }
 
+    // A second click on a question that is already answered must not stop the work it started.
+    if (this.pendingReplay?.pendingAction.id !== id && this.pendingTool?.id !== id) {
+      if (this.pipeline.getSnapshot().pendingConfirm?.id === id) this.pipeline.setPendingConfirm(null);
+      return this.pipeline.getSnapshot();
+    }
+
     // Stops the question if it is still being read out.
     this.pipeline.createTurnAbortSignal();
 
@@ -855,6 +863,7 @@ export class DesktopIpcBridge {
             config: this.settings.provider,
             apiKey,
             toneMode: this.settings.toneMode,
+            systemNote: this.turnSystemNote,
             signal,
             onStatus: (status) => {
               if (!signal.aborted) {
@@ -969,6 +978,15 @@ export class DesktopIpcBridge {
     const openPage = await this.browserEngine.openPageUrl();
     if (signal.aborted) return this.pipeline.getSnapshot();
 
+    const systemNote = [
+      this.dryRunCtrl.isEnabled() ? DRY_RUN_SYSTEM_NOTE : "",
+      openPage ? `Open in the browser now: ${JSON.stringify(openPage.split(/[?#]/)[0].slice(0, 200))}. "Here", "this page", "this site" and "this shop" mean it: work there with browser_form_read or browser_snapshot, do not go to another address.` : "",
+      this.memoryStore.buildPromptContext(),
+      this.profile.buildPromptContext(),
+      this.businessManager.buildSystemPromptNote() ?? "",
+    ].filter(Boolean).join("\n\n") || undefined;
+    this.turnSystemNote = systemNote;
+
     try {
       const turn = await runAgentTurn({
         llm: {
@@ -976,13 +994,7 @@ export class DesktopIpcBridge {
           apiKey,
           toneMode: this.settings.toneMode,
           messages: [{ role: "user", content: text }],
-          systemNote: [
-            this.dryRunCtrl.isEnabled() ? DRY_RUN_SYSTEM_NOTE : "",
-            openPage ? `Open in the browser now: ${JSON.stringify(openPage.split(/[?#]/)[0].slice(0, 200))}. "Here", "this page", "this site" and "this shop" mean it: work there with browser_form_read or browser_snapshot, do not go to another address.` : "",
-            this.memoryStore.buildPromptContext(),
-            this.profile.buildPromptContext(),
-            this.businessManager.buildSystemPromptNote() ?? "",
-          ].filter(Boolean).join("\n\n") || undefined,
+          systemNote,
           signal,
           onStatus: (status) => {
             if (!signal.aborted) {

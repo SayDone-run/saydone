@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { validateBic, validateEuVat, validateIban } from "../business/validators";
 import {
+  BANK_GROUP,
   COMPANY_GROUPS,
   PERSON_GROUPS,
   type CompanyProfile,
@@ -26,7 +28,7 @@ export interface UsedField {
 const TOKEN = /\{\{\s*(me|company\d*)\s*\.\s*([a-z_]+)\s*\}\}/gi;
 const MAX_VALUE = 300;
 /** Bank details belong in documents, never on a web page. */
-const DOCUMENT_ONLY = new Set(["iban", "bic", "bank"]);
+const DOCUMENT_ONLY = new Set(BANK_GROUP.fields.map((f) => f.key));
 /** Hidden from the AI wherever they appear in something it reads, not only right after filling. */
 const ALWAYS_HIDDEN = new Set([
   "full_name", "email", "phone", "birth_date", "street", "address", "registration_no", "tax_id", "vat_id", "iban",
@@ -35,7 +37,7 @@ const ALWAYS_HIDDEN = new Set([
 
 const labels = (groups: ProfileGroup[]) => new Map(groups.flatMap((g) => g.fields).map((f) => [f.key, f.label] as const));
 const PERSON_LABELS = labels(PERSON_GROUPS);
-const COMPANY_LABELS = labels(COMPANY_GROUPS);
+const COMPANY_LABELS = labels([...COMPANY_GROUPS, BANK_GROUP]);
 
 function clean(values: unknown, allowed: Map<string, string>): ProfileValues {
   const out: ProfileValues = {};
@@ -46,6 +48,28 @@ function clean(values: unknown, allowed: Map<string, string>): ProfileValues {
     // One line of plain text; a token inside a value would be filled in again.
     const text = v.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\{\{|\}\}/g, "").trim().slice(0, MAX_VALUE);
     if (text) out[key] = text;
+  }
+  return out;
+}
+
+/** Without the person's own tick, bank details are neither kept nor used. */
+function cleanCompany(c: Pick<CompanyProfile, "values" | "bankConsent">): Pick<CompanyProfile, "values" | "bankConsent"> {
+  const bankConsent = c.bankConsent === true;
+  const values = clean(c.values, COMPANY_LABELS);
+  if (!bankConsent) for (const key of DOCUMENT_ONLY) delete values[key];
+  return { values, bankConsent };
+}
+
+/** Numbers with check digits are checked, so that a typo does not end up in every invoice. */
+function problemsOf(v: ProfileValues): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (v.iban && /^[a-z]{2}\s*\d/i.test(v.iban) && !validateIban(v.iban).valid) out.iban = "This account number does not look right. Check the digits.";
+  if (v.bic && !validateBic(v.bic).valid) out.bic = "This BIC does not look right.";
+  if (v.vat_id && /^(AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|FI|FR|HR|HU|IE|IT|LT|LU|LV|MT|NL|PL|PT|RO|SE|SI|SK)\s*[\dA-Z]/i.test(v.vat_id) && !validateEuVat(v.vat_id).valid) {
+    out.vat_id = "This VAT ID does not look right for its country.";
+  }
+  for (const key of ["email", "my_email"]) {
+    if (v[key] && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v[key])) out[key] = "This email address does not look right.";
   }
   return out;
 }
@@ -92,7 +116,13 @@ export class ProfileStore {
     return {
       enabled: this.enabled,
       me: { ...this.me },
-      companies: this.companies.map((c) => ({ id: c.id, values: { ...c.values }, hasLogo: Boolean(this.logoFile(c.id)) })),
+      companies: this.companies.map((c) => ({
+        id: c.id,
+        values: { ...c.values },
+        bankConsent: c.bankConsent === true,
+        hasLogo: Boolean(this.logoFile(c.id)),
+        problems: problemsOf(c.values),
+      })),
       sites: [...this.sites],
       encrypted: this.cipher.isEncryptionAvailable(),
     };
@@ -105,7 +135,7 @@ export class ProfileStore {
     if (Array.isArray(patch.companies)) {
       const next = patch.companies.slice(0, 20).map((c) => ({
         id: /^[\w-]{1,60}$/.test(c.id ?? "") ? c.id : randomUUID(),
-        values: clean(c.values, COMPANY_LABELS),
+        ...cleanCompany(c),
       }));
       for (const old of this.companies) if (!next.some((c) => c.id === old.id)) this.removeLogo(old.id);
       this.companies = next;
@@ -224,7 +254,7 @@ export class ProfileStore {
     });
     lines.push(
       "Use them whenever a form, letter, invoice or contract needs the user's own details, also when the user did not name them: they need not be asked for these. The user's side of an invoice or contract is the company if there is one, otherwise the user. In a contract the signer is signer_name with signer_position; without them it is the user with my_position.",
-      "They work only in document, form and typing tools, never in an address or a search. Bank details go only into documents. Never use these fields for the other party, and never write a made-up value or an empty placeholder for a field that is not listed: ask the user, and mention that it can be saved in Settings, Profile.",
+      "They work only in document, form and typing tools, never in an address or a search. Bank details go only into documents; if none are listed, leave them out and do not ask for them, the user adds them by hand in Settings if they want to. Never use these fields for the other party, and never write a made-up value or an empty placeholder for a field that is not listed: ask the user, and mention that it can be saved in Settings, Profile.",
     );
     return lines.join("\n");
   }
@@ -249,7 +279,7 @@ export class ProfileStore {
       const data = JSON.parse(raw.encrypted ? this.cipher.decryptString(buf) : buf.toString("utf8")) as Partial<ProfileSnapshot>;
       this.enabled = data.enabled !== false;
       this.me = clean(data.me, PERSON_LABELS);
-      this.companies = (data.companies ?? []).map((c) => ({ id: c.id, values: clean(c.values, COMPANY_LABELS) }));
+      this.companies = (data.companies ?? []).map((c) => ({ id: c.id, ...cleanCompany(c) }));
       this.sites = (data.sites ?? []).filter((s) => typeof s === "string");
     } catch {
       this.locked = true;

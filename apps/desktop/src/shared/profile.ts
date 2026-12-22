@@ -75,15 +75,17 @@ export const COMPANY_GROUPS: ProfileGroup[] = [
       { key: "country", label: "Country" },
     ],
   },
-  {
-    title: "For invoices",
-    fields: [
-      { key: "bank", label: "Bank" },
-      { key: "iban", label: "Account number (IBAN)", wide: true },
-      { key: "bic", label: "BIC / SWIFT" },
-    ],
-  },
 ];
+
+/** Never asked for. Saved only after the person ticks that they enter it themselves. */
+export const BANK_GROUP: ProfileGroup = {
+  title: "Bank details",
+  fields: [
+    { key: "bank", label: "Bank" },
+    { key: "iban", label: "Account number (IBAN)", wide: true },
+    { key: "bic", label: "BIC / SWIFT" },
+  ],
+};
 
 export type ProfileValues = Record<string, string>;
 
@@ -91,6 +93,10 @@ export interface CompanyProfile {
   id: string;
   values: ProfileValues;
   hasLogo?: boolean;
+  /** The person ticked that they enter bank details by hand, by their own choice. */
+  bankConsent?: boolean;
+  /** What looks mistyped, by field. Filled in by the app; it never stops saving. */
+  problems?: Record<string, string>;
 }
 
 export interface ProfileSnapshot {
@@ -105,5 +111,5 @@ export interface ProfileSnapshot {
 }
 
 export type ProfilePatch = Partial<Pick<ProfileSnapshot, "enabled" | "me" | "sites">> & {
-  companies?: Array<Pick<CompanyProfile, "id" | "values">>;
+  companies?: Array<Pick<CompanyProfile, "id" | "values" | "bankConsent">>;
 };

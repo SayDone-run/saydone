@@ -27,6 +27,7 @@ import { BusinessPanel } from "./BusinessPanel";
 import { ExtensionsPanel } from "./ExtensionsPanel";
 import { MemoryPanel } from "./MemoryPanel";
 import { PhotosPanel } from "./PhotosPanel";
+import { ProfilePanel } from "./ProfilePanel";
 import { RecordingsPanel } from "./RecordingsPanel";
 import { SchedulesPanel } from "./SchedulesPanel";
 import { PillButton, SurfaceCard, ToggleSwitch } from "./ui";
@@ -39,12 +40,12 @@ interface SettingsDrawerProps {
   onSaveKey: (provider: ProviderId, key: string) => void;
   onRequestPermission?: (kind: "microphone" | "accessibility" | "screenRecording") => void;
   onClearBrowserData?: () => Promise<void> | void;
-  initialTab?: "general" | "extensions" | "business" | "photos";
+  initialTab?: "profile" | "general" | "extensions" | "business" | "photos";
   previewExtensionsDemo?: boolean;
   onClose: () => void;
 }
 
-type SettingsTab = "general" | "extensions" | "business" | "photos" | "memory" | "recordings" | "schedules";
+type SettingsTab = "profile" | "general" | "extensions" | "business" | "photos" | "memory" | "recordings" | "schedules";
 
 export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   settings,
@@ -78,6 +79,15 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 
         <div className="settings-top-right">
           <div className="settings-tabs" role="tablist" aria-label="Settings Sections">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "profile"}
+              className={activeTab === "profile" ? "settings-tab active" : "settings-tab"}
+              onClick={() => setActiveTab("profile")}
+            >
+              Profile
+            </button>
             <button
               type="button"
               role="tab"
@@ -156,7 +166,9 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
       </header>
 
       <div className="settings-body">
-        {activeTab === "extensions" ? (
+        {activeTab === "profile" ? (
+          <ProfilePanel />
+        ) : activeTab === "extensions" ? (
           <ExtensionsPanel previewDemo={previewExtensionsDemo} />
         ) : activeTab === "business" ? (
           <BusinessPanel providerId={settings.provider.provider} />

@@ -1466,3 +1466,80 @@ code {
     font-size: 19px;
   }
 }
+
+/* ── Profile ── */
+.profile-panel {
+  display: grid;
+  gap: 18px;
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.profile-group {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.profile-group legend {
+  padding: 0 0 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-primary);
+}
+
+.profile-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.profile-wide {
+  grid-column: span 2;
+}
+
+.profile-problem {
+  font-size: 12px;
+  color: #ffb45c;
+}
+
+.profile-consent {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--bg-canvas);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.profile-consent input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  flex-shrink: 0;
+  accent-color: #fff;
+}
+
+.profile-consent strong {
+  display: block;
+  margin-bottom: 2px;
+  font-weight: 500;
+  color: var(--ink-primary);
+}
+
+.profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .profile-wide {
+    grid-column: auto;
+  }
+}
