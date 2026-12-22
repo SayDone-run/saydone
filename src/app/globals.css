@@ -2442,3 +2442,6 @@ a.slab:hover{box-shadow:inset 0 0 0 1px rgba(255,255,255,.32),inset 0 1px 0 rgba
 @media (max-width:640px){.panel,.hiw-card,.tone-preview,.slab,.faq-item{padding:28px 26px;border-radius:28px}.panel::before,.hiw-card::before,.tone-preview::before,.slab::before,.faq-item::before{inset:7px;border-radius:22px}.faq-item{gap:14px}}
 .install-steps{margin:0;padding-left:20px;display:grid;gap:10px}
 .install-steps code{color:var(--ink);overflow-wrap:anywhere}
+/* A few accent blocks carry copper and blue smoke; all the others stay grey. */
+.vpill:nth-child(6n+2)::before,.grid-2>.panel:nth-child(4n+2)::before,.grid-3>.panel:nth-child(3n+1)::before,.bento-slabs>.slab:nth-child(2)::before,.hiw-card:nth-child(4)::before,.faq-item:nth-child(7n+2)::before{background:radial-gradient(ellipse 62% 190px at 28% -20px,rgba(222,124,76,.55),transparent 74%),radial-gradient(ellipse 48% 170px at 92% -10px,rgba(84,126,220,.48),transparent 74%),#09090b}
+.vpill-grid::before,.grid-2::before,.grid-3::before,.faq-list::before{opacity:.55}
