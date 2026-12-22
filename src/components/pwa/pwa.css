@@ -1,0 +1,541 @@
+/* SayDone iPhone PWA — Deep obsidian black, crisp white, platinum/silver.
+   Inter Tight only (no monospace, no neon, no multicolour badges, no framed status chips, no status dots). */
+
+.sd-pwa-root {
+  min-height: 100dvh;
+  background: #000000;
+  color: #f5f6f8;
+  font-family: var(--font-display), -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  display: flex;
+  flex-direction: column;
+  max-width: 520px;
+  margin: 0 auto;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sd-pwa-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 18px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sd-pwa-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sd-pwa-brand-logo {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.sd-pwa-brand-name {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #f5f6f8;
+}
+
+.sd-pwa-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sd-pwa-text-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  color: #d2d8e2;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 150ms ease, color 150ms ease, background 150ms ease;
+}
+
+.sd-pwa-text-btn:active,
+.sd-pwa-text-btn.is-active {
+  background: #f5f6f8;
+  color: #000000;
+  border-color: #f5f6f8;
+}
+
+.sd-pwa-main {
+  flex: 1;
+  padding: 16px 18px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Safari Add-to-Home-Screen guide */
+.sd-pwa-a2hs {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  padding: 14px 16px;
+  background: rgba(255, 255, 255, 0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sd-pwa-a2hs-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sd-pwa-a2hs-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #f5f6f8;
+}
+
+.sd-pwa-a2hs-close {
+  min-width: 44px;
+  min-height: 44px;
+  margin: -10px -10px -10px 0;
+  background: transparent;
+  border: none;
+  color: #989da6;
+  font-family: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.sd-pwa-a2hs-body {
+  font-size: 14px;
+  line-height: 1.45;
+  color: #989da6;
+}
+
+/* Orbit Core hero + plain shimmer status (no frame, no dot) */
+.sd-pwa-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 0 4px;
+}
+
+@keyframes sd-shimmer {
+  0% {
+    background-position: 200% 50%;
+  }
+  100% {
+    background-position: -200% 50%;
+  }
+}
+
+.sd-pwa-status {
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  text-align: center;
+  color: #d2d8e2;
+  background: linear-gradient(
+    110deg,
+    #7e8490 0%,
+    #989da6 36%,
+    #ffffff 50%,
+    #989da6 64%,
+    #7e8490 100%
+  );
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: sd-shimmer 4.5s linear infinite;
+}
+
+.sd-pwa-status-sub {
+  font-size: 13px;
+  color: #989da6;
+  text-align: center;
+  max-width: 340px;
+  line-height: 1.4;
+}
+
+/* Command form */
+.sd-pwa-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sd-pwa-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.sd-pwa-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 12px 15px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.04);
+  color: #f5f6f8;
+  font-family: inherit;
+  font-size: 16px; /* >= 16px prevents iOS Safari auto-zoom */
+  outline: none;
+}
+
+.sd-pwa-input:focus {
+  border-color: rgba(255, 255, 255, 0.48);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.sd-pwa-input::placeholder {
+  color: #6c727e;
+}
+
+.sd-pwa-btn-primary {
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 14px;
+  border: 1px solid #f5f6f8;
+  background: #f5f6f8;
+  color: #000000;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.sd-pwa-btn-primary:active {
+  opacity: 0.86;
+}
+
+.sd-pwa-btn-secondary {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.03);
+  color: #f5f6f8;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.sd-pwa-btn-secondary:active {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.sd-pwa-voice-btn {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f5f6f8;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.sd-pwa-voice-btn.is-listening {
+  background: #f5f6f8;
+  color: #000000;
+  border-color: #f5f6f8;
+}
+
+/* Result / Confirmation card */
+.sd-pwa-card {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 18px;
+  padding: 16px;
+  background: rgba(255, 255, 255, 0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sd-pwa-card-title {
+  font-size: 17px;
+  font-weight: 600;
+  color: #f5f6f8;
+  letter-spacing: -0.015em;
+}
+
+.sd-pwa-card-body {
+  font-size: 14px;
+  line-height: 1.48;
+  color: #989da6;
+}
+
+.sd-pwa-card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sd-pwa-card-alt-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Quick action grid */
+.sd-pwa-section-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #989da6;
+  margin-bottom: 8px;
+}
+
+.sd-pwa-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sd-pwa-quick-btn {
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.025);
+  color: #f5f6f8;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sd-pwa-quick-btn:active {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+/* Drive Mode */
+.sd-pwa-drive-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding-bottom: 12px;
+}
+
+.sd-pwa-provider-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sd-pwa-provider-tab {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: transparent;
+  color: #989da6;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.sd-pwa-provider-tab.is-active {
+  background: #f5f6f8;
+  color: #000000;
+  border-color: #f5f6f8;
+}
+
+.sd-pwa-drive-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.sd-pwa-drive-tile {
+  min-height: 82px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.04);
+  color: #f5f6f8;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  text-align: left;
+  text-decoration: none;
+}
+
+.sd-pwa-drive-tile.is-primary {
+  background: #f5f6f8;
+  color: #000000;
+  border-color: #f5f6f8;
+}
+
+.sd-pwa-drive-tile-sub {
+  font-size: 13px;
+  font-weight: 400;
+  color: #989da6;
+}
+
+.sd-pwa-drive-tile.is-primary .sd-pwa-drive-tile-sub {
+  color: #4a4f59;
+}
+
+.sd-pwa-drive-wide {
+  grid-column: 1 / -1;
+  min-height: 64px;
+  flex-direction: row;
+  align-items: center;
+}
+
+/* Settings & Setup lists */
+.sd-pwa-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sd-pwa-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: #d2d8e2;
+}
+
+.sd-pwa-help {
+  font-size: 13px;
+  line-height: 1.45;
+  color: #989da6;
+}
+
+.sd-pwa-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 48px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sd-pwa-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #d2d8e2;
+}
+
+.sd-pwa-steps strong {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.sd-pwa-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sd-pwa-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+/* Bottom navigation */
+.sd-pwa-nav {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 0;
+  width: 100%;
+  max-width: 520px;
+  background: rgba(0, 0, 0, 0.92);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  z-index: 40;
+}
+
+.sd-pwa-nav-btn {
+  min-height: 56px;
+  background: transparent;
+  border: none;
+  color: #7e8490;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+}
+
+.sd-pwa-nav-btn.is-active {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sd-pwa-status {
+    animation: none;
+    background: none;
+    -webkit-text-fill-color: #d2d8e2;
+  }
+}

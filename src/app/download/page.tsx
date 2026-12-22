@@ -97,9 +97,14 @@ export default function DownloadPage() {
                   <div className="spec-row"><span className="spec-label">Encryption</span><span className="meta-quiet">E2EE device-paired session</span></div>
                 </div>
               </div>
-              <a href={SITE.appUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost" style={{ width: "fit-content" }}>
-                Open app.saydone.run ↗
-              </a>
+              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                <Link href="/app" className="btn-white" style={{ width: "fit-content" }}>
+                  iPhone Home-Screen App (test) →
+                </Link>
+                <a href={SITE.appUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost" style={{ width: "fit-content" }}>
+                  Open app.saydone.run ↗
+                </a>
+              </div>
             </article>
 
             <article className="panel">
