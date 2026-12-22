@@ -121,7 +121,8 @@ export const HudPill: React.FC<HudPillProps> = ({
           aria-label={micLabel}
         >
           <span className="hud-mic-color" aria-hidden="true"><i /><i /><i /><i /></span>
-          <Mic size={21} strokeWidth={2} />
+          <span className="hud-mic-glass" aria-hidden="true" />
+          <Mic size={24} strokeWidth={2.4} />
         </button>
       </div>
     </div>

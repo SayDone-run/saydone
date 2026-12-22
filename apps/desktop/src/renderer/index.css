@@ -465,7 +465,16 @@ code {
 }
 
 .hud-mic svg {
-  filter: drop-shadow(0 0 5px rgba(6, 8, 30, 0.55));
+  color: #fff;
+}
+
+/* Dark glass between the colour and the microphone: darkest behind the icon, colour lives at the rim. */
+.hud-mic-glass {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(7, 8, 18, 0.88) 0%, rgba(7, 8, 18, 0.8) 44%, rgba(7, 8, 18, 0.22) 72%, rgba(7, 8, 18, 0) 88%);
 }
 
 .hud-mic-color {
