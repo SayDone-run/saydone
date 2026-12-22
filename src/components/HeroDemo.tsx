@@ -22,7 +22,7 @@ const SPEECH = [
   { from: 39.27, to: 40.54, said: "Yes, send it", loud: "0019547999100000" },
   { from: 43.7, to: 50.91, said: "Create a short Word proposal for Berg Interiors. A new website in three stages, with goals and a budget table in euros with the total. Then open it", loud: "000699949949356968549644664421008999298736528663499977974579569925329642009873221000000" },
   { from: 59.08, to: 61.42, said: "Convert this proposal to PDF and open it", loud: "00069995669733697583441000000" },
-  { from: 66.07, to: 72.05, said: "Make an Excel budget: rent 500, food 300, transport 120. Add a total and open it", loud: "000099975799989249279799981068399897129849667898264341695499946957430000" },
+  { from: 66.06, to: 72.48, said: "Make an Excel report from my sales file. Add the profit and the margin for every month, and the totals for the year. Then open it", loud: "00004856266618335458414232000652581857783546766621464467304444310044534311000" },
 ];
 const BARS = 22;
 
@@ -114,7 +114,7 @@ export function HeroDemo() {
           loop
           playsInline
           preload="metadata"
-          aria-label="Screen recording: by voice, SayDone searches a shop, creates an account, sends an email after a spoken yes, writes a Word proposal, turns it into a PDF and makes an Excel budget"
+          aria-label="Screen recording: by voice, SayDone searches a shop, creates an account, sends an email after a spoken yes, writes a Word proposal, turns it into a PDF and makes an Excel report from a sales file"
           onPlay={() => setPlaying(true)}
           onPlaying={() => setStarted(true)}
           onPause={() => setPlaying(false)}
