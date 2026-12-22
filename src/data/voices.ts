@@ -8,6 +8,7 @@ export interface CosmicVoice {
   sampleRate: string;
   badge?: string;
   audioSrc: string;
+  audioSrcRu: string;
 }
 
 export const COSMIC_VOICES: CosmicVoice[] = [
@@ -18,8 +19,9 @@ export const COSMIC_VOICES: CosmicVoice[] = [
     ageProfile: 23,
     timbre: "Bright, agile, crystal articulation",
     role: "Fast commands & rapid daily triage",
-    sampleRate: "48 kHz",
-    audioSrc: "/audio/lyra.mp3",
+    sampleRate: "48 kHz Studio",
+    audioSrc: "/audio/lyra-en.mp3",
+    audioSrcRu: "/audio/lyra-ru.mp3",
   },
   {
     slug: "nova",
@@ -30,7 +32,8 @@ export const COSMIC_VOICES: CosmicVoice[] = [
     role: "Default desktop & Phone Remote companion",
     sampleRate: "48 kHz Studio",
     badge: "STUDIO 48KHZ",
-    audioSrc: "/audio/nova.mp3",
+    audioSrc: "/audio/nova-en.mp3",
+    audioSrcRu: "/audio/nova-ru.mp3",
   },
   {
     slug: "vega",
@@ -39,8 +42,9 @@ export const COSMIC_VOICES: CosmicVoice[] = [
     ageProfile: 40,
     timbre: "Composed, executive, low-fatigue",
     role: "Deep work, research & long briefings",
-    sampleRate: "48 kHz",
-    audioSrc: "/audio/vega.mp3",
+    sampleRate: "48 kHz Studio",
+    audioSrc: "/audio/vega-en.mp3",
+    audioSrcRu: "/audio/vega-ru.mp3",
   },
   {
     slug: "astra",
@@ -49,8 +53,9 @@ export const COSMIC_VOICES: CosmicVoice[] = [
     ageProfile: 45,
     timbre: "Calm, measured, resonant alto",
     role: "Editorial review & Screen Watcher alerts",
-    sampleRate: "48 kHz",
-    audioSrc: "/audio/astra.mp3",
+    sampleRate: "48 kHz Studio",
+    audioSrc: "/audio/astra-en.mp3",
+    audioSrcRu: "/audio/astra-ru.mp3",
   },
   {
     slug: "kael",
@@ -59,8 +64,9 @@ export const COSMIC_VOICES: CosmicVoice[] = [
     ageProfile: 23,
     timbre: "Crisp, energetic, zero-filler pacing",
     role: "Coding sprints & terminal workflows",
-    sampleRate: "48 kHz",
-    audioSrc: "/audio/kael.mp3",
+    sampleRate: "48 kHz Studio",
+    audioSrc: "/audio/kael-en.mp3",
+    audioSrcRu: "/audio/kael-ru.mp3",
   },
   {
     slug: "orion",
@@ -69,8 +75,9 @@ export const COSMIC_VOICES: CosmicVoice[] = [
     ageProfile: 28,
     timbre: "Balanced, conversational, clear presence",
     role: "Messengers, calendar & quick replies",
-    sampleRate: "48 kHz",
-    audioSrc: "/audio/orion.mp3",
+    sampleRate: "48 kHz Studio",
+    audioSrc: "/audio/orion-en.mp3",
+    audioSrcRu: "/audio/orion-ru.mp3",
   },
   {
     slug: "zenith",
@@ -81,7 +88,8 @@ export const COSMIC_VOICES: CosmicVoice[] = [
     role: "Flagship male voice for complex tasks",
     sampleRate: "48 kHz Studio",
     badge: "STUDIO 48KHZ",
-    audioSrc: "/audio/zenith.mp3",
+    audioSrc: "/audio/zenith-en.mp3",
+    audioSrcRu: "/audio/zenith-ru.mp3",
   },
   {
     slug: "vektor",
@@ -90,8 +98,9 @@ export const COSMIC_VOICES: CosmicVoice[] = [
     ageProfile: 38,
     timbre: "Focused, dry, surgical precision",
     role: "DevOps, CI builds & system macros",
-    sampleRate: "48 kHz",
-    audioSrc: "/audio/vektor.mp3",
+    sampleRate: "48 kHz Studio",
+    audioSrc: "/audio/vektor-en.mp3",
+    audioSrcRu: "/audio/vektor-ru.mp3",
   },
   {
     slug: "atlas",
@@ -100,8 +109,9 @@ export const COSMIC_VOICES: CosmicVoice[] = [
     ageProfile: 40,
     timbre: "Grounded, steady, confident mid-low",
     role: "Multi-task orchestration & status reports",
-    sampleRate: "48 kHz",
-    audioSrc: "/audio/atlas.mp3",
+    sampleRate: "48 kHz Studio",
+    audioSrc: "/audio/atlas-en.mp3",
+    audioSrcRu: "/audio/atlas-ru.mp3",
   },
   {
     slug: "kronos",
@@ -110,8 +120,9 @@ export const COSMIC_VOICES: CosmicVoice[] = [
     ageProfile: 45,
     timbre: "Deep, authoritative, unhurried delivery",
     role: "Security gate confirmations & summaries",
-    sampleRate: "48 kHz",
-    audioSrc: "/audio/kronos.mp3",
+    sampleRate: "48 kHz Studio",
+    audioSrc: "/audio/kronos-en.mp3",
+    audioSrcRu: "/audio/kronos-ru.mp3",
   },
   {
     slug: "solon",
@@ -120,8 +131,9 @@ export const COSMIC_VOICES: CosmicVoice[] = [
     ageProfile: 55,
     timbre: "Velvety bass, calm mentor timbre",
     role: "Long-form reading & evening wrap-ups",
-    sampleRate: "48 kHz",
-    audioSrc: "/audio/solon.mp3",
+    sampleRate: "48 kHz Studio",
+    audioSrc: "/audio/solon-en.mp3",
+    audioSrcRu: "/audio/solon-ru.mp3",
   },
 ];
 
@@ -148,3 +160,8 @@ export const TONE_MODES = [
       "Got Q4.pdf queued for Alex on Telegram. Header verified. Give the word and it's gone.",
   },
 ] as const;
+
+export type VoiceLang = "en" | "ru";
+
+export const VOICE_LANG_NOTE =
+  "Previews in English and Russian. All 11 voices, plus your custom voice clone, natively speak 20+ languages via our open-source multilingual neural voice engine.";

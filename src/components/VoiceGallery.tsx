@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { COSMIC_VOICES, TONE_MODES, type CosmicVoice } from "@/data/voices";
+import { COSMIC_VOICES, TONE_MODES, VOICE_LANG_NOTE, type CosmicVoice, type VoiceLang } from "@/data/voices";
 import { PauseIcon, PlayIcon } from "./Icons";
 
 const BAR_HEIGHTS = [7, 14, 20, 11, 18, 9, 16, 22, 13, 19, 8, 15, 11, 17, 9, 13];
@@ -9,6 +9,7 @@ const BAR_HEIGHTS = [7, 14, 20, 11, 18, 9, 16, 22, 13, 19, 8, 15, 11, 17, 9, 13]
 export function VoiceGallery() {
   const [filter, setFilter] = useState<"All" | "Female" | "Male">("All");
   const [toneId, setToneId] = useState<(typeof TONE_MODES)[number]["id"]>("direct");
+  const [lang, setLang] = useState<VoiceLang>("en");
   const [playingSlug, setPlayingSlug] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -26,7 +27,7 @@ export function VoiceGallery() {
     if (audioRef.current) {
       audioRef.current.pause();
     }
-    const audio = new Audio(voice.audioSrc);
+    const audio = new Audio(lang === "ru" ? voice.audioSrcRu : voice.audioSrc);
     audioRef.current = audio;
     setPlayingSlug(voice.slug);
     audio.play().catch(() => {
@@ -55,8 +56,29 @@ export function VoiceGallery() {
           ))}
         </div>
 
-        <div className="meta-quiet">48 kHz studio mastered · Click any voice to audition</div>
+        <div className="pill-group" role="tablist" aria-label="Preview language">
+          {(["en", "ru"] as const).map((l) => (
+            <button
+              key={l}
+              type="button"
+              role="tab"
+              aria-selected={lang === l}
+              className={lang === l ? "pill-btn active" : "pill-btn"}
+              onClick={() => {
+                if (audioRef.current) audioRef.current.pause();
+                setPlayingSlug(null);
+                setLang(l);
+              }}
+            >
+              {l.toUpperCase()}
+            </button>
+          ))}
+        </div>
       </div>
+
+      <p className="meta-quiet" style={{ margin: "0 0 20px" }}>
+        48 kHz studio mastered · {VOICE_LANG_NOTE}
+      </p>
 
       <div className="voice-grid">
         {visibleVoices.map((voice) => {
@@ -103,7 +125,7 @@ export function VoiceGallery() {
                     />
                   ))}
                 </div>
-                <span className="meta-quiet">{isPlaying ? "PLAYING" : "MP3"}</span>
+                <span className="meta-quiet">{isPlaying ? "PLAYING" : lang.toUpperCase()}</span>
               </div>
             </article>
           );
