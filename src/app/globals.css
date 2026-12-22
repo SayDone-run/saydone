@@ -2010,8 +2010,6 @@ a.slab:hover {
 }
 
 
-.glass-art-figure.orb img {
-  -webkit-mask-image: radial-gradient(circle closest-side at 50% 50%, #000 62%, transparent 100%);
-  mask-image: radial-gradient(circle closest-side at 50% 50%, #000 62%, transparent 100%);
-}
-.glass-art-figure.orb { max-width: 620px; justify-self: center; width: 100%; }
+/* Compact signature Orbit Core (live demos) */
+.mini-orbit { width: 34px; height: 34px; flex: 0 0 34px; display: inline-block; margin: -8px -4px -8px -8px; }
+.mini-orbit-sm { width: 26px; height: 26px; flex: 0 0 26px; margin: -6px -2px -6px -6px; }

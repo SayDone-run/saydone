@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { OrbitCoreCanvas } from "./OrbitCoreCanvas";
 
 type DemoId = "messengers" | "computer" | "drive";
 
@@ -89,7 +90,7 @@ export function LiveDemosSection() {
               {/* Confirm safety card */}
               <div className="dm-confirm-card">
                 <div className="dm-confirm-top">
-                  <span className="dm-confirm-dot" />
+                  <OrbitCoreCanvas state="confirm" compact className="mini-orbit" />
                   <span className="dm-confirm-label">Confirm · Send reply?</span>
                 </div>
                 <div className="dm-confirm-actions">
@@ -146,7 +147,7 @@ export function LiveDemosSection() {
                 <div className="dc-finder-head">
                   <span className="dc-path">Downloads/</span>
                   <span className="dc-api-pill">
-                    <span className="dc-api-dot" />
+                    <OrbitCoreCanvas state="executing" compact className="mini-orbit mini-orbit-sm" />
                     Native OS API · 0.4s
                   </span>
                 </div>

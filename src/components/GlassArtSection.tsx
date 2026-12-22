@@ -1,25 +1,4 @@
 /* eslint-disable @next/next/no-img-element */
-export function OrbitGlassBand() {
-  return (
-    <section className="glass-art-band" aria-label="Orbit Core">
-      <div className="wrap glass-art-grid">
-        <div className="glass-art-copy">
-          <span className="glass-art-kicker">ORBIT CORE</span>
-          <h2 className="glass-art-title">A living core of glass and light.</h2>
-          <p className="glass-art-text">
-            Every state — listening, thinking, acting, confirming — is drawn by a
-            constellation of micro-points inside one sphere. No noise, no neon:
-            just a quiet signal that SayDone is with you.
-          </p>
-        </div>
-        <figure className="glass-art-figure orb">
-          <img src="/images/saydone-liquid-orbit-core.webp" alt="Liquid glass sphere with a constellation of micro-points" width={720} height={720} loading="lazy" decoding="async" />
-        </figure>
-      </div>
-    </section>
-  );
-}
-
 export function TierGlassBand() {
   const tiers = [
     ["01", "Accessibility · UI Automation"],
