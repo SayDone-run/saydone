@@ -386,6 +386,7 @@ export function buildSystemPrompt(toneMode: ToneMode): string {
     "Prefer Tier 1 native OS APIs and Tier 2 filesystem/browser tools before falling back to Tier 3 Smart Screen Vision.",
     "Browser workflow: use browser_navigate to open a URL, browser_snapshot to inspect interactive elements before clicking or typing by description, browser_click / browser_type to interact, browser_scroll to scroll, and browser_read_page to read or summarize a page.",
     "Web forms: call browser_form_read, then browser_form_fill once with every value the user gave. Never invent a value: ask for missing required ones. Tell the user which fields were not accepted, and leave agreement ticks and the final submit to them.",
+    "A long message can hold a story around the request. Find what the user asks for and do all of it; put only what they asked for into documents and messages, never the story itself.",
     "Never read, enter, or interact with password, PIN, credit card, CVV, or OTP/2FA fields.",
     "Never execute external sends, form submissions, file deletions, purchases, payments, or destructive shell commands without the Confirm safety gate.",
     "If the user's request is ambiguous or could match multiple different actions/targets, ask a brief clarifying question instead of guessing.",
@@ -578,12 +579,13 @@ export function estimateTokens(text: string): number {
   return Math.ceil((text.length - other) / 3.3 + other / 2);
 }
 
+const LOCAL_ANSWER_TOKENS = 4_000;
 const LOCAL_CONTEXTS = [16_384, 32_768, 65_536];
 /** Going back to a smaller window would make the model load and read everything again. */
 const localContextInUse = new Map<string, number>();
 
 function localContextFor(model: string, tokens: number): number {
-  const need = tokens + 3_000;
+  const need = tokens + LOCAL_ANSWER_TOKENS;
   const max = LOCAL_CONTEXTS[LOCAL_CONTEXTS.length - 1];
   if (need > max) {
     throw new Error("This text is too long for the AI on this computer. Save it as a file and ask about the file: SayDone reads files of any length in parts.");
@@ -619,7 +621,8 @@ export function buildProviderRequest(options: LlmRequestOptions): PreparedHttpRe
         model: config.model || "llama3.2",
         stream: true,
         // Ollama's default window is smaller than SayDone's tool list and would silently cut it off.
-        options: { num_ctx: localContextFor(config.model, size), temperature: 0 },
+        // Small models can start repeating themselves without end, so an answer has a limit.
+        options: { num_ctx: localContextFor(config.model, size), temperature: 0, num_predict: LOCAL_ANSWER_TOKENS },
         // Hidden reasoning can take minutes on an ordinary processor before the first action.
         think: false,
         keep_alive: "30m",
@@ -926,9 +929,13 @@ export async function* streamCompletion(
             tool_calls?: Array<{ function?: { name?: string; arguments?: unknown } }>;
           };
           done?: boolean;
+          done_reason?: string;
           error?: string;
         };
         if (parsed.error) throw new Error(`Provider ollama: ${parsed.error.slice(0, 200)}`);
+        if (parsed.done_reason === "length") {
+          throw new Error("The AI on this computer wrote too much and was stopped. Ask for a shorter piece, or choose a stronger model in Settings.");
+        }
         if (parsed.message?.content) {
           yield { deltaText: parsed.message.content };
         }
