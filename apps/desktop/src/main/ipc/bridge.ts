@@ -29,7 +29,11 @@ import {
   releaseLinuxModifierKeys,
 } from "../control/emergencyStop";
 import { TargetOverlayManager } from "../overlay/targetOverlayManager";
-import { resumeAgentTurn, runAgentTurn, type AgentResumeState } from "../llm/provider";
+import { DEFAULT_OS_TOOLS, resumeAgentTurn, runAgentTurn, type AgentResumeState } from "../llm/provider";
+import { McpClientManager } from "../mcp/clientManager";
+import { SayDoneMcpHostServer } from "../mcp/hostServer";
+import { registerMcpIpc } from "../mcp/ipc";
+import { McpSecretStore } from "../mcp/secretStore";
 import { DEFAULT_GUARDRAILS } from "../os/confirmGuard";
 import { NativeOsEngine, type ToolCallInput } from "../os/engine";
 import { checkSensitiveSurface } from "../os/sensitiveSurface";
@@ -105,6 +109,10 @@ export class DesktopIpcBridge {
     dryRun: boolean;
   } | null = null;
   private activeCommandEpoch = 0;
+  private pendingHostConfirm: { id: string; resolve: (approved: boolean) => void } | null = null;
+  private mcpSecretStore: McpSecretStore;
+  private mcpManager: McpClientManager;
+  private mcpHostServer: SayDoneMcpHostServer;
   private getWindow: () => BrowserWindow | null;
   private isHotkeyRegistered: () => boolean;
 
@@ -176,6 +184,43 @@ export class DesktopIpcBridge {
     });
     this.engine.setAbortCheck(() => !this.emergencyStopCtrl.isEpochCurrent(this.activeCommandEpoch));
     void this.emergencyStopCtrl.initGlobalListener();
+    const userDataDir = app.getPath("userData");
+    this.mcpSecretStore = new McpSecretStore(
+      path.join(userDataDir, "saydone-mcp-secrets.json"),
+      safeStorage,
+    );
+    this.mcpHostServer = new SayDoneMcpHostServer({
+      configPath: path.join(userDataDir, "saydone-mcp-host.json"),
+      secretStore: this.mcpSecretStore,
+      engine: this.engine,
+      onConfirmRequired: (action) =>
+        new Promise<boolean>((resolve) => {
+          this.pendingHostConfirm = { id: action.id, resolve };
+          this.pipeline.setPendingConfirm({
+            id: action.id,
+            action,
+            createdAt: Date.now(),
+          });
+          setTimeout(() => {
+            if (this.pendingHostConfirm?.id === action.id) {
+              this.pendingHostConfirm = null;
+              this.pipeline.setPendingConfirm(null);
+              resolve(false);
+            }
+          }, 60_000).unref();
+        }),
+    });
+    this.mcpManager = new McpClientManager({
+      configPath: path.join(userDataDir, "saydone-mcp.json"),
+      secretStore: this.mcpSecretStore,
+      extraSecretProvider: () =>
+        Object.keys(this.secrets)
+          .map((p) => this.decryptApiKey(p as ProviderId))
+          .filter((v): v is string => Boolean(v)),
+      hostStatusProvider: () => this.mcpHostServer.getStatus(),
+    });
+    void this.mcpManager.connectEnabledServers();
+    void this.mcpHostServer.startIfEnabled().catch(() => undefined);
 
     this.pipeline.on("update", (snapshot: VoiceSessionSnapshot) => {
       const win = this.getWindow();
@@ -332,9 +377,24 @@ export class DesktopIpcBridge {
       },
     );
 
+    registerMcpIpc({
+      manager: this.mcpManager,
+      hostServer: this.mcpHostServer,
+      getWindow: this.getWindow,
+    });
+
     ipcMain.handle(
       "saydone:resolve-confirm",
       async (_e, id: string, approved: boolean) => {
+        if (this.pendingHostConfirm && this.pendingHostConfirm.id === id) {
+          const pending = this.pendingHostConfirm;
+          this.pendingHostConfirm = null;
+          this.pipeline.setPendingConfirm(null);
+          pending.resolve(approved);
+          return this.pipeline.markDone(
+            approved ? "Approved external MCP action." : "Denied external MCP action.",
+          );
+        }
         if (!this.pendingTool || this.pendingTool.id !== id) {
           this.pipeline.setPendingConfirm(null);
           this.pendingResume = null;
@@ -374,6 +434,13 @@ export class DesktopIpcBridge {
                 },
               },
               engine: this.engine,
+              tools: [...DEFAULT_OS_TOOLS, ...this.mcpManager.getAgentTools()],
+              extraToolDispatcher: (callInput, opts) =>
+                this.mcpManager.dispatchTool(callInput, {
+                  approvedByUser: opts?.approvedByUser,
+                  signal: opts?.signal,
+                  guardrails: this.settings.guardrails,
+                }),
               onTextDelta: (delta) => {
                 if (!signal.aborted) {
                   this.pipeline.setAssistantReply(
@@ -412,7 +479,11 @@ export class DesktopIpcBridge {
           }
         }
 
-        const result = await this.engine.dispatch(tool, { approvedByUser: true });
+        const mcpRes = await this.mcpManager.dispatchTool(tool, {
+          approvedByUser: true,
+          guardrails: this.settings.guardrails,
+        });
+        const result = mcpRes ?? (await this.engine.dispatch(tool, { approvedByUser: true }));
         const reply =
           result.status === "executed"
             ? `Done — ${tool.title ?? tool.tool} completed.`
@@ -508,6 +579,13 @@ export class DesktopIpcBridge {
           },
         },
         engine: this.engine,
+        tools: [...DEFAULT_OS_TOOLS, ...this.mcpManager.getAgentTools()],
+        extraToolDispatcher: (callInput, opts) =>
+          this.mcpManager.dispatchTool(callInput, {
+            approvedByUser: opts?.approvedByUser,
+            signal: opts?.signal,
+            guardrails: this.settings.guardrails,
+          }),
         onTextDelta: (delta) => {
           if (!signal.aborted) {
             this.pipeline.setAssistantReply(
@@ -730,7 +808,11 @@ export class DesktopIpcBridge {
   public async dispose(): Promise<void> {
     this.emergencyStopCtrl.dispose();
     this.overlayManager?.destroy();
-    await this.browserEngine.close();
+    await Promise.allSettled([
+      this.mcpManager.dispose(),
+      this.mcpHostServer.stop(),
+      this.browserEngine.close(),
+    ]);
   }
 
   private createScreenCaptureProvider(): ScreenCaptureProvider {

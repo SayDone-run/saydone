@@ -1,3 +1,4 @@
+import type { McpBridgeApi } from "./mcpTypes";
 export type OrbitState =
   | "idle"
   | "listening"
@@ -222,4 +223,5 @@ export interface SayDoneBridge {
   onTargetClear(listener: () => void): () => void;
   emitTargetHighlight(payload: TargetHighlightPayload): Promise<void>;
   clearTargetHighlight(): Promise<void>;
+  mcp?: McpBridgeApi;
 }

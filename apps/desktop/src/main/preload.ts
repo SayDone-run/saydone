@@ -1,5 +1,11 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type {
+  McpExtensionsSnapshot,
+  McpHostConfig,
+  McpServerInput,
+  McpToolPolicy,
+} from "../shared/mcpTypes";
+import type {
   AppSettings,
   OrbitState,
   ProviderId,
@@ -62,6 +68,29 @@ const api: SayDoneBridge = {
   emitTargetHighlight: (payload: TargetHighlightPayload) =>
     ipcRenderer.invoke("saydone:target-highlight", payload),
   clearTargetHighlight: () => ipcRenderer.invoke("saydone:target-clear"),
+  mcp: {
+    getSnapshot: () => ipcRenderer.invoke("saydone:mcp-get-snapshot"),
+    addServer: (input: McpServerInput) => ipcRenderer.invoke("saydone:mcp-add-server", input),
+    removeServer: (serverId: string) => ipcRenderer.invoke("saydone:mcp-remove-server", serverId),
+    setServerEnabled: (serverId: string, enabled: boolean) =>
+      ipcRenderer.invoke("saydone:mcp-set-server-enabled", serverId, enabled),
+    reconnectServer: (serverId: string) => ipcRenderer.invoke("saydone:mcp-reconnect-server", serverId),
+    setToolPolicy: (serverId: string, rawToolName: string, policy: McpToolPolicy) =>
+      ipcRenderer.invoke("saydone:mcp-set-tool-policy", serverId, rawToolName, policy),
+    importConfigJson: (jsonText: string) => ipcRenderer.invoke("saydone:mcp-import-json", jsonText),
+    setHostConfig: (patch: Partial<McpHostConfig>) =>
+      ipcRenderer.invoke("saydone:mcp-set-host-config", patch),
+    getHostToken: () => ipcRenderer.invoke("saydone:mcp-get-host-token"),
+    regenerateHostToken: () => ipcRenderer.invoke("saydone:mcp-regenerate-host-token"),
+    onUpdate: (listener: (snapshot: McpExtensionsSnapshot) => void) => {
+      const wrapped = (
+        _event: Electron.IpcRendererEvent,
+        snapshot: McpExtensionsSnapshot,
+      ) => listener(snapshot);
+      ipcRenderer.on("saydone:mcp-update", wrapped);
+      return () => ipcRenderer.removeListener("saydone:mcp-update", wrapped);
+    },
+  },
 };
 
 contextBridge.exposeInMainWorld("saydone", api);
