@@ -3,6 +3,8 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { MottoCanvas } from "@/components/MottoCanvas";
 import { OrbitCoreSection } from "@/components/OrbitCoreSection";
+import { LiveDemosSection } from "@/components/LiveDemosSection";
+import { HowItWorksSection } from "@/components/HowItWorksSection";
 import { SITE } from "@/data/site";
 import { AppleIcon, GitHubIcon, PhoneIcon, ShieldIcon, WindowsIcon } from "@/components/Icons";
 
@@ -212,6 +214,8 @@ export default function HomePage() {
 
       <OrbitCoreSection />
 
+      <LiveDemosSection />
+
       {/* ACT 4: PLATINUM-WHITE STUDIO EDITORIAL INTERLUDE */}
       <section className="platinum-band">
         <div className="wrap">
@@ -253,6 +257,8 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      <HowItWorksSection />
 
       {/* ACT 5: DARK PRISMATIC ARCHITECTURAL FOOTER */}
       <SiteFooter />
