@@ -280,6 +280,7 @@ export default function HomePage() {
       </section>
 
       <HowItWorksSection />
+      </div>
 
       <ModelPickerSection />
 
@@ -287,7 +288,6 @@ export default function HomePage() {
 
       {/* ACT 5: DARK PRISMATIC ARCHITECTURAL FOOTER */}
       <SiteFooter />
-      </div>
     </main>
   );
 }

@@ -2361,7 +2361,7 @@ code,kbd,pre,samp{font-family:inherit}
 /* Live demos: platinum dot-spiral backdrop (canvas) */
 .demos-band::before { content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none; background: radial-gradient(700px 360px at 50% 30%, rgba(232,236,242,0.06), transparent 70%); }
 /* Lower home page: one shared platinum dot field (demos → footer) */
-.orbit-field { position: relative; isolation: isolate; background: #050608; }
+.orbit-field { position: relative; isolation: isolate; background: linear-gradient(180deg, #050608 0, #050608 calc(100% - 240px), var(--black) 100%); }
 .orbit-field-canvas { position: fixed; left: 0; top: 0; width: 100%; height: 100vh; height: 100lvh; z-index: 0; pointer-events: none; display: block; }
 .orbit-field > section, .orbit-field > footer { position: relative; z-index: 1; }
 .orbit-field .demos-band, .orbit-field .hiw-band, .orbit-field > .section, .orbit-field .footer-band { background: transparent; }

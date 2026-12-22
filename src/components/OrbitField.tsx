@@ -87,6 +87,7 @@ export function OrbitField() {
       const amp = reduce.matches ? 0 : 0.22 * Math.sin(Math.PI * q);
       const y0 = Math.max(0, top), y1 = Math.min(h, bottom);
       const fadeTop = Math.min(160, h * 0.2);
+      const fadeBottom = small ? 110 : 150;
       counts.fill(0);
       for (let i = 1; i < n; i++) {
         const y = cy + DY[i];
@@ -97,6 +98,7 @@ export function OrbitField() {
         let fade = 1 - smooth(R * 0.3, R, r);
         if (fade < 0.03) continue;
         if (y - top < fadeTop) fade *= smooth(0, fadeTop, y - top);
+        if (bottom - y < fadeBottom) fade *= smooth(0, fadeBottom, bottom - y);
         fade *= smooth(0, 40, x) * smooth(0, 40, w - x);
         let d = sweep - ANG[i];
         if (d < 0) d += Math.PI;
