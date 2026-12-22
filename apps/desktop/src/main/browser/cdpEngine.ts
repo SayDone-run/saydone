@@ -599,7 +599,7 @@ const SNAPSHOT_SCRIPT = `(() => {
       el.getAttribute('name') ||
       el.id ||
       tag
-    ).replace(/\s+/g, ' ').trim().slice(0, 80);
+    ).replace(/\\s+/g, ' ').trim().slice(0, 80);
 
     const isPassword =
       type === 'password' ||
@@ -989,7 +989,7 @@ export class CdpBrowserEngine {
         el.getAttribute('name') ||
         el.id ||
         el.tagName.toLowerCase()
-      ).replace(/\s+/g, ' ').trim().slice(0, 64);
+      ).replace(/\\s+/g, ' ').trim().slice(0, 64);
       return {
         found: true,
         tag: el.tagName.toLowerCase(),
@@ -1255,12 +1255,12 @@ export class CdpBrowserEngine {
       metrics: WindowMetrics;
     }>(`(() => {
       const headings = Array.from(document.querySelectorAll('h1, h2, h3'))
-        .map((h) => (h.innerText || h.textContent || '').replace(/\s+/g, ' ').trim())
+        .map((h) => (h.innerText || h.textContent || '').replace(/\\s+/g, ' ').trim())
         .filter(Boolean)
         .slice(0, 15);
       const clone = document.body.cloneNode(true);
       clone.querySelectorAll('script, style, noscript, svg, input[type="password"]').forEach((n) => n.remove());
-      const text = (clone.innerText || clone.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 6000);
+      const text = (clone.innerText || clone.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 6000);
       return {
         url: window.location.href,
         title: document.title || '',
