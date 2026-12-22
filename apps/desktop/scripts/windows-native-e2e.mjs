@@ -149,6 +149,10 @@ for (let run = 1; run <= 3; run++) {
     assert.ok(win, "Could not focus Notepad");
     await sleep(350);
 
+    if (run === 1) {
+      const preTree = await adapter.getElementTree();
+      console.log("  Notepad UIA elements:", JSON.stringify(preTree.elements.slice(0, 8).map((e) => ({ name: e.name, role: e.role, actions: e.actions }))));
+    }
     const expectedText = `SayDone Run ${run} — Привет кириллица!`;
     const typeRes = await engine.dispatch({
       id: `np_type_${run}`,

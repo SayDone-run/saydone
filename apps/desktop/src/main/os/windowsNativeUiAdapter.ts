@@ -344,7 +344,7 @@ export function parseWindowsHotkeyVks(keys: string): number[] {
 
 function psPrelude(needUia = false): string {
   const uia = needUia
-    ? "Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes;"
+    ? "Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase;"
     : "";
   return [
     "$ErrorActionPreference = 'Stop'",
@@ -615,7 +615,6 @@ while ($queue.Count -gt 0 -and $elements.Count -lt $maxNodes) {
   if ($depth -gt 12) { continue }
   try {
     $cur = $node.Current
-    if ($cur.IsOffscreen) { continue }
     $rawRole = $cur.ControlType.ProgrammaticName
     $role = Norm-Role $rawRole
     $isPw = [bool]$cur.IsPassword
@@ -687,6 +686,59 @@ while ($queue.Count -gt 0 -and $elements.Count -lt $maxNodes) {
       $queue.Enqueue(@($child, $depth + 1))
       $child = $walker.GetNextSibling($child)
       $childCount++
+    }
+  } catch {}
+}
+
+if ($elements.Count -eq 0) {
+  try {
+    $desc = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+    for ($i = 0; $i -lt $desc.Count -and $elements.Count -lt $maxNodes; $i++) {
+      try {
+        $n = $desc.Item($i)
+        $c = $n.Current
+        $rawR = $c.ControlType.ProgrammaticName
+        $rl = Norm-Role $rawR
+        $ipw = [bool]$c.IsPassword
+        if ($ipw) { $rl = 'password' }
+        $nm = if ($c.Name) { $c.Name.Trim() } else { '' }
+        $aid = if ($c.AutomationId) { $c.AutomationId.Trim() } else { '' }
+        $isS = $ipw -or (($nm + ' ' + $aid) -match '(?i)\\b(password|passcode|pin|cvv|cvc|otp|2fa)\\b')
+        $rr = $c.BoundingRectangle
+        $hr = (-not [double]::IsInfinity($rr.X)) -and (-not [double]::IsNaN($rr.X)) -and ($rr.Width -gt 0) -and ($rr.Height -gt 0)
+        if ($ipw -and -not $hr) { $hasUnmaskable = $true }
+        if ($ipw -and $hr) { [void]$pwBounds.Add([ordered]@{ x = [int][Math]::Round($rr.X); y = [int][Math]::Round($rr.Y); width = [int][Math]::Round($rr.Width); height = [int][Math]::Round($rr.Height) }) }
+        $acts = @()
+        $vv = $null
+        try {
+          foreach ($pp in $n.GetSupportedPatterns()) {
+            if ($pp.Id -eq [System.Windows.Automation.InvokePattern]::Pattern.Id) { $acts += 'invoke' }
+            elseif ($pp.Id -eq [System.Windows.Automation.ValuePattern]::Pattern.Id) {
+              $acts += 'set_value'
+              if (-not $isS) { $vv = $n.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value }
+            }
+          }
+        } catch {}
+        $rrid = ""
+        try { $rrid = ($n.GetRuntimeId() -join ',') } catch {}
+        if ($hr -and ($nm -or $aid -or $rl -in @('button','text','password','menu_item','checkbox','tab','list_item','combobox','link'))) {
+          [void]$elements.Add([ordered]@{
+            id = "el_$($elements.Count + 1)"
+            name = if ($nm) { $nm } else { $aid }
+            role = $rl
+            rawRole = $rawR
+            value = $vv
+            description = $aid
+            bounds = [ordered]@{ x = [int][Math]::Round($rr.X); y = [int][Math]::Round($rr.Y); width = [int][Math]::Round($rr.Width); height = [int][Math]::Round($rr.Height) }
+            states = @(if ($c.IsEnabled) { 'enabled' } else { 'disabled' })
+            isPassword = $ipw
+            isSensitive = $isS
+            actions = @($acts)
+            source = 'uia'
+            nativeRef = $rrid
+          })
+        }
+      } catch {}
     }
   } catch {}
 }
