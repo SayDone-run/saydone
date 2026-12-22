@@ -3,7 +3,7 @@
 > **Voice operating layer for Mac, Windows & Phone.**  
 > MIT Open Source · Full-duplex `<150ms` barge-in · 4-tier background OS control · 11 Cosmic Voices · 0 bytes telemetry.
 
-**Live:** https://saydone.run · **License:** MIT · **Deploy:** GitHub Pages (static export via `.github/workflows/deploy-pages.yml`)
+**Live:** https://saydone.run · **Created by:** Viacheslav · **License:** MIT · **Deploy:** GitHub Pages (static export via `.github/workflows/deploy-pages.yml`)
 
 ## Website Architecture
 This repository contains the official multi-page SEO + AEO/GEO website for **SayDone** (`https://saydone.run`), built with Next.js App Router (static SSG):
