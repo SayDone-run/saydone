@@ -6,6 +6,12 @@
     ],
     "module": "CommonJS",
     "moduleResolution": "Node",
+    "baseUrl": ".",
+    "paths": {
+      "@modelcontextprotocol/sdk/*": [
+        "./node_modules/@modelcontextprotocol/sdk/dist/cjs/*"
+      ]
+    },
     "outDir": "dist",
     "rootDir": "src",
     "strict": true,
