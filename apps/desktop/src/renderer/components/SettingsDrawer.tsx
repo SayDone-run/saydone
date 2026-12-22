@@ -419,7 +419,16 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 
             <div className="guard-note">
               <ShieldCheck size={13} color="#8E8E93" />
-              Always confirm before send, delete, pay, or mutating shell commands.
+              Always confirm before send, delete, pay, overwrites, bulk moves, or mutating shell commands.
+            </div>
+
+            <div className="guard-note" style={{ marginTop: 8, alignItems: "flex-start" }}>
+              <Lock size={13} color="#8E8E93" style={{ flexShrink: 0, marginTop: 1 }} />
+              <span>
+                {activePreset.isLocal
+                  ? `Document privacy: ${activePreset.label} runs locally, so file and document text stays on this computer.`
+                  : `Document privacy: When reading files, document text is sent to ${activePreset.label}. Switch to a local model (Ollama or LM Studio) to keep document text on this computer.`}
+              </span>
             </div>
           </div>
         </div>

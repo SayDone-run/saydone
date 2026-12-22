@@ -1,0 +1,628 @@
+import fsSync from "node:fs";
+import fs from "node:fs/promises";
+import path from "node:path";
+import {
+  Document,
+  HeadingLevel,
+  Packer,
+  Paragraph,
+  Table,
+  TableCell,
+  TableRow,
+  TextRun,
+  WidthType,
+} from "docx";
+import JSZip from "jszip";
+import ExcelJS from "exceljs";
+import PDFDocument from "pdfkit";
+import { parseCsv, serializeCsv } from "./csvUtils";
+import { isOle2EncryptedContainer } from "./documentReaders";
+
+export interface CreateDocumentPayload {
+  path: string;
+  content?: string;
+  title?: string;
+  paragraphs?: string[];
+  headings?: Array<{ text: string; level?: 1 | 2 | 3 }>;
+  rows?: Array<Array<string | number | boolean | null>>;
+  headers?: string[];
+  sheetName?: string;
+  cells?: Array<{ cell: string; value?: string | number | boolean | null; formula?: string }>;
+  overwrite?: boolean;
+}
+
+export interface EditDocumentPayload {
+  path: string;
+  mode: "append" | "replace" | "overwrite" | "set_cells" | "append_rows" | "add_sheet" | "update_cell";
+  content?: string;
+  paragraphs?: string[];
+  find?: string;
+  replace?: string;
+  replaceAll?: boolean;
+  sheet?: string;
+  sheetName?: string;
+  cells?: Array<{ sheet?: string; cell: string; value?: string | number | boolean | null; formula?: string }>;
+  rows?: Array<Array<string | number | boolean | null>>;
+  row?: number;
+  column?: number;
+  value?: string | number | boolean | null;
+}
+
+const UNICODE_FONT_CANDIDATES = [
+  // Linux
+  "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+  "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+  "/usr/share/fonts/truetype/sand-box/google/Noto Sans/NotoSans-VariableFont_wdth,wght.ttf",
+  "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+  "/usr/share/fonts/TTF/DejaVuSans.ttf",
+  // macOS
+  "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+  "/System/Library/Fonts/Supplemental/Arial.ttf",
+  "/Library/Fonts/Arial.ttf",
+  // Windows
+  "C:\\Windows\\Fonts\\arial.ttf",
+  "C:\\Windows\\Fonts\\segoeui.ttf",
+];
+
+function findUnicodeTtfFont(): string | null {
+  for (const candidate of UNICODE_FONT_CANDIDATES) {
+    try {
+      if (fsSync.existsSync(candidate)) return candidate;
+    } catch {
+      // continue
+    }
+  }
+  return null;
+}
+
+function escapeXml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function colLettersToNum(letters: string): number {
+  let num = 0;
+  for (const ch of letters.toUpperCase()) {
+    num = num * 26 + (ch.charCodeAt(0) - 64);
+  }
+  return num;
+}
+
+/**
+ * Evaluates simple numeric Excel formulas (SUM, AVERAGE, MIN, MAX, COUNT) over a
+ * cell range so the cached result stored alongside the formula is immediately accurate.
+ */
+function tryComputeSimpleFormulaResult(ws: ExcelJS.Worksheet, formula: string): number | undefined {
+  const clean = formula.trim().replace(/^=/, "");
+  const m = clean.match(/^(SUM|AVERAGE|AVG|MIN|MAX|COUNT)\(([A-Za-z]+)(\d+):([A-Za-z]+)(\d+)\)$/i);
+  if (!m) return undefined;
+
+  const fn = m[1].toUpperCase();
+  const c1 = colLettersToNum(m[2]);
+  const r1 = parseInt(m[3], 10);
+  const c2 = colLettersToNum(m[4]);
+  const r2 = parseInt(m[5], 10);
+
+  const nums: number[] = [];
+  for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++) {
+    for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) {
+      const val = ws.getCell(r, c).value;
+      let num: number | null = null;
+      if (typeof val === "number" && Number.isFinite(val)) {
+        num = val;
+      } else if (typeof val === "string" && val.trim() !== "" && Number.isFinite(Number(val))) {
+        num = Number(val);
+      } else if (val && typeof val === "object" && "result" in val && typeof val.result === "number") {
+        num = val.result;
+      }
+      if (num !== null) nums.push(num);
+    }
+  }
+
+  if (fn === "COUNT") return nums.length;
+  if (nums.length === 0) return 0;
+  if (fn === "SUM") return nums.reduce((a, b) => a + b, 0);
+  if (fn === "AVERAGE" || fn === "AVG") return nums.reduce((a, b) => a + b, 0) / nums.length;
+  if (fn === "MIN") return Math.min(...nums);
+  if (fn === "MAX") return Math.max(...nums);
+  return undefined;
+}
+
+async function createDocxFile(resolvedPath: string, payload: CreateDocumentPayload): Promise<void> {
+  const children: Array<Paragraph | Table> = [];
+
+  if (payload.title) {
+    children.push(
+      new Paragraph({
+        text: payload.title,
+        heading: HeadingLevel.HEADING_1,
+        spacing: { after: 200 },
+      }),
+    );
+  }
+
+  if (Array.isArray(payload.headings)) {
+    for (const h of payload.headings) {
+      const level =
+        h.level === 2
+          ? HeadingLevel.HEADING_2
+          : h.level === 3
+            ? HeadingLevel.HEADING_3
+            : HeadingLevel.HEADING_1;
+      children.push(new Paragraph({ text: h.text, heading: level, spacing: { before: 160, after: 120 } }));
+    }
+  }
+
+  const paras = Array.isArray(payload.paragraphs)
+    ? payload.paragraphs
+    : typeof payload.content === "string"
+      ? payload.content.split(/\r?\n/)
+      : [];
+
+  for (const line of paras) {
+    children.push(
+      new Paragraph({
+        children: [new TextRun(line)],
+        spacing: { after: 120 },
+      }),
+    );
+  }
+
+  if (Array.isArray(payload.rows) && payload.rows.length > 0) {
+    const allRows = payload.headers ? [payload.headers, ...payload.rows] : payload.rows;
+    const tableRows = allRows.map(
+      (r) =>
+        new TableRow({
+          children: r.map(
+            (cell) =>
+              new TableCell({
+                children: [new Paragraph(cell === null || cell === undefined ? "" : String(cell))],
+              }),
+          ),
+        }),
+    );
+    children.push(
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        rows: tableRows,
+      }),
+    );
+  }
+
+  if (children.length === 0) {
+    children.push(new Paragraph(""));
+  }
+
+  const doc = new Document({
+    sections: [{ children }],
+  });
+
+  const buffer = await Packer.toBuffer(doc);
+  await fs.writeFile(resolvedPath, buffer);
+}
+
+async function createXlsxFile(resolvedPath: string, payload: CreateDocumentPayload): Promise<void> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet(payload.sheetName || "Sheet1");
+
+  if (Array.isArray(payload.headers) && payload.headers.length > 0) {
+    const headerRow = ws.addRow(payload.headers);
+    headerRow.font = { bold: true };
+  }
+
+  if (Array.isArray(payload.rows)) {
+    for (const row of payload.rows) {
+      ws.addRow(row);
+    }
+  }
+
+  if (Array.isArray(payload.cells)) {
+    for (const c of payload.cells) {
+      const target = ws.getCell(c.cell);
+      if (c.formula) {
+        const cleanFormula = c.formula.replace(/^=/, "");
+        const computed = tryComputeSimpleFormulaResult(ws, cleanFormula);
+        target.value = computed !== undefined ? { formula: cleanFormula, result: computed } : { formula: cleanFormula };
+      } else {
+        target.value = c.value ?? null;
+      }
+    }
+  }
+
+  await wb.xlsx.writeFile(resolvedPath);
+}
+
+async function createSimplePdfFile(resolvedPath: string, payload: CreateDocumentPayload): Promise<{ unicodeFontUsed: boolean }> {
+  const fontPath = findUnicodeTtfFont();
+  const textBlocks = [
+    ...(payload.title ? [payload.title] : []),
+    ...(Array.isArray(payload.paragraphs)
+      ? payload.paragraphs
+      : typeof payload.content === "string"
+        ? payload.content.split(/\r?\n/)
+        : []),
+  ];
+  const combined = textBlocks.join("\n");
+  const hasNonLatin1 = /[^\u0000-\u00FF]/.test(combined);
+
+  if (hasNonLatin1 && !fontPath) {
+    throw new Error(
+      "Cannot create PDF with non-Latin characters (e.g., Cyrillic): no Unicode TTF system font was found on this machine.",
+    );
+  }
+
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: "A4", margin: 54 });
+    const stream = fsSync.createWriteStream(resolvedPath);
+
+    stream.on("finish", () => resolve({ unicodeFontUsed: Boolean(fontPath) }));
+    stream.on("error", reject);
+    doc.on("error", reject);
+
+    doc.pipe(stream);
+    if (fontPath) {
+      doc.font(fontPath);
+    }
+
+    if (payload.title) {
+      doc.fontSize(18).text(payload.title, { paragraphGap: 10 });
+    }
+
+    doc.fontSize(11);
+    const paras = Array.isArray(payload.paragraphs)
+      ? payload.paragraphs
+      : typeof payload.content === "string"
+        ? payload.content.split(/\r?\n/)
+        : [];
+
+    for (const para of paras) {
+      doc.text(para, { paragraphGap: 6 });
+    }
+
+    doc.end();
+  });
+}
+
+export async function createDocument(
+  resolvedPath: string,
+  payload: CreateDocumentPayload,
+): Promise<{ path: string; format: string; created: true; details?: string }> {
+  const ext = path.extname(resolvedPath).toLowerCase();
+  await fs.mkdir(path.dirname(resolvedPath), { recursive: true });
+
+  if (ext === ".txt" || ext === ".md" || ext === ".markdown") {
+    const body =
+      typeof payload.content === "string"
+        ? payload.content
+        : [
+            ...(payload.title ? [ext === ".txt" ? payload.title : `# ${payload.title}`, ""] : []),
+            ...(payload.paragraphs ?? []),
+          ].join("\n");
+    await fs.writeFile(resolvedPath, body, "utf8");
+    return { path: resolvedPath, format: ext.slice(1), created: true };
+  }
+
+  if (ext === ".csv") {
+    let csvText: string;
+    if (Array.isArray(payload.rows) || Array.isArray(payload.headers)) {
+      const allRows = [
+        ...(payload.headers ? [payload.headers] : []),
+        ...(payload.rows ?? []),
+      ];
+      csvText = serializeCsv(allRows);
+    } else {
+      csvText = payload.content ?? "";
+    }
+    await fs.writeFile(resolvedPath, csvText, "utf8");
+    return { path: resolvedPath, format: "csv", created: true };
+  }
+
+  if (ext === ".docx") {
+    await createDocxFile(resolvedPath, payload);
+    return { path: resolvedPath, format: "docx", created: true };
+  }
+
+  if (ext === ".xlsx") {
+    await createXlsxFile(resolvedPath, payload);
+    return { path: resolvedPath, format: "xlsx", created: true };
+  }
+
+  if (ext === ".pdf") {
+    const { unicodeFontUsed } = await createSimplePdfFile(resolvedPath, payload);
+    return {
+      path: resolvedPath,
+      format: "pdf",
+      created: true,
+      details: unicodeFontUsed ? "Simple PDF created with embedded Unicode font." : "Simple PDF created.",
+    };
+  }
+
+  throw new Error(
+    `Creating "${ext || "(no extension)"}" files is not supported. Supported formats for creation: .txt, .md, .csv, .docx, .xlsx, .pdf.`,
+  );
+}
+
+/**
+ * In-place DOCX editing via JSZip + word/document.xml so existing styles,
+ * headers, footers, tables, and run formatting are preserved.
+ */
+async function editDocxInPlace(
+  resolvedPath: string,
+  payload: EditDocumentPayload,
+): Promise<{ edited: true; details: string }> {
+  const buf = await fs.readFile(resolvedPath);
+  if (isOle2EncryptedContainer(buf)) {
+    throw new Error("Cannot edit encrypted or password-protected DOCX file.");
+  }
+
+  let zip: JSZip;
+  try {
+    zip = await JSZip.loadAsync(buf);
+  } catch {
+    throw new Error("Cannot edit DOCX file: archive is damaged or not a valid .docx file.");
+  }
+
+  const docXmlFile = zip.file("word/document.xml");
+  if (!docXmlFile) {
+    throw new Error("Cannot edit DOCX file: missing word/document.xml.");
+  }
+  let xml = await docXmlFile.async("string");
+
+  if (payload.mode === "append") {
+    const lines = Array.isArray(payload.paragraphs)
+      ? payload.paragraphs
+      : typeof payload.content === "string"
+        ? payload.content.split(/\r?\n/)
+        : [];
+    if (lines.length === 0) {
+      throw new Error("Nothing to append: provide 'content' or 'paragraphs'.");
+    }
+
+    const insertedXml = lines
+      .map(
+        (line) =>
+          `<w:p><w:r><w:t xml:space="preserve">${escapeXml(line)}</w:t></w:r></w:p>`,
+      )
+      .join("");
+
+    const sectIdx = xml.lastIndexOf("<w:sectPr");
+    const bodyCloseIdx = xml.lastIndexOf("</w:body>");
+    if (bodyCloseIdx < 0) {
+      throw new Error("Cannot edit DOCX file safely: unexpected word/document.xml structure (no </w:body>).");
+    }
+
+    const insertAt = sectIdx >= 0 && sectIdx < bodyCloseIdx ? sectIdx : bodyCloseIdx;
+    xml = xml.slice(0, insertAt) + insertedXml + xml.slice(insertAt);
+    zip.file("word/document.xml", xml);
+    const outBuf = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+    await fs.writeFile(resolvedPath, outBuf);
+    return {
+      edited: true,
+      details: `Appended ${lines.length} paragraph(s) while preserving existing DOCX formatting, styles, headers, and tables.`,
+    };
+  }
+
+  if (payload.mode === "replace") {
+    const findStr = payload.find ?? "";
+    const replaceStr = payload.replace ?? "";
+    if (!findStr) {
+      throw new Error("Missing 'find' text for DOCX replace.");
+    }
+
+    const escapedFind = escapeXml(findStr);
+    const escapedReplace = escapeXml(replaceStr);
+    let replacements = 0;
+
+    // Replace only inside <w:t ...>...</w:t> elements so XML structure and <w:rPr> formatting stay intact
+    xml = xml.replace(/(<w:t(?:\s[^>]*)?>)([\s\S]*?)(<\/w:t>)/g, (full, open, inner, close) => {
+      if (!inner.includes(escapedFind)) return full;
+      if (!payload.replaceAll && replacements > 0) return full;
+      if (payload.replaceAll) {
+        const parts = inner.split(escapedFind);
+        replacements += parts.length - 1;
+        return open + parts.join(escapedReplace) + close;
+      }
+      replacements += 1;
+      const idx = inner.indexOf(escapedFind);
+      return open + inner.slice(0, idx) + escapedReplace + inner.slice(idx + escapedFind.length) + close;
+    });
+
+    if (replacements === 0) {
+      throw new Error(
+        `Refused DOCX replace: "${findStr}" was not found inside a single formatted text run. It may be absent or split across multiple styled XML runs; refusing to strip formatting to force a replacement.`,
+      );
+    }
+
+    zip.file("word/document.xml", xml);
+    const outBuf = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+    await fs.writeFile(resolvedPath, outBuf);
+    return {
+      edited: true,
+      details: `Replaced ${replacements} occurrence(s) in place while preserving existing DOCX formatting.`,
+    };
+  }
+
+  throw new Error(
+    `Edit mode "${payload.mode}" is not supported for .docx files (supported: "append", "replace"). Refusing to rewrite the document to avoid losing formatting.`,
+  );
+}
+
+/**
+ * In-place XLSX editing via ExcelJS so existing sheets, styles, and formulas are preserved.
+ */
+async function editXlsxInPlace(
+  resolvedPath: string,
+  payload: EditDocumentPayload,
+): Promise<{ edited: true; details: string }> {
+  const buf = await fs.readFile(resolvedPath);
+  if (isOle2EncryptedContainer(buf)) {
+    throw new Error("Cannot edit encrypted or password-protected XLSX file.");
+  }
+
+  const wb = new ExcelJS.Workbook();
+  try {
+    await wb.xlsx.load(buf as unknown as ArrayBuffer);
+  } catch (err) {
+    throw new Error(
+      `Cannot edit XLSX file (damaged or invalid workbook): ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+
+  if (payload.mode === "add_sheet") {
+    const name = (payload.sheetName || payload.sheet || "").trim();
+    if (!name) throw new Error("Missing 'sheetName' for add_sheet.");
+    if (wb.getWorksheet(name)) {
+      throw new Error(`Worksheet "${name}" already exists.`);
+    }
+    const ws = wb.addWorksheet(name);
+    if (Array.isArray(payload.rows)) {
+      for (const r of payload.rows) ws.addRow(r);
+    }
+    await wb.xlsx.writeFile(resolvedPath);
+    return { edited: true, details: `Added worksheet "${name}" while preserving existing sheets and formulas.` };
+  }
+
+  const getTargetSheet = (name?: string): ExcelJS.Worksheet => {
+    const ws = name ? wb.getWorksheet(name) : wb.worksheets[0];
+    if (!ws) {
+      throw new Error(
+        name
+          ? `Worksheet "${name}" not found. Available: ${wb.worksheets.map((s) => s.name).join(", ")}`
+          : "Workbook has no worksheets.",
+      );
+    }
+    return ws;
+  };
+
+  if (payload.mode === "set_cells") {
+    const cells = payload.cells;
+    if (!Array.isArray(cells) || cells.length === 0) {
+      throw new Error("Missing 'cells' array for XLSX set_cells.");
+    }
+    for (const item of cells) {
+      const ws = getTargetSheet(item.sheet ?? payload.sheet);
+      const cell = ws.getCell(item.cell);
+      if (item.formula) {
+        const cleanFormula = item.formula.replace(/^=/, "");
+        const computed = tryComputeSimpleFormulaResult(ws, cleanFormula);
+        cell.value =
+          computed !== undefined
+            ? { formula: cleanFormula, result: computed }
+            : { formula: cleanFormula };
+      } else {
+        cell.value = item.value ?? null;
+      }
+    }
+    await wb.xlsx.writeFile(resolvedPath);
+    return {
+      edited: true,
+      details: `Updated ${cells.length} cell(s) while preserving existing sheets, styles, and formulas.`,
+    };
+  }
+
+  if (payload.mode === "append_rows") {
+    if (!Array.isArray(payload.rows) || payload.rows.length === 0) {
+      throw new Error("Missing 'rows' array for XLSX append_rows.");
+    }
+    const ws = getTargetSheet(payload.sheet);
+    for (const row of payload.rows) {
+      ws.addRow(row);
+    }
+    await wb.xlsx.writeFile(resolvedPath);
+    return {
+      edited: true,
+      details: `Appended ${payload.rows.length} row(s) to "${ws.name}" while preserving existing formatting and formulas.`,
+    };
+  }
+
+  throw new Error(
+    `Edit mode "${payload.mode}" is not supported for .xlsx files (supported: "set_cells", "append_rows", "add_sheet"). Refusing to overwrite to avoid losing formulas or formatting.`,
+  );
+}
+
+export async function editDocument(
+  resolvedPath: string,
+  payload: EditDocumentPayload,
+): Promise<{ path: string; format: string; edited: true; details: string }> {
+  const ext = path.extname(resolvedPath).toLowerCase();
+
+  if (ext === ".pdf") {
+    throw new Error(
+      "Editing existing PDF files in place is not supported because it can break layout and embedded fonts. Read the PDF and create a new .pdf or .docx file instead.",
+    );
+  }
+
+  if (ext === ".txt" || ext === ".md" || ext === ".markdown") {
+    const existing = await fs.readFile(resolvedPath, "utf8");
+    if (payload.mode === "append") {
+      const addition = payload.content ?? (payload.paragraphs ?? []).join("\n");
+      const sep = existing.length > 0 && !existing.endsWith("\n") ? "\n" : "";
+      await fs.writeFile(resolvedPath, existing + sep + addition, "utf8");
+      return { path: resolvedPath, format: ext.slice(1), edited: true, details: "Appended text." };
+    }
+    if (payload.mode === "replace") {
+      const findStr = payload.find ?? "";
+      if (!findStr) throw new Error("Missing 'find' string for replace.");
+      if (!existing.includes(findStr)) {
+        throw new Error(`Text "${findStr}" was not found in ${path.basename(resolvedPath)}.`);
+      }
+      const next = payload.replaceAll
+        ? existing.split(findStr).join(payload.replace ?? "")
+        : existing.replace(findStr, payload.replace ?? "");
+      await fs.writeFile(resolvedPath, next, "utf8");
+      return { path: resolvedPath, format: ext.slice(1), edited: true, details: "Replaced text." };
+    }
+    if (payload.mode === "overwrite") {
+      await fs.writeFile(resolvedPath, payload.content ?? "", "utf8");
+      return { path: resolvedPath, format: ext.slice(1), edited: true, details: "Overwrote file." };
+    }
+    throw new Error(`Edit mode "${payload.mode}" is not supported for ${ext} files (supported: "append", "replace", "overwrite").`);
+  }
+
+  if (ext === ".csv") {
+    const existing = await fs.readFile(resolvedPath, "utf8");
+    const rows = parseCsv(existing);
+    if (payload.mode === "append_rows") {
+      if (!Array.isArray(payload.rows) || payload.rows.length === 0) {
+        throw new Error("Missing 'rows' for CSV append_rows.");
+      }
+      const nextRows = [...rows, ...payload.rows];
+      await fs.writeFile(resolvedPath, serializeCsv(nextRows), "utf8");
+      return { path: resolvedPath, format: "csv", edited: true, details: `Appended ${payload.rows.length} CSV row(s).` };
+    }
+    if (payload.mode === "update_cell") {
+      const rIdx = Number(payload.row ?? 0) - 1;
+      const cIdx = Number(payload.column ?? 0) - 1;
+      if (rIdx < 0 || cIdx < 0) throw new Error("CSV update_cell requires 1-based 'row' and 'column'.");
+      while (rows.length <= rIdx) rows.push([]);
+      while (rows[rIdx].length <= cIdx) rows[rIdx].push("");
+      rows[rIdx][cIdx] = payload.value === null || payload.value === undefined ? "" : String(payload.value);
+      await fs.writeFile(resolvedPath, serializeCsv(rows), "utf8");
+      return { path: resolvedPath, format: "csv", edited: true, details: `Updated CSV cell (${rIdx + 1}, ${cIdx + 1}).` };
+    }
+    if (payload.mode === "overwrite") {
+      const text = Array.isArray(payload.rows) ? serializeCsv(payload.rows) : (payload.content ?? "");
+      await fs.writeFile(resolvedPath, text, "utf8");
+      return { path: resolvedPath, format: "csv", edited: true, details: "Overwrote CSV file." };
+    }
+    throw new Error(`Edit mode "${payload.mode}" is not supported for .csv files (supported: "append_rows", "update_cell", "overwrite").`);
+  }
+
+  if (ext === ".docx") {
+    const res = await editDocxInPlace(resolvedPath, payload);
+    return { path: resolvedPath, format: "docx", ...res };
+  }
+
+  if (ext === ".xlsx") {
+    const res = await editXlsxInPlace(resolvedPath, payload);
+    return { path: resolvedPath, format: "xlsx", ...res };
+  }
+
+  throw new Error(
+    `Editing "${ext || "(no extension)"}" files is not supported. Supported formats for editing: .txt, .md, .csv, .docx, .xlsx.`,
+  );
+}

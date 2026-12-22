@@ -9,6 +9,7 @@ import type {
 } from "../../shared/types";
 import { CdpBrowserEngine } from "../browser/cdpEngine";
 import { DryRunController, isReadOnlyTool } from "../control/dryRun";
+import { FILE_TOOLS, FileOpsEngine, inspectFileToolRisk } from "../files";
 import {
   DEFAULT_GUARDRAILS,
   evaluateActionRisk,
@@ -157,7 +158,7 @@ export function resolveActionTier(
   if (requiresConfirm) return "tier4_confirm_guard";
   const normalized = tool.trim().toLowerCase();
   if (TIER1_TOOLS.has(normalized)) return "tier1_native_api";
-  if (TIER2_TOOLS.has(normalized)) return "tier2_fs_browser";
+  if (TIER2_TOOLS.has(normalized) || FILE_TOOLS.has(normalized)) return "tier2_fs_browser";
   if (TIER3_TOOLS.has(normalized)) return "tier3_screen_vision";
   return "tier3_screen_vision";
 }
@@ -170,6 +171,7 @@ export class NativeOsEngine {
   private runCmd: CommandRunner;
   private isAbortedCheck?: () => boolean;
   private dryRunController?: DryRunController;
+  public readonly fileOps: FileOpsEngine;
 
   constructor(options?: {
     guardrails?: GuardrailSettings;
@@ -178,6 +180,7 @@ export class NativeOsEngine {
     dryRunController?: DryRunController;
     platform?: NodeJS.Platform;
     execCommand?: CommandRunner;
+    backupRoot?: string;
   }) {
     this.guardrails = options?.guardrails ?? DEFAULT_GUARDRAILS;
     this.visionAdapter = options?.visionAdapter;
@@ -185,6 +188,11 @@ export class NativeOsEngine {
     this.dryRunController = options?.dryRunController;
     this.platform = options?.platform ?? process.platform;
     this.runCmd = options?.execCommand ?? defaultExecCommand;
+    this.fileOps = new FileOpsEngine({
+      platform: this.platform,
+      runCmd: this.runCmd,
+      backupRoot: options?.backupRoot,
+    });
   }
 
   public setGuardrails(guardrails: GuardrailSettings): void {
@@ -216,7 +224,35 @@ export class NativeOsEngine {
         browserEngine: this.browserEngine,
       });
     }
-
+    const fileRisk = inspectFileToolRisk(input.tool, input.payload, this.guardrails);
+    if (fileRisk?.evaluation.hardBlocked) {
+      return {
+        status: "blocked",
+        tier: "tier4_confirm_guard",
+        error: fileRisk.evaluation.reason,
+        evaluation: fileRisk.evaluation,
+      };
+    }
+    if (fileRisk?.evaluation.requiresConfirm && !options?.approvedByUser) {
+      const proposedAction: ProposedAction = {
+        id: input.id,
+        tool: input.tool,
+        title: input.title ?? `Confirm ${input.tool}`,
+        target: input.target ?? "Local Files",
+        summary: fileRisk.evaluation.reason,
+        payload: fileRisk.confirmDetails ? { ...input.payload, ...fileRisk.confirmDetails } : input.payload,
+        tier: "tier4_confirm_guard",
+        risk: fileRisk.evaluation.risk,
+        requiresConfirm: true,
+        reason: fileRisk.evaluation.reason,
+      };
+      return {
+        status: "needs_confirm",
+        tier: "tier4_confirm_guard",
+        proposedAction,
+        evaluation: fileRisk.evaluation,
+      };
+    }
     const evaluation = evaluateActionRisk(
       {
         tool: input.tool,
@@ -310,7 +346,7 @@ export class NativeOsEngine {
         return { status: "executed", tier: execTier, output, evaluation };
       }
       if (execTier === "tier2_fs_browser") {
-        const output = await this.executeTier2(input);
+        const output = await this.executeTier2(input, options?.signal);
         return { status: "executed", tier: execTier, output, evaluation };
       }
       const output = await this.executeTier3(input, options);
@@ -484,87 +520,11 @@ export class NativeOsEngine {
     throw new Error(`Unsupported Tier 1 tool: ${tool}`);
   }
 
-  private async executeTier2(input: ToolCallInput): Promise<unknown> {
+  private async executeTier2(input: ToolCallInput, signal?: AbortSignal): Promise<unknown> {
     const tool = input.tool.toLowerCase();
 
-    if (tool === "fs_list") {
-      const check = validateSafeFsPath(String(input.payload.path ?? "."), { allowHomeRoot: true });
-      if (!check.ok) throw new Error(check.reason);
-      const entries = await fs.readdir(check.resolved, { withFileTypes: true });
-      return {
-        path: check.resolved,
-        entries: entries.slice(0, 100).map((entry) => ({
-          name: entry.name,
-          kind: entry.isDirectory() ? "directory" : "file",
-        })),
-      };
-    }
-
-    if (tool === "fs_read_preview") {
-      const check = validateSafeFsPath(String(input.payload.path ?? ""), { allowHomeRoot: true });
-      if (!check.ok) throw new Error(check.reason);
-      const raw = await fs.readFile(check.resolved, "utf8");
-      return {
-        path: check.resolved,
-        name: path.basename(check.resolved),
-        preview: raw.slice(0, 4000),
-        truncated: raw.length > 4000,
-      };
-    }
-
-    if (tool === "fs_search") {
-      const check = validateSafeFsPath(String(input.payload.path ?? "."), { allowHomeRoot: true });
-      if (!check.ok) throw new Error(check.reason);
-      const query = String(input.payload.query ?? "").trim().toLowerCase();
-      if (!query) throw new Error("Missing search query");
-      const maxResults = Math.min(50, Number(input.payload.limit ?? 25));
-      const matches: string[] = [];
-
-      const walk = async (dir: string, depth: number): Promise<void> => {
-        if (depth > 4 || matches.length >= maxResults) return;
-        const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
-        for (const entry of entries) {
-          if (matches.length >= maxResults) break;
-          if (entry.name === "node_modules" || entry.name === ".git") continue;
-          const full = path.join(dir, entry.name);
-          if (entry.name.toLowerCase().includes(query)) {
-            matches.push(full);
-          }
-          if (entry.isDirectory()) {
-            await walk(full, depth + 1);
-          }
-        }
-      };
-
-      await walk(check.resolved, 0);
-      return { root: check.resolved, query, matches };
-    }
-
-    if (tool === "fs_organize") {
-      const check = validateSafeFsPath(String(input.payload.path ?? ""), { allowHomeRoot: false });
-      if (!check.ok) throw new Error(check.reason);
-      const dryRun = Boolean(input.payload.dryRun);
-      const entries = await fs.readdir(check.resolved, { withFileTypes: true });
-      const moved: Array<{ file: string; category: string }> = [];
-
-      for (const entry of entries) {
-        if (!entry.isFile() || entry.name.startsWith(".")) continue;
-        const ext = path.extname(entry.name).toLowerCase();
-        const category =
-          Object.entries(ORGANIZE_CATEGORIES).find(([, exts]) =>
-            exts.includes(ext),
-          )?.[0] ?? "Other";
-        const destDir = path.join(check.resolved, category);
-        const destPath = path.join(destDir, entry.name);
-
-        if (!dryRun) {
-          await fs.mkdir(destDir, { recursive: true });
-          await fs.rename(path.join(check.resolved, entry.name), destPath);
-        }
-        moved.push({ file: entry.name, category });
-      }
-
-      return { path: check.resolved, dryRun, movedCount: moved.length, moved };
+    if (FILE_TOOLS.has(tool)) {
+      return this.fileOps.execute(tool, input.payload, signal);
     }
 
     if (tool.startsWith("browser_") && tool !== "browser_group_tabs" && tool !== "browser_list_tabs") {

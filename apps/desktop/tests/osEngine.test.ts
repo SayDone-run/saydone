@@ -92,11 +92,21 @@ describe("4-Tier Native OS Engine (macOS, Windows & Linux)", () => {
       expect(preview.status).toBe("executed");
       expect((preview.output as { preview: string }).preview).toBe("SayDone Q4 notes");
 
-      const organized = await engine.dispatch({
+      const organizeConfirm = await engine.dispatch({
         id: "fs4",
         tool: "fs_organize",
         payload: { path: tmpDir },
       });
+      expect(organizeConfirm.status).toBe("needs_confirm");
+
+      const organized = await engine.dispatch(
+        {
+          id: "fs4",
+          tool: "fs_organize",
+          payload: { path: tmpDir },
+        },
+        { approvedByUser: true },
+      );
       expect(organized.status).toBe("executed");
       expect((organized.output as { movedCount: number }).movedCount).toBe(3);
 
