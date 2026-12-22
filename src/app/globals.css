@@ -1098,3 +1098,16 @@ a.slab:hover {
   .voice-confirm { flex: 0 0 auto; }
 }
 
+
+/* Prevent descender/edge clipping on gradient-clipped display headings */
+.hero-title, .plat-word, .glass-h2, .page-title {
+  line-height: 1.14;
+  padding: 0.08em 0.04em 0.16em;
+  overflow: visible;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.hero-title { margin-top: -0.08em; margin-bottom: calc(14px - 0.16em); }
+.plat-word { margin-bottom: -0.16em; }
+.hero-top, .plat-top { overflow: visible; }
+
