@@ -182,6 +182,25 @@ function defaultExecCommand(
   input?: string,
 ): Promise<{ stdout: string; stderr: string }> {
   if (input === undefined) {
+    // On plain Linux desktops xdg-open lives as long as the program it opened, so do not wait for it or stop it.
+    if (file === "xdg-open") {
+      return new Promise((resolve, reject) => {
+        const child = spawn(file, args, { stdio: "ignore", detached: true });
+        const done = setTimeout(() => {
+          child.unref();
+          resolve({ stdout: "", stderr: "" });
+        }, 2500);
+        child.once("error", (err) => {
+          clearTimeout(done);
+          reject(err);
+        });
+        child.once("exit", (code) => {
+          clearTimeout(done);
+          if (code === 0) resolve({ stdout: "", stderr: "" });
+          else reject(new Error(`xdg-open could not open ${args[0] ?? "it"} (code ${code})`));
+        });
+      });
+    }
     return execFileAsync(file, args, { timeout: 10000 }).then((r) => ({
       stdout: String(r.stdout ?? ""),
       stderr: String(r.stderr ?? ""),

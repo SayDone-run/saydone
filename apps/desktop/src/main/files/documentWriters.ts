@@ -212,6 +212,20 @@ async function createDocxFile(resolvedPath: string, payload: CreateDocumentPaylo
   await fs.writeFile(resolvedPath, buffer);
 }
 
+/** Text given for a spreadsheet becomes its table, so nothing the user asked for is lost. */
+function tableFromText(text: string): Array<Array<string | number>> {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim() && !/^\s*\|?[\s:|-]+\|?\s*$/.test(l));
+  if (lines.length > 0 && lines.every((l) => l.trim().startsWith("|"))) {
+    return lines.map((l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => asCell(c.trim())));
+  }
+  const delimiter = ["\t", ";", ","].find((d) => lines[0]?.includes(d)) ?? ",";
+  return parseCsv(lines.join("\n"), delimiter).map((row) => row.map((c) => asCell(c.trim())));
+}
+
+function asCell(text: string): string | number {
+  return /^-?(?:0|[1-9]\d{0,14})(?:\.\d+)?$/.test(text) ? Number(text) : text;
+}
+
 async function createXlsxFile(resolvedPath: string, payload: CreateDocumentPayload): Promise<void> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(payload.sheetName || "Sheet1");
@@ -225,6 +239,14 @@ async function createXlsxFile(resolvedPath: string, payload: CreateDocumentPaylo
     for (const row of payload.rows) {
       ws.addRow(row);
     }
+  }
+
+  const text = payload.content ?? payload.paragraphs?.join("\n") ?? "";
+  if (ws.rowCount <= (payload.headers?.length ? 1 : 0) && text.trim()) {
+    const table = tableFromText(text);
+    if (ws.rowCount === 1 && String(table[0]) === String(payload.headers)) table.shift();
+    table.forEach((row) => ws.addRow(row));
+    if (!payload.headers?.length && table.length > 1) ws.getRow(1).font = { bold: true };
   }
 
   if (Array.isArray(payload.cells)) {

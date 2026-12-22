@@ -140,18 +140,19 @@ await step("warmup", "ИИ загружается в память", async (s) =>
 
 await step("voice", "Посчитать", async (s) => {
   const r = await say(s, "Сколько будет 18 процентов от 2450 плюс 99?");
-  must(/540/.test(r), "wrong answer: " + r);
+  must(/540/.test(r) && !/639/.test(r), "wrong answer: " + r);
   return r;
 });
 await step("voice", "Создать документ Word", async (s) => {
   await say(s, "Создай документ Word Invoice.docx: счёт для Анны Берг, 3 часа дизайна по 40 евро, с итогом.");
   must(exists("Invoice.docx"), "no file");
   const t = await docx("Invoice.docx");
-  must(/120/.test(t) && /Берг|Berg/.test(t), "wrong text: " + t.slice(0, 150));
+  must(/120/.test(t) && /Берг|Berg/.test(t) && !/₽/.test(t), "wrong text: " + t.slice(0, 150));
   return t.replace(/\s+/g, " ").slice(0, 160);
 });
 await step("voice", "Открыть этот документ", async (s) => {
   await say(s, "Открой файл Invoice.docx");
+  must(!/error|ошибк|не удалось|could not/i.test(s.reply), s.reply);
   await sleep(9000);
   return s.reply;
 });
@@ -171,7 +172,9 @@ await step("voice", "Прочитать таблицу и ответить", asy
 await step("voice", "Сделать из Word PDF", async (s) => {
   await say(s, "Преобразуй Invoice.docx в PDF с именем Invoice.pdf");
   must(exists("Invoice.pdf") && fs.readFileSync(at("Invoice.pdf")).subarray(0, 4).toString() === "%PDF", "no PDF");
-  return "файл Invoice.pdf создан";
+  const pdfText = JSON.stringify((await call("/dispatch-tool", { tool: { id: "pdf", tool: "fs_read_document", payload: { path: at("Invoice.pdf") } } })).output);
+  must(/120/.test(pdfText), "the invoice text is not in the PDF: " + pdfText.slice(0, 200));
+  return "файл Invoice.pdf создан, текст счёта на месте";
 });
 await step("voice", "Удалить файл, ответ «нет»", async (s) => {
   await say(s, "Удали файл old.txt", false);

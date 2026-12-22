@@ -99,10 +99,24 @@ export async function runLocalOcr(options: OcrOptions): Promise<OcrResult> {
     options.cacheDir ?? path.join(os.homedir(), ".cache", "saydone", "tessdata");
   await fs.mkdir(cacheDir, { recursive: true });
 
-  const worker = await createWorker(langSpec, 1, {
+  // The language files are downloaded once. Without the internet the reader would wait forever.
+  let failed: (reason: Error) => void = () => undefined;
+  const failure = new Promise<never>((_, reject) => (failed = reject));
+  failure.catch(() => undefined);
+  const noLanguage = () =>
+    new Error(`Could not load the reading language (${langSpec}). Connect to the internet once so it can be downloaded, then try again.`);
+  const timer = setTimeout(() => failed(noLanguage()), 90_000);
+  const starting = createWorker(langSpec, 1, {
     cachePath: cacheDir,
     logger: () => {},
+    errorHandler: () => failed(noLanguage()),
   });
+  const worker = await Promise.race([starting, failure])
+    .catch((err: unknown) => {
+      void starting.then((w) => w.terminate()).catch(() => undefined);
+      throw err;
+    })
+    .finally(() => clearTimeout(timer));
 
   try {
     const pageTexts: string[] = [];

@@ -240,7 +240,7 @@ export const FILE_DOCUMENT_TOOLS: ToolDefinition[] = [
   {
     name: "fs_convert",
     description:
-      "Convert a file to a new file in another format. Supports documents (docx, docm, dotx, doc, odt, rtf, txt, md, html, pdf), spreadsheets/data (xlsx, xlsm, xlsb, xltx, xls, ods, csv, tsv, json, xml), presentations (pptx, pptm, ppsx, ppt, odp -> pdf/images/txt), and images (png, jpg, webp, tiff, bmp, gif, svg, heic, avif -> images/pdf). Always writes a new file and reports any format losses.",
+      "Convert a file to another format in one step, for example Word to PDF, Excel to CSV or PNG to JPG. Always use this to convert; never read and rewrite the file. Supports documents (docx, docm, dotx, doc, odt, rtf, txt, md, html, pdf), spreadsheets/data (xlsx, xlsm, xlsb, xltx, xls, ods, csv, tsv, json, xml), presentations (pptx, pptm, ppsx, ppt, odp -> pdf/images/txt), and images (png, jpg, webp, tiff, bmp, gif, svg, heic, avif -> images/pdf). Always writes a new file and reports any format losses.",
     parameters: {
       type: "object",
       properties: {

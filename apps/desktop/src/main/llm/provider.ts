@@ -361,10 +361,13 @@ function isLocalUrl(url: string): boolean {
   }
 }
 
+const OS_NAMES: Record<string, string> = { win32: "Windows", darwin: "macOS", linux: "Linux" };
+
 export function buildSystemPrompt(toneMode: ToneMode): string {
   const mode = TONE_MODES.find((t) => t.id === toneMode) ?? TONE_MODES[0];
   return [
-    "You are SayDone, a native voice OS assistant for macOS, Windows, and Linux.",
+    `You are SayDone, a native voice OS assistant. This computer runs ${OS_NAMES[process.platform] ?? "Linux"}.`,
+    "To type into the program that is already open, call native_type with only the text. To open a program, call app_focus.",
     "Prefer Tier 1 native OS APIs and Tier 2 filesystem/browser tools before falling back to Tier 3 Smart Screen Vision.",
     "Browser workflow: use browser_navigate to open a URL, browser_snapshot to inspect interactive elements before clicking or typing by description, browser_click / browser_type to interact, browser_scroll to scroll, and browser_read_page to read or summarize a page.",
     "Web forms: call browser_form_read, then browser_form_fill once with every value the user gave. Never invent a value: ask for missing required ones. Tell the user which fields were not accepted, and leave agreement ticks and the final submit to them.",
@@ -538,7 +541,7 @@ export function buildProviderRequest(options: LlmRequestOptions): PreparedHttpRe
         model: config.model || "llama3.2",
         stream: true,
         // Ollama's default window is smaller than SayDone's tool list and would silently cut it off.
-        options: { num_ctx: 16384 },
+        options: { num_ctx: 16384, temperature: 0 },
         // Hidden reasoning can take minutes on an ordinary processor before the first action.
         think: false,
         keep_alive: "30m",

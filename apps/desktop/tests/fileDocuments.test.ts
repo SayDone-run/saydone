@@ -603,3 +603,23 @@ describe("File operations, confirmations, trash, undo, abort, and prompt injecti
     }
   });
 });
+
+describe("Spreadsheet from plain text", () => {
+  it("turns CSV or Markdown text into a table instead of an empty file", async () => {
+    const dir = await fs.mkdtemp(path.join(os.homedir(), ".saydone-xlsx-"));
+    try {
+      const engine = new NativeOsEngine({});
+      for (const [name, content] of [["a", "Расход,Сумма\nаренда,500"], ["b", "| Расход | Сумма |\n|---|---|\n| аренда | 500 |"], ["c", "Расход;Сумма\nаренда;500"]]) {
+        const file = path.join(dir, `${name}.xlsx`);
+        await engine.dispatch({ id: name, tool: "fs_create_document", payload: { path: file, content } });
+        const res = await engine.dispatch({ id: name, tool: "fs_read_document", payload: { path: file } });
+        const text = JSON.stringify(res.output);
+        expect(text, name).toContain("Расход");
+        expect(text, name).toContain("аренда");
+        expect(text, name).toContain("500");
+      }
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+});
