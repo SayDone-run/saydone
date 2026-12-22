@@ -471,17 +471,19 @@ export class LocalPhotoModels implements PhotoModelProvider {
           logger: () => {},
         });
       }
-      const pngBuf = await sharp(imagePath, { failOn: "none" })
-        .rotate()
-        .resize({ width: 1600, height: 1600, fit: "inside" })
-        .greyscale()
-        .png()
-        .toBuffer();
+      const toPng = (enlargeSmall: boolean): Promise<Buffer> =>
+        sharp(imagePath, { failOn: "none" })
+          .rotate()
+          .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: !enlargeSmall })
+          .greyscale()
+          .png()
+          .toBuffer();
 
       // Papers are rarely photographed straight, so slight tilt is corrected first.
       const read = async (pageSegMode: "3" | "11", minConfidence: number): Promise<string[]> => {
         await this.ocrWorker.setParameters({ tessedit_pageseg_mode: pageSegMode });
-        const res = await this.ocrWorker.recognize(pngBuf, { rotateAuto: true }, { text: false, blocks: true });
+        // Enlarging helps small print, but makes the sparse pass many times slower without finding more.
+        const res = await this.ocrWorker.recognize(await toPng(pageSegMode === "3"), { rotateAuto: true }, { text: false, blocks: true });
         return confidentLines(res?.data?.blocks ?? [], minConfidence);
       };
       // 3 = automatic page layout, 11 = sparse text in any order. The second pass finds what the first one skipped.
