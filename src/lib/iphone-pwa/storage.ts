@@ -4,6 +4,7 @@
  * never leave the user's device (except Gemini API calls if explicitly enabled).
  */
 import type { Lang, PwaSettings } from "./types.ts";
+import { DEFAULT_GEMINI_MODEL, FALLBACK_GEMINI_MODELS } from "./gemini.ts";
 
 const SETTINGS_KEY = "saydone_pwa_settings_v1";
 const GEMINI_KEY_STORAGE = "saydone_pwa_gemini_key_v1";
@@ -25,7 +26,7 @@ export function getDefaultSettings(): PwaSettings {
     useShortcutCallback: false,
     geminiEnabled: false,
     geminiKey: "",
-    geminiModel: "gemini-3.5-flash",
+    geminiModel: DEFAULT_GEMINI_MODEL,
   };
 }
 
@@ -46,6 +47,7 @@ export function loadSettings(): PwaSettings {
       },
       contacts: Array.isArray(parsed.contacts) ? parsed.contacts : [],
       geminiEnabled: Boolean(parsed.geminiEnabled && geminiKey),
+      geminiModel: migrateModel(parsed.geminiModel),
       geminiKey,
     };
   } catch {
@@ -66,4 +68,9 @@ export function saveSettings(next: PwaSettings): void {
   } catch {
     // Ignore storage quota errors in private mode
   }
+}
+
+/** Older builds stored models that are no longer reliable for free keys. */
+export function migrateModel(model: string | undefined): string {
+  return model && FALLBACK_GEMINI_MODELS.includes(model) ? model : DEFAULT_GEMINI_MODEL;
 }

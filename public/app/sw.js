@@ -1,5 +1,5 @@
 /* SayDone iPhone PWA Service Worker — dual-base safe (works at /app/ and /<repo>/app/) */
-const CACHE_NAME = "saydone-pwa-v1";
+const CACHE_NAME = "saydone-pwa-0.2.0";
 
 self.addEventListener("install", (event) => {
   const scopeUrl = self.registration.scope;
@@ -11,8 +11,12 @@ self.addEventListener("install", (event) => {
     new URL("icon-512.png", scopeUrl).href,
   ];
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(precache)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(precache.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())
   );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data === "skip-waiting") self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {

@@ -11,6 +11,7 @@ import type {
   TravelMode,
 } from "./types.ts";
 import { checkCommandSafety, isBlockedUrl } from "./safety.ts";
+import { stripFillers } from "./normalize.ts";
 import {
   buildAppleMusicSearchUrl,
   buildMailtoUrl,
@@ -101,7 +102,7 @@ function extractTravelMode(text: string): { mode: TravelMode; cleaned: string } 
   }
   if (/(?<![a-zа-яё0-9])(на\s+транспорте|общественн[а-яёa-z0-9]*\s+транспорт[а-яёa-z0-9]*|автобус[а-яёa-z0-9]*|метро|transit|public\s+transit|bus|train)(?![a-zа-яё0-9])/i.test(cleaned)) {
     cleaned = cleaned
-      .replace(/(?<![a-zа-яё0-9])(на\s+транспорте|общественн[а-яёa-z0-9]*\s+транспорт[а-яёa-z0-9]*|by\s+transit|transit|public\s+transit)(?![a-zа-яё0-9])/gi, " ")
+      .replace(/(?<![a-zа-яё0-9])(на\s+автобусе|на\s+метро|автобус[а-яё]*|метро|на\s+транспорте|общественн[а-яёa-z0-9]*\s+транспорт[а-яёa-z0-9]*|by\s+transit|transit|public\s+transit)(?![a-zа-яё0-9])/gi, " ")
       .replace(/\s+/g, " ")
       .trim();
     return { mode: "transit", cleaned };
@@ -148,7 +149,7 @@ function makeShortcutAction(
 }
 
 export function parseCommand(rawInput: string, ctx: ParseContext): ParsedAction {
-  const text = normalize(rawInput);
+  const text = stripFillers(normalize(rawInput));
   const lang = detectLanguage(text, ctx.settings.lang);
 
   if (!text) {
@@ -190,6 +191,20 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedAction 
       summary: msg,
       spoken: msg,
     };
+  }
+
+  // 2b. Shortcuts: Camera photo / selfie
+  if (/(?<![a-zа-яё0-9])(сделай\s+(?:фото|снимок|фотку|фотографию|селфи)|сфоткай|сфотографируй|селфи|фотоаппарат|take\s+(?:a\s+)?(?:photo|picture|pic|selfie)|selfie|snap\s+a\s+photo)(?![a-zа-яё0-9])/i.test(text)) {
+    const front = /(селфи|фронтальн|selfie|front)/i.test(text);
+    const title = lang === "ru" ? (front ? "Селфи" : "Сделать фото") : front ? "Take a selfie" : "Take a photo";
+    return makeShortcutAction(
+      ctx,
+      lang,
+      "photo|" + (front ? "front" : "back"),
+      title,
+      lang === "ru" ? "Команда «SayDone» сделает снимок и сохранит его в Фото." : 'The "SayDone" Shortcut takes a picture and saves it to Photos.',
+      title
+    );
   }
 
   // 3. Shortcuts: Flashlight
@@ -724,7 +739,14 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedAction 
   const nearbyMatch = textWithoutProvider.match(
     /(?:найди|где|покажи|ближайш[а-яё]*|find|nearest|nearby|where\s+is)?\s*(?<![a-zа-яё0-9])(заправк[а-яё]*|азс|поесть|еда|ресторан[а-яё]*|кафе|кофе|парковк[а-яё]*|аптек[а-яё]*|больниц[а-яё]*|fuel|gas\s*station|petrol|food|restaurant|coffee|cafe|parking|pharmacy|hospital)(?![a-zа-яё0-9])(?:\s+(?:рядом|поблизости|near\s*me|nearby))?/i
   );
-  if (nearbyMatch && !/^(?:поехали|маршрут|доехать|проложи|drive|directions|navigate)(?![a-zа-яё0-9])/i.test(textWithoutProvider)) {
+  const nearbyLeftover = nearbyMatch
+    ? textWithoutProvider
+        .replace(nearbyMatch[0], " ")
+        .replace(/(?<![a-zа-яё0-9])(найди|найти|поищи|покажи|где|есть|можно|ближайш[а-яё]*|рядом|поблизости|недалеко|хочу|нужн[аоы]?|find|show|nearest|nearby|near|me|a|the|any|some|where|is|wheres)(?![a-zа-яё0-9])/gi, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+    : "";
+  if (nearbyMatch && nearbyLeftover.length < 3 && !/^(?:поехали|маршрут|доехать|проложи|drive|directions|navigate)(?![a-zа-яё0-9])/i.test(textWithoutProvider)) {
     const rawCat = nearbyMatch[1].toLowerCase();
     let query = rawCat;
     if (/заправк|азс|fuel|gas|petrol/.test(rawCat)) query = lang === "ru" ? "АЗС" : "gas station";
@@ -914,9 +936,34 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedAction 
     }
   }
 
+  // 22b. Generic place search: "найди X", "где ближайший X", "покажи X", "find X"
+  const genMatch = text.match(
+    /^(?:найди|найти|поищи|покажи|где\s+находится|где\s+ближайш[а-яё]*|где\s+есть|где|ближайш[а-яё]*|нужн[аоы]?|find|show|locate|where\s+is|wheres|nearest)\s+(.+)$/i
+  );
+  if (genMatch) {
+    const q = stripPunct(
+      genMatch[1]
+        .replace(/^(?:ближайш[а-яё]*|the|a|an|nearest|closest)\s+/i, "")
+        .replace(/\s+(?:рядом|поблизости|недалеко|близко|nearby|near\s+me|around\s+here|close\s+by)$/i, "")
+    );
+    if (q) {
+      const links = buildMapSearchLinks(q, mapProvider, lang);
+      const title = lang === "ru" ? `Найти: ${q}` : `Find: ${q}`;
+      return {
+        kind: "maps_search",
+        title,
+        summary: lang === "ru" ? "Покажу на карте рядом с тобой." : "Shows it on the map near you.",
+        spoken: title,
+        primaryUrl: links[0].url,
+        links,
+        meta: { query: q, provider: mapProvider },
+      };
+    }
+  }
+
   // 23. Web search
   const webMatch = text.match(
-    /^(?:найди\s+в\s+интернете|найди|погугли|гугл|поиск|search(?:\s+for)?|google)\s+(.+)$/i
+    /^(?:найди\s+в\s+интернете|поищи\s+в\s+интернете|погугли|загугли|гугл|search\s+the\s+web\s+for|search(?:\s+for)?|google)\s+(.+)$/i
   );
   if (webMatch) {
     const query = stripPunct(webMatch[1]);
@@ -934,7 +981,7 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedAction 
 
   return {
     kind: "unknown",
-    title: lang === "ru" ? "Команда не распознана локально" : "Command not recognised locally",
+    title: lang === "ru" ? "Не понял команду" : "I didn't understand that",
     summary:
       lang === "ru"
         ? "Попробуй: «поехали домой», «найди заправку рядом», «позвони ...», «таймер на 10 минут», «включи фонарик»."

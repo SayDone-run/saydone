@@ -12,7 +12,10 @@ import type {
 } from "@/lib/iphone-pwa/types";
 import { getDefaultSettings, loadSettings, saveSettings } from "@/lib/iphone-pwa/storage";
 import { parseCommand } from "@/lib/iphone-pwa/parser";
-import { parseWithOptionalGemini } from "@/lib/iphone-pwa/gemini";
+import { describeGeminiError, interpretWithGemini, FALLBACK_GEMINI_MODELS } from "@/lib/iphone-pwa/gemini";
+import { clarifyQuestion, isIncompletePhrase, looksMultiStep } from "@/lib/iphone-pwa/normalize";
+import { VoiceSession, type RecLike } from "@/lib/iphone-pwa/voice";
+import { APP_VERSION } from "@/lib/iphone-pwa/version";
 import { buildShortcutUrl } from "@/lib/iphone-pwa/links";
 
 type TabId = "home" | "drive" | "shortcuts" | "settings";
@@ -41,7 +44,7 @@ interface SpeechRecognitionLike {
   start(): void;
   stop(): void;
 }
-type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+type SpeechRecognitionCtor = new () => RecLike;
 
 const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH || "").replace(/\/+$/, "");
 
@@ -73,7 +76,10 @@ export function SayDoneApp() {
   const [hydrated, setHydrated] = useState(false);
   const [tab, setTab] = useState<TabId>("home");
   const [input, setInput] = useState("");
-  const [action, setAction] = useState<ParsedAction | null>(null);
+  const [actions, setActions] = useState<ParsedAction[]>([]);
+  const setAction = (x: ParsedAction | null) => setActions(x ? [x] : []);
+  const [clarify, setClarify] = useState("");
+  const [voicePaused, setVoicePaused] = useState(false);
   const [orbitState, setOrbitState] = useState<OrbitState>("idle");
   const [statusText, setStatusText] = useState("");
   const [isListening, setIsListening] = useState(false);
@@ -88,8 +94,8 @@ export function SayDoneApp() {
   const [newEmail, setNewEmail] = useState("");
   const [newTelegram, setNewTelegram] = useState("");
 
-  const recRef = useRef<SpeechRecognitionLike | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const voiceRef = useRef<VoiceSession | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
   const lang = settings.lang;
 
@@ -107,8 +113,11 @@ export function SayDoneApp() {
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker
-        .register("./sw.js", { scope: "./" })
-        .then(() => setSwReady(true))
+        .register("./sw.js", { scope: "./", updateViaCache: "none" })
+        .then((reg) => {
+          setSwReady(true);
+          reg.update().catch(() => undefined);
+        })
         .catch(() => setSwReady(false));
     }
 
@@ -134,44 +143,101 @@ export function SayDoneApp() {
     return `${window.location.origin}${window.location.pathname}`;
   }, []);
 
+  // Release the microphone when the app is hidden or closed
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === "hidden") voiceRef.current?.hide();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", onHide);
+      voiceRef.current?.stop(false);
+    };
+  }, []);
+
+  // Grow the command field with the text
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = Math.min(el.scrollHeight, 168) + "px";
+  }, [input, tab]);
+
+  const finishWith = (list: ParsedAction[]) => {
+    setActions(list);
+    const first = list[0];
+    if (list.some((x) => x.kind === "blocked")) {
+      setOrbitState("blocked");
+      setStatusText(lang === "ru" ? "Заблокировано" : "Blocked");
+    } else if (list.some((x) => x.needsConfirmation)) {
+      setOrbitState("confirm");
+      setStatusText(lang === "ru" ? "Нужно подтверждение" : "Confirmation needed");
+    } else if (first.kind === "unknown" || first.kind === "unsupported") {
+      setOrbitState("idle");
+      setStatusText(first.title);
+    } else {
+      setOrbitState("ready");
+      setStatusText(list.length > 1 ? (lang === "ru" ? "Шагов: " + list.length : list.length + " steps") : first.title);
+    }
+    const spoken = list.length > 1
+      ? (lang === "ru" ? "Готово, шагов: " + list.length + ". Нажимай по очереди." : list.length + " steps ready. Tap them in order.")
+      : first.spoken;
+    if (spoken) speakShort(spoken, lang, settings.speakReplies);
+  };
+
+  const askToContinue = (q: string) => {
+    setActions([]);
+    setClarify(q);
+    setOrbitState("idle");
+    setStatusText(q);
+    speakShort(q, lang, settings.speakReplies);
+  };
+
   const runCommand = async (raw: string, switchToHome = false) => {
     const trimmed = raw.trim();
     if (!trimmed) return;
     if (switchToHome) setTab("home");
-
-    setOrbitState("thinking");
-    setStatusText(lang === "ru" ? "Разбираю команду" : "Understanding");
+    setClarify("");
+    setVoicePaused(false);
 
     const ctx = { settings, callbackUrl };
-    let parsed = parseCommand(trimmed, ctx);
+    const local = parseCommand(trimmed, ctx);
+    if (local.kind === "blocked") {
+      finishWith([local]);
+      return;
+    }
+    if (isIncompletePhrase(trimmed)) {
+      askToContinue(clarifyQuestion(trimmed, lang));
+      return;
+    }
 
-    if (parsed.kind === "unknown" && settings.geminiEnabled && settings.geminiKey.trim()) {
-      setStatusText(lang === "ru" ? "Уточняю через Gemini" : "Checking with Gemini");
-      const viaGemini = await parseWithOptionalGemini(trimmed, settings, ctx);
-      if (viaGemini) {
-        parsed = viaGemini;
+    const geminiOn = settings.geminiEnabled && settings.geminiKey.trim().length > 0;
+    const wantGemini = geminiOn && (local.kind === "unknown" || looksMultiStep(trimmed));
+    if (!wantGemini) {
+      if (local.kind === "unknown") {
+        finishWith([{
+          ...local,
+          summary: lang === "ru"
+            ? "Попробуй: «поехали домой», «найди заправку», «таймер на 10 минут». Для свободных фраз включи свой ключ Gemini в Настройках."
+            : "Try: \"drive home\", \"find fuel\", \"timer for 10 minutes\". For free-form phrases, enable your Gemini key in Settings.",
+        }]);
+      } else {
+        finishWith([local]);
       }
+      return;
     }
 
-    setAction(parsed);
-
-    if (parsed.kind === "blocked") {
-      setOrbitState("blocked");
-      setStatusText(lang === "ru" ? "Заблокировано" : "Blocked");
-    } else if (parsed.needsConfirmation) {
-      setOrbitState("confirm");
-      setStatusText(lang === "ru" ? "Нужно подтверждение" : "Confirmation needed");
-    } else if (parsed.kind === "unknown" || parsed.kind === "unsupported") {
-      setOrbitState("idle");
-      setStatusText(parsed.title);
-    } else {
-      setOrbitState("ready");
-      setStatusText(parsed.title);
+    setOrbitState("thinking");
+    setStatusText(lang === "ru" ? "Думаю" : "Thinking");
+    const res = await interpretWithGemini(trimmed, settings.geminiKey, settings.geminiModel, ctx, { lang });
+    if (res.ok) {
+      if (res.actions.length) finishWith(res.actions);
+      else askToContinue(res.clarify || clarifyQuestion(trimmed, lang));
+      return;
     }
-
-    if (parsed.spoken) {
-      speakShort(parsed.spoken, lang, settings.speakReplies);
-    }
+    finishWith([local.kind !== "unknown" ? local : describeGeminiError(res.error, lang)]);
   };
 
   const startVoice = () => {
@@ -181,62 +247,61 @@ export function SayDoneApp() {
       inputRef.current?.focus();
       return;
     }
-    if (isListening && recRef.current) {
-      recRef.current.stop();
-      setIsListening(false);
-      setOrbitState("idle");
+    if (voiceRef.current?.isActive) {
+      voiceRef.current.stop(true);
       return;
     }
     try {
-      const rec = new Ctor();
-      rec.lang = lang === "ru" ? "ru-RU" : "en-US";
-      rec.interimResults = true;
-      rec.maxAlternatives = 1;
-      rec.continuous = false;
-      let latestTranscript = "";
-
-      rec.onresult = (ev) => {
-        let combined = "";
-        for (let i = 0; i < ev.results.length; i++) {
-          combined += ev.results[i][0].transcript;
-        }
-        latestTranscript = combined.trim();
-        setInput(latestTranscript);
-      };
-
-      rec.onerror = (ev) => {
-        const err = ev?.error || "";
-        setIsListening(false);
-        setOrbitState("idle");
-        if (err === "not-allowed" || err === "service-not-allowed" || err === "audio-capture") {
-          setSpeechAvailable(false);
-          setStatusText(
-            lang === "ru"
-              ? "Используй диктовку на клавиатуре iPhone"
-              : "Use iPhone keyboard dictation"
-          );
-        }
-      };
-
-      rec.onend = () => {
-        setIsListening(false);
-        if (latestTranscript) {
-          void runCommand(latestTranscript);
-        } else {
-          setOrbitState("idle");
-        }
-      };
-
-      recRef.current = rec;
-      setIsListening(true);
-      setOrbitState("listening");
-      setStatusText(lang === "ru" ? "Слушаю" : "Listening");
-      rec.start();
+      window.speechSynthesis?.cancel();
     } catch {
-      setSpeechAvailable(false);
-      setIsListening(false);
-      setOrbitState("idle");
+      // ignore
     }
+    const base = clarify || voicePaused ? input.trim() : "";
+    if (!base) setInput("");
+    setActions([]);
+    const session = new VoiceSession({
+      create: () => new Ctor(),
+      lang: lang === "ru" ? "ru-RU" : "en-US",
+      initialText: base,
+      isIncomplete: isIncompletePhrase,
+      isSpeaking: () => typeof window !== "undefined" && "speechSynthesis" in window && window.speechSynthesis.speaking,
+      onText: (t) => setInput(t),
+      onState: (st) => {
+        setIsListening(st === "listening");
+        if (st === "listening") {
+          setVoicePaused(false);
+          setOrbitState("listening");
+          setStatusText(lang === "ru" ? "Слушаю" : "Listening");
+        }
+      },
+      onSubmit: (t) => {
+        setInput(t);
+        void runCommand(t);
+      },
+      onIncomplete: (t) => {
+        setInput(t);
+        void runCommand(t);
+      },
+      onNeedTap: (t) => {
+        setInput(t);
+        setVoicePaused(Boolean(t));
+        setOrbitState("idle");
+        setStatusText(t
+          ? (lang === "ru" ? "Пауза. Нажми «Продолжить» или «Выполнить»" : "Paused. Tap Continue or Run")
+          : (lang === "ru" ? "Готов к команде" : "Ready"));
+      },
+      onError: (code) => {
+        setOrbitState("idle");
+        if (code === "not-allowed" || code === "service-not-allowed") {
+          setStatusText(lang === "ru" ? "Нет доступа к микрофону. Разреши его в Настройках iPhone или диктуй с клавиатуры" : "No microphone access. Allow it in iPhone Settings or use keyboard dictation");
+        } else {
+          setStatusText(lang === "ru" ? "Микрофон занят. Попробуй ещё раз" : "Microphone busy. Try again");
+        }
+      },
+    });
+    voiceRef.current = session;
+    setClarify("");
+    session.start();
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -394,63 +459,81 @@ export function SayDoneApp() {
                 >
                   {isListening
                     ? lang === "ru"
-                      ? "Остановить запись"
-                      : "Stop listening"
-                    : lang === "ru"
-                      ? "Сказать команду"
-                      : "Speak a command"}
+                      ? "Готово"
+                      : "Done"
+                    : voicePaused || clarify
+                      ? lang === "ru"
+                        ? "Продолжить говорить"
+                        : "Continue speaking"
+                      : lang === "ru"
+                        ? "Сказать команду"
+                        : "Speak a command"}
+                </button>
+              )}
+              {speechAvailable && isListening && (
+                <button type="button" className="sd-pwa-btn-secondary" onClick={() => voiceRef.current?.stop(false)}>
+                  {lang === "ru" ? "Отменить" : "Cancel"}
                 </button>
               )}
 
               <div className="sd-pwa-input-row">
-                <input
+                <textarea
                   ref={inputRef}
-                  type="text"
-                  className="sd-pwa-input"
+                  className="sd-pwa-input sd-pwa-textarea"
+                  rows={1}
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      void runCommand(input);
+                    }
+                  }}
                   placeholder={
                     lang === "ru"
-                      ? "Поехали домой, таймер 10 мин, позвони…"
-                      : "Drive home, timer 10 min, call…"
+                      ? "Поехали домой, найди аптеку, позвони…"
+                      : "Drive home, find a pharmacy, call…"
                   }
                   enterKeyHint="go"
                   autoComplete="off"
+                  aria-label={lang === "ru" ? "Команда" : "Command"}
                 />
                 <button type="submit" className="sd-pwa-btn-primary">
-                  {lang === "ru" ? "Готово" : "Go"}
+                  {lang === "ru" ? "Выполнить" : "Run"}
                 </button>
               </div>
             </form>
 
-            {/* Action Result / Confirmation Card */}
-            {action && (
+            {clarify && (
               <section className="sd-pwa-card" aria-live="polite">
+                <h2 className="sd-pwa-card-title">{clarify}</h2>
+                <p className="sd-pwa-card-body">
+                  {lang === "ru"
+                    ? "Договори голосом, я продолжу фразу. Или допиши в поле и нажми «Выполнить»."
+                    : "Keep speaking and I will continue the phrase, or finish typing and tap Run."}
+                </p>
+              </section>
+            )}
+
+            {actions.map((action, idx) => (
+              <section key={idx + action.title} className="sd-pwa-card" aria-live="polite">
+                {actions.length > 1 && (
+                  <span className="sd-pwa-step">
+                    {lang === "ru" ? "Шаг " + (idx + 1) + " из " + actions.length : "Step " + (idx + 1) + " of " + actions.length}
+                  </span>
+                )}
                 <h2 className="sd-pwa-card-title">{action.title}</h2>
                 <p className="sd-pwa-card-body">{action.summary}</p>
-
                 <div className="sd-pwa-card-actions">
                   {action.links && action.links.length > 0 && (
                     <>
-                      <a
-                        href={action.links[0].url}
-                        className="sd-pwa-btn-primary"
-                        rel="noopener noreferrer"
-                      >
-                        {action.needsConfirmation && action.confirmLabel
-                          ? action.confirmLabel
-                          : action.links[0].label}
+                      <a href={action.links[0].url} className="sd-pwa-btn-primary" rel="noopener noreferrer">
+                        {action.needsConfirmation && action.confirmLabel ? action.confirmLabel : action.links[0].label}
                       </a>
-
                       {action.links.length > 1 && (
                         <div className="sd-pwa-card-alt-row">
                           {action.links.slice(1).map((lnk) => (
-                            <a
-                              key={lnk.url}
-                              href={lnk.url}
-                              className="sd-pwa-btn-secondary"
-                              rel="noopener noreferrer"
-                            >
+                            <a key={lnk.url} href={lnk.url} className="sd-pwa-btn-secondary" rel="noopener noreferrer">
                               {lnk.label}
                             </a>
                           ))}
@@ -458,31 +541,19 @@ export function SayDoneApp() {
                       )}
                     </>
                   )}
-
                   {action.needsShortcut && (
-                    <button
-                      type="button"
-                      className="sd-pwa-btn-secondary"
-                      onClick={() => setTab("shortcuts")}
-                    >
-                      {lang === "ru"
-                        ? "Как добавить Команду «SayDone» (1 раз) →"
-                        : "How to add the SayDone Shortcut (once) →"}
+                    <button type="button" className="sd-pwa-btn-secondary" onClick={() => setTab("shortcuts")}>
+                      {lang === "ru" ? "Как добавить Команду «SayDone» (1 раз) →" : "How to add the SayDone Shortcut (once) →"}
                     </button>
                   )}
-
-                  {(action.kind === "needs_place" || action.kind === "needs_contact") && (
-                    <button
-                      type="button"
-                      className="sd-pwa-btn-secondary"
-                      onClick={() => setTab("settings")}
-                    >
+                  {(action.kind === "needs_place" || action.kind === "needs_contact" || action.meta?.error === "bad_key") && (
+                    <button type="button" className="sd-pwa-btn-secondary" onClick={() => setTab("settings")}>
                       {lang === "ru" ? "Открыть Настройки →" : "Open Settings →"}
                     </button>
                   )}
                 </div>
               </section>
-            )}
+            ))}
 
             {/* Quick commands */}
             <section>
@@ -910,8 +981,8 @@ export function SayDoneApp() {
               </h2>
               <p className="sd-pwa-help">
                 {lang === "ru"
-                  ? "По умолчанию выключено: SayDone работает полностью локально без ключей и аналитики. Если хочешь понимать более свободные фразы, можешь ввести свой ключ Google Gemini — он хранится только на этом iPhone и отправляется напрямую в Google только когда локальный парсер не понял фразу."
-                  : "Off by default: SayDone works locally with no keys or analytics. If you want freer phrasing, enter your own Google Gemini key — stored only on this iPhone and sent directly to Google only when the local parser cannot match a phrase."}
+                  ? "По умолчанию выключено: SayDone работает полностью локально без ключей и аналитики. Если хочешь понимать более свободные фразы, можешь ввести свой ключ Google Gemini — он хранится только на этом iPhone и отправляется напрямую в Google, только когда фраза сложная или SayDone не понял её сам."
+                  : "Off by default: SayDone works locally with no keys or analytics. If you want freer phrasing, enter your own Google Gemini key — stored only on this iPhone and sent directly to Google only when a phrase is complex or SayDone could not match it itself."}
               </p>
 
               <label className="sd-pwa-toggle-row">
@@ -944,6 +1015,21 @@ export function SayDoneApp() {
                 />
               </label>
 
+              <label className="sd-pwa-field">
+                <span className="sd-pwa-label">{lang === "ru" ? "Модель" : "Model"}</span>
+                <select
+                  className="sd-pwa-input"
+                  value={settings.geminiModel}
+                  onChange={(e) => updateSettings({ geminiModel: e.target.value })}
+                >
+                  {FALLBACK_GEMINI_MODELS.map((m) => (
+                    <option key={m} value={m}>
+                      {m === "gemini-3.1-flash-lite" ? (lang === "ru" ? "Gemini 3.1 Flash-Lite (быстрая)" : "Gemini 3.1 Flash-Lite (fast)") : (lang === "ru" ? "Gemini 4 Hydrogen (запасная)" : "Gemini 4 Hydrogen (backup)")}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
               {settings.geminiKey && (
                 <button
                   type="button"
@@ -954,6 +1040,11 @@ export function SayDoneApp() {
                 </button>
               )}
             </section>
+
+            <p className="sd-pwa-help sd-pwa-version" data-testid="app-version">
+              {lang === "ru" ? "Версия " : "Version "}
+              {APP_VERSION}
+            </p>
           </>
         )}
       </main>

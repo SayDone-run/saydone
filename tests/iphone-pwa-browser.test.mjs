@@ -166,7 +166,7 @@ try {
   // Reload once online so SW controls the page and caches Next.js static chunks
   await page.reload({ waitUntil: "networkidle" });
   const cacheKeys = await page.evaluate(async () => {
-    const cache = await caches.open("saydone-pwa-v1");
+    const cache = await caches.open("saydone-pwa-0.2.0");
     const reqs = await cache.keys();
     return reqs.map((r) => new URL(r.url).pathname);
   });

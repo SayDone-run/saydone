@@ -186,7 +186,7 @@
 .sd-pwa-input-row {
   display: flex;
   gap: 8px;
-  align-items: stretch;
+  align-items: flex-end;
 }
 
 .sd-pwa-input {
@@ -538,4 +538,28 @@
     background: none;
     -webkit-text-fill-color: #d2d8e2;
   }
+}
+
+.sd-pwa-textarea {
+  resize: none;
+  line-height: 1.38;
+  overflow-y: auto;
+  max-height: 168px;
+  display: block;
+}
+
+select.sd-pwa-input {
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.sd-pwa-step {
+  font-size: 13px;
+  font-weight: 500;
+  color: #989da6;
+}
+
+.sd-pwa-version {
+  text-align: center;
+  padding: 4px 0 8px;
 }
