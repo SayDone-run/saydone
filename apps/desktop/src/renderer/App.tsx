@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   AppSettings,
   PermissionSnapshot,
@@ -7,6 +7,7 @@ import type {
   VoiceSessionSnapshot,
 } from "../shared/types";
 import { COSMIC_VOICES } from "../shared/voices";
+import { VoiceAudioClient } from "./audio/voiceClient";
 import { ConfirmCard } from "./components/ConfirmCard";
 import { HudPill } from "./components/HudPill";
 import { SettingsDrawer } from "./components/SettingsDrawer";
@@ -21,7 +22,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   provider: {
     provider: "ollama",
     model: "llama3.2",
-    baseUrl: "http://127.0.0.1:11434",
+    baseUrl: "http://127.0.0.1:11434/api/chat",
     hasStoredKey: false,
   },
   voiceSlug: "nova",
@@ -109,6 +110,38 @@ export const App: React.FC = () => {
     previewMode === "hud-confirm" ? DEMO_CONFIRM_SESSION : DEFAULT_SESSION,
   );
 
+  const voiceClientRef = useRef<VoiceAudioClient | null>(null);
+
+  useEffect(() => {
+    const client = new VoiceAudioClient({
+      onWaveform: (levels) => {
+        setSession((prev) => ({ ...prev, waveform: levels }));
+        if (window.saydone) void window.saydone.updateWaveform(levels);
+      },
+      onSpeechDetected: () => {
+        if (window.saydone) {
+          void window.saydone.triggerBargeIn().then(setSession);
+        }
+      },
+      onUtteranceReady: (audioBase64, mimeType) => {
+        if (window.saydone) {
+          void window.saydone.submitAudio(audioBase64, mimeType).then(setSession);
+        }
+      },
+    });
+    voiceClientRef.current = client;
+    return () => {
+      client.stopCapture();
+      client.stopPlayback();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (session.ttsAudioBase64) {
+      voiceClientRef.current?.playBase64Audio(session.ttsAudioBase64);
+    }
+  }, [session.ttsAudioBase64]);
+
   useEffect(() => {
     const api = window.saydone;
     if (!api) return;
@@ -124,21 +157,27 @@ export const App: React.FC = () => {
   );
 
   const handleToggleMic = useCallback(() => {
-    if (window.saydone) {
-      if (session.state === "listening") {
+    if (session.state === "listening") {
+      voiceClientRef.current?.stopCapture();
+      if (window.saydone) {
         void window.saydone.stopListening().then(setSession);
       } else {
-        void window.saydone.startListening().then(setSession);
+        setSession((prev) => ({ ...prev, state: "idle" }));
       }
       return;
     }
-    setSession((prev) => ({
-      ...prev,
-      state: prev.state === "listening" ? "idle" : "listening",
-    }));
+
+    voiceClientRef.current?.stopPlayback();
+    void voiceClientRef.current?.startCapture().catch(() => {});
+    if (window.saydone) {
+      void window.saydone.startListening().then(setSession);
+    } else {
+      setSession((prev) => ({ ...prev, state: "listening" }));
+    }
   }, [session.state]);
 
   const handleBargeIn = useCallback(() => {
+    voiceClientRef.current?.stopPlayback();
     if (window.saydone) {
       void window.saydone.triggerBargeIn().then(setSession);
       return;

@@ -22,6 +22,10 @@ const api: SayDoneBridge = {
   triggerBargeIn: () => ipcRenderer.invoke("saydone:trigger-barge-in"),
   submitTextCommand: (text: string) =>
     ipcRenderer.invoke("saydone:submit-command", text),
+  submitAudio: (audioBase64: string, mimeType: string) =>
+    ipcRenderer.invoke("saydone:submit-audio", audioBase64, mimeType),
+  updateWaveform: (levels: number[]) =>
+    ipcRenderer.invoke("saydone:update-waveform", levels),
   resolveConfirm: (id: string, approved: boolean) =>
     ipcRenderer.invoke("saydone:resolve-confirm", id, approved),
   setOrbitState: (state: OrbitState) =>

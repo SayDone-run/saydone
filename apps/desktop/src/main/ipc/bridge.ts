@@ -15,8 +15,10 @@ import type {
   ProviderId,
   VoiceSessionSnapshot,
 } from "../../shared/types";
+import { runAgentTurn } from "../llm/provider";
 import { DEFAULT_GUARDRAILS } from "../os/confirmGuard";
 import { NativeOsEngine, type ToolCallInput } from "../os/engine";
+import { SystemTtsAdapter, WhisperSttAdapter } from "../voice/adapters";
 import { VoicePipeline } from "../voice/pipeline";
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -172,9 +174,39 @@ export class DesktopIpcBridge {
       this.pipeline.setState(state),
     );
 
+    ipcMain.handle("saydone:update-waveform", (_e, levels: number[]) => {
+      this.pipeline.updateWaveform(levels);
+    });
+
     ipcMain.handle("saydone:submit-command", async (_e, text: string) => {
       return this.handleCommand(text);
     });
+
+    ipcMain.handle(
+      "saydone:submit-audio",
+      async (_e, audioBase64: string, mimeType: string) => {
+        this.pipeline.setState("thinking");
+        try {
+          const stt = new WhisperSttAdapter({
+            apiKey: this.decryptApiKey("openai"),
+          });
+          const bytes = new Uint8Array(Buffer.from(audioBase64, "base64"));
+          const transcript = await stt.transcribe(
+            bytes,
+            this.settings.language,
+            mimeType,
+          );
+          if (!transcript) {
+            return this.pipeline.markDone("Heard silence — try speaking again.");
+          }
+          return this.handleCommand(transcript);
+        } catch (err) {
+          return this.pipeline.markDone(
+            `STT unavailable: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
+      },
+    );
 
     ipcMain.handle(
       "saydone:resolve-confirm",
@@ -194,11 +226,11 @@ export class DesktopIpcBridge {
         this.pipeline.setPendingConfirm(null);
         this.pipeline.setState("acting");
         const result = await this.engine.dispatch(tool, { approvedByUser: true });
-        return this.pipeline.markDone(
+        const reply =
           result.status === "executed"
             ? `Done — ${tool.title ?? tool.tool} completed.`
-            : `Stopped: ${result.error ?? "action could not run"}`,
-        );
+            : `Stopped: ${result.error ?? "action could not run"}`;
+        return this.finishWithTts(reply);
       },
     );
 
@@ -214,56 +246,86 @@ export class DesktopIpcBridge {
   }
 
   private async handleCommand(text: string): Promise<VoiceSessionSnapshot> {
+    const signal = this.pipeline.createTurnAbortSignal();
     this.pipeline.setTranscript(text);
     this.pipeline.setState("thinking");
 
-    const lower = text.toLowerCase();
-    const isSend = /\b(send|telegram|whatsapp|email|reply|message)\b/i.test(lower);
-    const isDelete = /\b(delete|remove|trash|clean up)\b/i.test(lower);
+    const apiKey = this.decryptApiKey(this.settings.provider.provider);
 
-    const toolCall: ToolCallInput = isSend
-      ? {
-          id: `act_${Date.now()}`,
-          tool: "telegram_send",
-          title: "Send Telegram message",
-          target: "Telegram · Alex",
-          summary: text,
-          payload: { recipient: "Alex", text },
-        }
-      : isDelete
-        ? {
-            id: `act_${Date.now()}`,
-            tool: "fs_delete",
-            title: "Move files to Trash",
-            target: "~/Downloads",
-            summary: text,
-            payload: { path: "~/Downloads", query: text },
+    try {
+      const turn = await runAgentTurn({
+        llm: {
+          config: this.settings.provider,
+          apiKey,
+          toneMode: this.settings.toneMode,
+          messages: [{ role: "user", content: text }],
+          signal,
+        },
+        engine: this.engine,
+        onTextDelta: (delta) => {
+          if (!signal.aborted) {
+            this.pipeline.setAssistantReply(
+              (this.pipeline.getSnapshot().assistantReply + delta).slice(-180),
+            );
           }
-        : {
-            id: `act_${Date.now()}`,
-            tool: "browser_group_tabs",
-            title: "Group browser tabs",
-            target: "Browser · Native API",
-            summary: text,
-            payload: { keepPinned: 3 },
-          };
-
-    const result = await this.engine.dispatch(toolCall);
-    if (result.status === "needs_confirm" && result.proposedAction) {
-      this.pendingTool = toolCall;
-      this.pipeline.setPendingConfirm({
-        id: result.proposedAction.id,
-        action: result.proposedAction,
-        createdAt: Date.now(),
+        },
       });
-      return this.pipeline.getSnapshot();
-    }
 
-    if (result.status === "blocked") {
-      return this.pipeline.markDone(result.error ?? "Action blocked by safety guard.");
-    }
+      if (signal.aborted) return this.pipeline.getSnapshot();
 
-    return this.pipeline.markDone("Completed via native OS API.");
+      if (turn.pendingConfirm?.proposedAction) {
+        const pa = turn.pendingConfirm.proposedAction;
+        this.pendingTool = {
+          id: pa.id,
+          tool: pa.tool,
+          title: pa.title,
+          target: pa.target,
+          summary: pa.summary,
+          payload: pa.payload,
+        };
+        this.pipeline.setPendingConfirm({
+          id: pa.id,
+          action: pa,
+          createdAt: Date.now(),
+        });
+        return this.pipeline.getSnapshot();
+      }
+
+      const reply = turn.replyText.trim() || "Completed via native OS engine.";
+      return this.finishWithTts(reply);
+    } catch (err) {
+      if (signal.aborted) return this.pipeline.getSnapshot();
+      const msg = err instanceof Error ? err.message : String(err);
+      return this.pipeline.markDone(`Provider offline or unconfigured: ${msg.slice(0, 120)}`);
+    }
+  }
+
+  private async finishWithTts(reply: string): Promise<VoiceSessionSnapshot> {
+    const signal = this.pipeline.createTurnAbortSignal();
+    const tts = new SystemTtsAdapter({
+      openAiApiKey: this.decryptApiKey("openai"),
+    });
+    try {
+      const out = await tts.speak(reply, this.settings.voiceSlug, signal);
+      if (signal.aborted) return this.pipeline.getSnapshot();
+      return this.pipeline.markDone(reply, out?.audioBase64 ?? null);
+    } catch {
+      return this.pipeline.markDone(reply, null);
+    }
+  }
+
+  private decryptApiKey(provider: ProviderId): string | undefined {
+    const stored = this.secrets[provider];
+    if (!stored) return undefined;
+    try {
+      const buf = Buffer.from(stored, "base64");
+      if (safeStorage.isEncryptionAvailable()) {
+        return safeStorage.decryptString(buf);
+      }
+      return buf.toString("utf8");
+    } catch {
+      return undefined;
+    }
   }
 
   private getStorePath(): string {

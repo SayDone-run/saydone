@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_GUARDRAILS,
   evaluateActionRisk,
+  validateSafeFsPath,
 } from "../src/main/os/confirmGuard";
 
 describe("Tier 4 Confirm Policy Guard", () => {
@@ -12,6 +13,20 @@ describe("Tier 4 Confirm Policy Guard", () => {
     });
     expect(res.hardBlocked).toBe(true);
     expect(res.risk).toBe("critical");
+  });
+
+  it("hard-blocks path traversal and protected OS system paths", () => {
+    expect(validateSafeFsPath("../../etc/passwd").ok).toBe(false);
+    expect(validateSafeFsPath("/etc/hosts").ok).toBe(false);
+    expect(validateSafeFsPath("/").ok).toBe(false);
+    expect(validateSafeFsPath("C:\\Windows\\System32").ok).toBe(false);
+
+    const blocked = evaluateActionRisk({
+      tool: "fs_organize",
+      payload: { path: "/etc" },
+    });
+    expect(blocked.hardBlocked).toBe(true);
+    expect(blocked.risk).toBe("critical");
   });
 
   it("forces Confirm for external message sends", () => {
@@ -26,11 +41,13 @@ describe("Tier 4 Confirm Policy Guard", () => {
     expect(res.risk).toBe("high");
   });
 
-  it("forces Confirm for file deletions", () => {
+  it("forces Confirm for file deletions in safe user paths", () => {
     const res = evaluateActionRisk({
       tool: "fs_delete",
       target: "~/Downloads/old.zip",
+      payload: { path: "~/Downloads/old.zip" },
     });
+    expect(res.hardBlocked).toBe(false);
     expect(res.requiresConfirm).toBe(true);
     expect(res.category).toBe("delete");
   });
@@ -49,6 +66,7 @@ describe("Tier 4 Confirm Policy Guard", () => {
       {
         tool: "fs_list",
         target: "~/Downloads",
+        payload: { path: "~/Downloads" },
       },
       DEFAULT_GUARDRAILS,
     );

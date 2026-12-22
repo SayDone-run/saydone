@@ -94,6 +94,7 @@ export interface VoiceSessionSnapshot {
   bargeInLatencyMs: number;
   activeTier: ActionTier | null;
   pendingConfirm: ConfirmRequest | null;
+  ttsAudioBase64?: string | null;
 }
 
 export interface SayDoneBridge {
@@ -107,6 +108,8 @@ export interface SayDoneBridge {
   stopListening(): Promise<VoiceSessionSnapshot>;
   triggerBargeIn(): Promise<VoiceSessionSnapshot>;
   submitTextCommand(text: string): Promise<VoiceSessionSnapshot>;
+  submitAudio(audioBase64: string, mimeType: string): Promise<VoiceSessionSnapshot>;
+  updateWaveform(levels: number[]): Promise<void>;
   resolveConfirm(id: string, approved: boolean): Promise<VoiceSessionSnapshot>;
   setOrbitState(state: OrbitState): Promise<VoiceSessionSnapshot>;
   resizeWindow(width: number, height: number): Promise<void>;

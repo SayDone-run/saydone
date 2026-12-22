@@ -1,9 +1,11 @@
 import type { ProviderConfig, ProviderId, ToneMode } from "../../shared/types";
 import { TONE_MODES } from "../../shared/voices";
+import type { ExecutionResult, NativeOsEngine } from "../os/engine";
 
 export interface ChatMessage {
-  role: "system" | "user" | "assistant";
+  role: "system" | "user" | "assistant" | "tool";
   content: string;
+  tool_call_id?: string;
 }
 
 export interface ToolDefinition {
@@ -12,13 +14,15 @@ export interface ToolDefinition {
   parameters: Record<string, unknown>;
 }
 
+export interface ParsedToolCall {
+  id: string;
+  name: string;
+  arguments: Record<string, unknown>;
+}
+
 export interface LlmStreamChunk {
   deltaText?: string;
-  toolCall?: {
-    id: string;
-    name: string;
-    arguments: Record<string, unknown>;
-  };
+  toolCall?: ParsedToolCall;
   done?: boolean;
 }
 
@@ -38,6 +42,81 @@ export interface PreparedHttpRequest {
   body: Record<string, unknown>;
 }
 
+export const DEFAULT_OS_TOOLS: ToolDefinition[] = [
+  {
+    name: "app_focus",
+    description: "Focus or launch a native desktop application by name.",
+    parameters: {
+      type: "object",
+      properties: { app: { type: "string" } },
+      required: ["app"],
+    },
+  },
+  {
+    name: "url_open",
+    description: "Open an http/https URL in the default desktop browser.",
+    parameters: {
+      type: "object",
+      properties: { url: { type: "string" } },
+      required: ["url"],
+    },
+  },
+  {
+    name: "fs_list",
+    description: "List files and folders inside a safe directory.",
+    parameters: {
+      type: "object",
+      properties: { path: { type: "string" } },
+      required: ["path"],
+    },
+  },
+  {
+    name: "fs_search",
+    description: "Search for files by name inside a directory.",
+    parameters: {
+      type: "object",
+      properties: { path: { type: "string" }, query: { type: "string" } },
+      required: ["path", "query"],
+    },
+  },
+  {
+    name: "fs_organize",
+    description: "Organize loose files in a folder into Documents/Images/Archives/Code subfolders.",
+    parameters: {
+      type: "object",
+      properties: { path: { type: "string" }, dryRun: { type: "boolean" } },
+      required: ["path"],
+    },
+  },
+  {
+    name: "telegram_send",
+    description: "Propose sending a Telegram message (always gated by Confirm).",
+    parameters: {
+      type: "object",
+      properties: { recipient: { type: "string" }, message: { type: "string" } },
+      required: ["recipient", "message"],
+    },
+  },
+  {
+    name: "fs_delete",
+    description: "Propose deleting a file (always gated by Confirm).",
+    parameters: {
+      type: "object",
+      properties: { path: { type: "string" } },
+      required: ["path"],
+    },
+  },
+  {
+    name: "screen_vision_inspect",
+    description: "Capture the desktop screen and analyze UI elements when no native OS API exists.",
+    parameters: {
+      type: "object",
+      properties: { prompt: { type: "string" } },
+      required: ["prompt"],
+    },
+  },
+];
+
 const DEFAULT_ENDPOINTS: Record<ProviderId, string> = {
   ollama: "http://127.0.0.1:11434/api/chat",
   xai: "https://api.x.ai/v1/chat/completions",
@@ -49,7 +128,7 @@ const DEFAULT_ENDPOINTS: Record<ProviderId, string> = {
 export function buildSystemPrompt(toneMode: ToneMode): string {
   const mode = TONE_MODES.find((t) => t.id === toneMode) ?? TONE_MODES[0];
   return [
-    "You are SayDone, a native voice OS assistant for macOS and Windows.",
+    "You are SayDone, a native voice OS assistant for macOS, Windows, and Linux.",
     "Prefer Tier 1 native OS APIs and Tier 2 filesystem/browser tools before falling back to Tier 3 Smart Screen Vision.",
     "Never execute external sends, file deletions, payments, or destructive shell commands without invoking the Confirm safety gate.",
     `Tone mode (${mode.label}): ${mode.systemPrompt}`,
@@ -119,7 +198,6 @@ export function buildProviderRequest(options: LlmRequestOptions): PreparedHttpRe
     };
   }
 
-  // OpenAI-compatible: xAI Grok, OpenAI, OpenRouter
   if (!apiKey) {
     throw new Error(`${config.provider.toUpperCase()} API key is required (BYOK).`);
   }
@@ -156,9 +234,24 @@ export function buildProviderRequest(options: LlmRequestOptions): PreparedHttpRe
   };
 }
 
+function safeParseArgs(raw: unknown): Record<string, unknown> {
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    return raw as Record<string, unknown>;
+  }
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
 /**
- * Streams response chunks from the configured LLM provider with AbortSignal support
- * so <150ms voice barge-in cancels in-flight inference immediately.
+ * Streams response text and tool calls from the configured LLM provider with
+ * AbortSignal support so <150ms voice barge-in cancels in-flight inference immediately.
  */
 export async function* streamCompletion(
   options: LlmRequestOptions,
@@ -187,6 +280,9 @@ export async function* streamCompletion(
   const decoder = new TextDecoder();
   let buffer = "";
 
+  // Accumulate OpenAI-compatible incremental tool call chunks by index
+  const pendingOpenAiTools = new Map<number, { id: string; name: string; argsRaw: string }>();
+
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
@@ -200,11 +296,28 @@ export async function* streamCompletion(
 
       if (options.config.provider === "ollama") {
         const parsed = JSON.parse(line) as {
-          message?: { content?: string };
+          message?: {
+            content?: string;
+            tool_calls?: Array<{ function?: { name?: string; arguments?: unknown } }>;
+          };
           done?: boolean;
         };
         if (parsed.message?.content) {
           yield { deltaText: parsed.message.content };
+        }
+        if (parsed.message?.tool_calls) {
+          for (let idx = 0; idx < parsed.message.tool_calls.length; idx++) {
+            const fn = parsed.message.tool_calls[idx]?.function;
+            if (fn?.name) {
+              yield {
+                toolCall: {
+                  id: `ollama_tc_${Date.now()}_${idx}`,
+                  name: fn.name,
+                  arguments: safeParseArgs(fn.arguments),
+                },
+              };
+            }
+          }
         }
         if (parsed.done) {
           yield { done: true };
@@ -216,6 +329,17 @@ export async function* streamCompletion(
       if (!line.startsWith("data:")) continue;
       const data = line.slice(5).trim();
       if (data === "[DONE]") {
+        for (const tc of pendingOpenAiTools.values()) {
+          if (tc.name) {
+            yield {
+              toolCall: {
+                id: tc.id || `tc_${Date.now()}`,
+                name: tc.name,
+                arguments: safeParseArgs(tc.argsRaw),
+              },
+            };
+          }
+        }
         yield { done: true };
         return;
       }
@@ -224,15 +348,110 @@ export async function* streamCompletion(
       if (options.config.provider === "anthropic") {
         const delta = parsed.delta as { text?: string } | undefined;
         if (delta?.text) yield { deltaText: delta.text };
+        const block = parsed.content_block as
+          | { type?: string; id?: string; name?: string; input?: unknown }
+          | undefined;
+        if (block?.type === "tool_use" && block.name) {
+          yield {
+            toolCall: {
+              id: block.id ?? `ant_tc_${Date.now()}`,
+              name: block.name,
+              arguments: safeParseArgs(block.input),
+            },
+          };
+        }
       } else {
         const choices = parsed.choices as
-          | Array<{ delta?: { content?: string } }>
+          | Array<{
+              delta?: {
+                content?: string;
+                tool_calls?: Array<{
+                  index?: number;
+                  id?: string;
+                  function?: { name?: string; arguments?: string };
+                }>;
+              };
+            }>
           | undefined;
-        const deltaText = choices?.[0]?.delta?.content;
-        if (deltaText) yield { deltaText };
+        const delta = choices?.[0]?.delta;
+        if (delta?.content) yield { deltaText: delta.content };
+        if (delta?.tool_calls) {
+          for (const tc of delta.tool_calls) {
+            const idx = tc.index ?? 0;
+            const prev = pendingOpenAiTools.get(idx) ?? { id: "", name: "", argsRaw: "" };
+            pendingOpenAiTools.set(idx, {
+              id: tc.id ?? prev.id,
+              name: tc.function?.name ?? prev.name,
+              argsRaw: prev.argsRaw + (tc.function?.arguments ?? ""),
+            });
+          }
+        }
       }
     }
   }
 
+  for (const tc of pendingOpenAiTools.values()) {
+    if (tc.name) {
+      yield {
+        toolCall: {
+          id: tc.id || `tc_${Date.now()}`,
+          name: tc.name,
+          arguments: safeParseArgs(tc.argsRaw),
+        },
+      };
+    }
+  }
   yield { done: true };
+}
+
+export interface AgentTurnResult {
+  replyText: string;
+  toolResults: ExecutionResult[];
+  pendingConfirm?: ExecutionResult;
+}
+
+/**
+ * Runs a real streaming LLM turn with NativeOsEngine tool execution.
+ * Safe Tier 1/2/3 tools execute immediately and feed back; Tier 4 Confirm actions
+ * pause cleanly and return pendingConfirm for the HUD Confirm card.
+ */
+export async function runAgentTurn(options: {
+  llm: Omit<LlmRequestOptions, "tools">;
+  engine: NativeOsEngine;
+  tools?: ToolDefinition[];
+  onTextDelta?: (chunk: string) => void;
+}): Promise<AgentTurnResult> {
+  let replyText = "";
+  const toolCalls: ParsedToolCall[] = [];
+
+  for await (const chunk of streamCompletion({
+    ...options.llm,
+    tools: options.tools ?? DEFAULT_OS_TOOLS,
+  })) {
+    if (chunk.deltaText) {
+      replyText += chunk.deltaText;
+      options.onTextDelta?.(chunk.deltaText);
+    }
+    if (chunk.toolCall) {
+      toolCalls.push(chunk.toolCall);
+    }
+  }
+
+  const toolResults: ExecutionResult[] = [];
+  for (const tc of toolCalls) {
+    const res = await options.engine.dispatch({
+      id: tc.id,
+      tool: tc.name,
+      title: `Run ${tc.name}`,
+      target: String(tc.arguments.recipient ?? tc.arguments.app ?? tc.arguments.path ?? "Desktop OS"),
+      summary: replyText || `Execute ${tc.name}`,
+      payload: tc.arguments,
+    });
+    toolResults.push(res);
+    if (res.status === "needs_confirm") {
+      return { replyText, toolResults, pendingConfirm: res };
+    }
+  }
+
+  return { replyText, toolResults };
 }

@@ -1,4 +1,4 @@
-name: Build SayDone Desktop (macOS & Windows)
+name: Build SayDone Desktop (macOS, Windows & Linux)
 
 on:
   workflow_dispatch:
@@ -19,6 +19,8 @@ jobs:
             platform: mac
           - os: windows-latest
             platform: win
+          - os: ubuntu-latest
+            platform: linux
 
     runs-on: ${{ matrix.os }}
 
@@ -55,7 +57,10 @@ jobs:
           path: |
             apps/desktop/release/*.dmg
             apps/desktop/release/*.exe
+            apps/desktop/release/*.AppImage
+            apps/desktop/release/*.deb
             apps/desktop/release/*.blockmap
+          if-no-files-found: error
 
   release:
     needs: build

@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   buildProviderRequest,
   buildSystemPrompt,
+  runAgentTurn,
   streamCompletion,
 } from "../src/main/llm/provider";
+import { NativeOsEngine } from "../src/main/os/engine";
 
-describe("Unified LLM Provider (Ollama + BYOK)", () => {
+describe("Unified LLM Provider (Ollama + BYOK) & Tool Loop", () => {
   it("builds local Ollama request without requiring an API key", () => {
     const req = buildProviderRequest({
       config: {
@@ -87,5 +89,45 @@ describe("Unified LLM Provider (Ollama + BYOK)", () => {
 
     expect(chunks.join("")).toBe("Grouped 3 tabs.");
     expect(buildSystemPrompt("polite")).toContain("Polite");
+  });
+
+  it("runs real agent tool loop and pauses at Tier 4 Confirm for telegram_send", async () => {
+    const encoder = new TextEncoder();
+    const sse = [
+      "data: " + JSON.stringify({ choices: [{ delta: { content: "Drafting Telegram reply..." } }] }),
+      "data: " + JSON.stringify({ choices: [{ delta: { tool_calls: [{ index: 0, id: "call_1", function: { name: "telegram_send", arguments: '{"recipient":"Alex",' } }] } }] }),
+      "data: " + JSON.stringify({ choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: '"message":"On my way"}' } }] } }] }),
+      "data: [DONE]",
+    ].join("\n") + "\n";
+
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode(sse));
+        controller.close();
+      },
+    });
+
+    const mockFetch = async () =>
+      new Response(stream, { status: 200 }) as unknown as Response;
+
+    const engine = new NativeOsEngine({ platform: "linux" });
+    const turn = await runAgentTurn({
+      llm: {
+        config: { provider: "xai", model: "grok-3-mini", hasStoredKey: true },
+        apiKey: "xai-key",
+        toneMode: "direct",
+        messages: [{ role: "user", content: "Text Alex on Telegram" }],
+        fetchImpl: mockFetch as typeof fetch,
+      },
+      engine,
+    });
+
+    expect(turn.replyText).toBe("Drafting Telegram reply...");
+    expect(turn.pendingConfirm?.status).toBe("needs_confirm");
+    expect(turn.pendingConfirm?.proposedAction?.tool).toBe("telegram_send");
+    expect(turn.pendingConfirm?.proposedAction?.payload).toEqual({
+      recipient: "Alex",
+      message: "On my way",
+    });
   });
 });

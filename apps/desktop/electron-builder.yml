@@ -2,11 +2,13 @@ appId: run.saydone.desktop
 productName: SayDone
 copyright: Copyright © 2026 SayDone Contributors
 directories:
+  buildResources: build
   output: release
 files:
   - dist/**/*
   - package.json
 mac:
+  icon: build/icon.png
   category: public.app-category.productivity
   target:
     - target: dmg
@@ -23,6 +25,7 @@ dmg:
   title: SayDone v0.1
   artifactName: SayDone-${version}-${arch}.dmg
 win:
+  icon: build/icon.png
   target:
     - target: nsis
       arch:
@@ -33,3 +36,18 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
+linux:
+  icon: build/icon.png
+  category: Utility
+  maintainer: SayDone <saydonerun@gmail.com>
+  vendor: SayDone
+  synopsis: Open-source desktop voice OS layer
+  description: SayDone desktop voice OS layer with living Orbit Core, instant barge-in, 4-tier native OS execution, and Confirm safety cards.
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64
+  artifactName: SayDone-${version}-${arch}.${ext}

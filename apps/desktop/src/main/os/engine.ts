@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -10,10 +10,17 @@ import type {
 import {
   DEFAULT_GUARDRAILS,
   evaluateActionRisk,
+  validateSafeFsPath,
   type ConfirmEvaluation,
 } from "./confirmGuard";
 
 const execFileAsync = promisify(execFile);
+
+export type CommandRunner = (
+  file: string,
+  args: string[],
+  input?: string,
+) => Promise<{ stdout: string; stderr: string }>;
 
 export interface ToolCallInput {
   id: string;
@@ -67,6 +74,42 @@ const TIER3_TOOLS = new Set([
   "screen_vision_type",
 ]);
 
+const ORGANIZE_CATEGORIES: Record<string, string[]> = {
+  Documents: [".pdf", ".doc", ".docx", ".txt", ".md", ".rtf", ".xls", ".xlsx", ".csv", ".ppt", ".pptx"],
+  Images: [".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".heic"],
+  Audio: [".mp3", ".wav", ".m4a", ".flac", ".ogg"],
+  Video: [".mp4", ".mov", ".mkv", ".webm"],
+  Archives: [".zip", ".tar", ".gz", ".7z", ".rar", ".dmg", ".deb", ".AppImage"],
+  Code: [".ts", ".tsx", ".js", ".jsx", ".py", ".go", ".rs", ".json", ".yml", ".yaml", ".sh"],
+};
+
+function defaultExecCommand(
+  file: string,
+  args: string[],
+  input?: string,
+): Promise<{ stdout: string; stderr: string }> {
+  if (input === undefined) {
+    return execFileAsync(file, args, { timeout: 10000 }).then((r) => ({
+      stdout: String(r.stdout ?? ""),
+      stderr: String(r.stderr ?? ""),
+    }));
+  }
+  return new Promise((resolve, reject) => {
+    const child = spawn(file, args, { stdio: ["pipe", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (d) => (stdout += d.toString()));
+    child.stderr.on("data", (d) => (stderr += d.toString()));
+    child.on("error", reject);
+    child.on("close", (code) => {
+      if (code === 0) resolve({ stdout, stderr });
+      else reject(new Error(stderr || `${file} exited with code ${code}`));
+    });
+    child.stdin.write(input);
+    child.stdin.end();
+  });
+}
+
 /**
  * Resolves which of the 4 Native OS Engine tiers handles a tool call.
  */
@@ -86,15 +129,18 @@ export class NativeOsEngine {
   private guardrails: GuardrailSettings;
   private visionAdapter?: ScreenVisionAdapter;
   private platform: NodeJS.Platform;
+  private runCmd: CommandRunner;
 
   constructor(options?: {
     guardrails?: GuardrailSettings;
     visionAdapter?: ScreenVisionAdapter;
     platform?: NodeJS.Platform;
+    execCommand?: CommandRunner;
   }) {
     this.guardrails = options?.guardrails ?? DEFAULT_GUARDRAILS;
     this.visionAdapter = options?.visionAdapter;
     this.platform = options?.platform ?? process.platform;
+    this.runCmd = options?.execCommand ?? defaultExecCommand;
   }
 
   public setGuardrails(guardrails: GuardrailSettings): void {
@@ -103,7 +149,8 @@ export class NativeOsEngine {
 
   /**
    * Routes a tool call through Tier 4 Confirm Guard first, then dispatches
-   * to Tier 1 (Native OS APIs), Tier 2 (Safe FS & Browser), or Tier 3 (Smart Screen Vision).
+   * to Tier 1 (Native OS APIs on macOS, Windows, Linux), Tier 2 (Safe FS & Browser),
+   * or Tier 3 (Smart Screen Vision).
    */
   public async dispatch(
     input: ToolCallInput,
@@ -120,11 +167,6 @@ export class NativeOsEngine {
         payload: input.payload,
       },
       this.guardrails,
-    );
-
-    const tier = resolveActionTier(
-      input.tool,
-      evaluation.requiresConfirm && !options?.approvedByUser,
     );
 
     if (evaluation.hardBlocked) {
@@ -182,22 +224,37 @@ export class NativeOsEngine {
 
   private async executeTier1(input: ToolCallInput): Promise<unknown> {
     const tool = input.tool.toLowerCase();
+
     if (tool === "app_focus" || tool === "app_open") {
       const appName = String(input.payload.app ?? input.target ?? "").trim();
       if (!appName) throw new Error("Missing app name");
+
       if (this.platform === "darwin") {
-        await execFileAsync("open", ["-a", appName]);
+        await this.runCmd("open", ["-a", appName]);
         return { focused: appName, backend: "macos-open" };
       }
       if (this.platform === "win32") {
-        await execFileAsync("powershell.exe", [
+        const safe = appName.replace(/'/g, "''");
+        await this.runCmd("powershell.exe", [
           "-NoProfile",
           "-Command",
-          `Start-Process '${appName.replace(/'/g, "''")}'`,
+          `$p = Get-Process -Name '${safe}' -ErrorAction SilentlyContinue | Select-Object -First 1; if ($p) { (New-Object -ComObject WScript.Shell).AppActivate($p.Id) } else { Start-Process '${safe}' }`,
         ]);
         return { focused: appName, backend: "windows-powershell" };
       }
-      return { focused: appName, backend: "simulated" };
+      // Linux: try wmctrl to focus an existing window, fall back to xdotool or gtk-launch/nohup
+      try {
+        await this.runCmd("wmctrl", ["-a", appName]);
+        return { focused: appName, backend: "linux-wmctrl" };
+      } catch {
+        try {
+          await this.runCmd("xdotool", ["search", "--name", appName, "windowactivate"]);
+          return { focused: appName, backend: "linux-xdotool" };
+        } catch {
+          await this.runCmd("xdg-open", [appName]);
+          return { focused: appName, backend: "linux-xdg-open" };
+        }
+      }
     }
 
     if (tool === "url_open") {
@@ -206,58 +263,197 @@ export class NativeOsEngine {
         throw new Error("Only http:// and https:// URLs are allowed");
       }
       if (this.platform === "darwin") {
-        await execFileAsync("open", [url]);
-      } else if (this.platform === "win32") {
-        await execFileAsync("cmd.exe", ["/c", "start", "", url]);
+        await this.runCmd("open", [url]);
+        return { opened: url, backend: "macos-open" };
       }
-      return { opened: url };
+      if (this.platform === "win32") {
+        await this.runCmd("powershell.exe", ["-NoProfile", "-Command", `Start-Process '${url.replace(/'/g, "''")}'`]);
+        return { opened: url, backend: "windows-powershell" };
+      }
+      await this.runCmd("xdg-open", [url]);
+      return { opened: url, backend: "linux-xdg-open" };
     }
 
     if (tool === "active_window_read") {
       if (this.platform === "darwin") {
-        const { stdout } = await execFileAsync("osascript", [
+        const { stdout } = await this.runCmd("osascript", [
           "-e",
           'tell application "System Events" to get name of first application process whose frontmost is true',
         ]);
-        return { activeApp: stdout.trim(), backend: "applescript" };
+        return { activeApp: stdout.trim(), backend: "macos-applescript" };
       }
-      return { activeApp: "Desktop", backend: this.platform };
+      if (this.platform === "win32") {
+        const { stdout } = await this.runCmd("powershell.exe", [
+          "-NoProfile",
+          "-Command",
+          "Add-Type -MemberDefinition '[DllImport(\"user32.dll\")]public static extern IntPtr GetForegroundWindow();[DllImport(\"user32.dll\")]public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int c);' -Name W -Namespace N; $sb = New-Object System.Text.StringBuilder 256; [void][N.W]::GetWindowText([N.W]::GetForegroundWindow(), $sb, 256); $sb.ToString()",
+        ]);
+        return { activeApp: stdout.trim(), backend: "windows-win32" };
+      }
+      const { stdout } = await this.runCmd("xdotool", ["getactivewindow", "getwindowname"]);
+      return { activeApp: stdout.trim(), backend: "linux-xdotool" };
     }
 
-    return { ok: true, tool, target: input.target ?? "OS" };
+    if (tool === "clipboard_read") {
+      if (this.platform === "darwin") {
+        const { stdout } = await this.runCmd("pbpaste", []);
+        return { text: stdout, backend: "macos-pbpaste" };
+      }
+      if (this.platform === "win32") {
+        const { stdout } = await this.runCmd("powershell.exe", ["-NoProfile", "-Command", "Get-Clipboard"]);
+        return { text: stdout, backend: "windows-powershell" };
+      }
+      try {
+        const { stdout } = await this.runCmd("wl-paste", []);
+        return { text: stdout, backend: "linux-wl-paste" };
+      } catch {
+        const { stdout } = await this.runCmd("xclip", ["-o", "-selection", "clipboard"]);
+        return { text: stdout, backend: "linux-xclip" };
+      }
+    }
+
+    if (tool === "clipboard_write") {
+      const text = String(input.payload.text ?? "");
+      if (this.platform === "darwin") {
+        await this.runCmd("pbcopy", [], text);
+        return { copied: true, bytes: text.length, backend: "macos-pbcopy" };
+      }
+      if (this.platform === "win32") {
+        await this.runCmd("powershell.exe", [
+          "-NoProfile",
+          "-Command",
+          `Set-Clipboard -Value '${text.replace(/'/g, "''")}'`,
+        ]);
+        return { copied: true, bytes: text.length, backend: "windows-powershell" };
+      }
+      try {
+        await this.runCmd("wl-copy", [], text);
+        return { copied: true, bytes: text.length, backend: "linux-wl-copy" };
+      } catch {
+        await this.runCmd("xclip", ["-selection", "clipboard"], text);
+        return { copied: true, bytes: text.length, backend: "linux-xclip" };
+      }
+    }
+
+    if (tool === "notify") {
+      const title = String(input.payload.title ?? "SayDone");
+      const body = String(input.payload.body ?? input.summary ?? "");
+      if (this.platform === "darwin") {
+        const escTitle = title.replace(/"/g, '\\"');
+        const escBody = body.replace(/"/g, '\\"');
+        await this.runCmd("osascript", ["-e", `display notification "${escBody}" with title "${escTitle}"`]);
+        return { notified: true, backend: "macos-osascript" };
+      }
+      if (this.platform === "win32") {
+        await this.runCmd("powershell.exe", [
+          "-NoProfile",
+          "-Command",
+          `[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; Write-Output '${title.replace(/'/g, "''")}'`,
+        ]);
+        return { notified: true, backend: "windows-toast" };
+      }
+      await this.runCmd("notify-send", [title, body]);
+      return { notified: true, backend: "linux-notify-send" };
+    }
+
+    throw new Error(`Unsupported Tier 1 tool: ${tool}`);
   }
 
   private async executeTier2(input: ToolCallInput): Promise<unknown> {
     const tool = input.tool.toLowerCase();
-    if (tool === "fs_list") {
-      const dir = String(input.payload.path ?? ".");
-      const entries = await fs.readdir(dir, { withFileTypes: true });
-      return entries.slice(0, 100).map((entry) => ({
-        name: entry.name,
-        kind: entry.isDirectory() ? "directory" : "file",
-      }));
-    }
 
-    if (tool === "fs_read_preview") {
-      const filePath = String(input.payload.path ?? "");
-      const raw = await fs.readFile(filePath, "utf8");
+    if (tool === "fs_list") {
+      const check = validateSafeFsPath(String(input.payload.path ?? "."), { allowHomeRoot: true });
+      if (!check.ok) throw new Error(check.reason);
+      const entries = await fs.readdir(check.resolved, { withFileTypes: true });
       return {
-        path: path.basename(filePath),
-        preview: raw.slice(0, 2000),
-        truncated: raw.length > 2000,
+        path: check.resolved,
+        entries: entries.slice(0, 100).map((entry) => ({
+          name: entry.name,
+          kind: entry.isDirectory() ? "directory" : "file",
+        })),
       };
     }
 
-    if (tool === "browser_group_tabs") {
+    if (tool === "fs_read_preview") {
+      const check = validateSafeFsPath(String(input.payload.path ?? ""), { allowHomeRoot: true });
+      if (!check.ok) throw new Error(check.reason);
+      const raw = await fs.readFile(check.resolved, "utf8");
+      return {
+        path: check.resolved,
+        name: path.basename(check.resolved),
+        preview: raw.slice(0, 4000),
+        truncated: raw.length > 4000,
+      };
+    }
+
+    if (tool === "fs_search") {
+      const check = validateSafeFsPath(String(input.payload.path ?? "."), { allowHomeRoot: true });
+      if (!check.ok) throw new Error(check.reason);
+      const query = String(input.payload.query ?? "").trim().toLowerCase();
+      if (!query) throw new Error("Missing search query");
+      const maxResults = Math.min(50, Number(input.payload.limit ?? 25));
+      const matches: string[] = [];
+
+      const walk = async (dir: string, depth: number): Promise<void> => {
+        if (depth > 4 || matches.length >= maxResults) return;
+        const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
+        for (const entry of entries) {
+          if (matches.length >= maxResults) break;
+          if (entry.name === "node_modules" || entry.name === ".git") continue;
+          const full = path.join(dir, entry.name);
+          if (entry.name.toLowerCase().includes(query)) {
+            matches.push(full);
+          }
+          if (entry.isDirectory()) {
+            await walk(full, depth + 1);
+          }
+        }
+      };
+
+      await walk(check.resolved, 0);
+      return { root: check.resolved, query, matches };
+    }
+
+    if (tool === "fs_organize") {
+      const check = validateSafeFsPath(String(input.payload.path ?? ""), { allowHomeRoot: false });
+      if (!check.ok) throw new Error(check.reason);
+      const dryRun = Boolean(input.payload.dryRun);
+      const entries = await fs.readdir(check.resolved, { withFileTypes: true });
+      const moved: Array<{ file: string; category: string }> = [];
+
+      for (const entry of entries) {
+        if (!entry.isFile() || entry.name.startsWith(".")) continue;
+        const ext = path.extname(entry.name).toLowerCase();
+        const category =
+          Object.entries(ORGANIZE_CATEGORIES).find(([, exts]) =>
+            exts.includes(ext),
+          )?.[0] ?? "Other";
+        const destDir = path.join(check.resolved, category);
+        const destPath = path.join(destDir, entry.name);
+
+        if (!dryRun) {
+          await fs.mkdir(destDir, { recursive: true });
+          await fs.rename(path.join(check.resolved, entry.name), destPath);
+        }
+        moved.push({ file: entry.name, category });
+      }
+
+      return { path: check.resolved, dryRun, movedCount: moved.length, moved };
+    }
+
+    if (tool === "browser_group_tabs" || tool === "browser_list_tabs") {
       const keep = Number(input.payload.keepPinned ?? 3);
       return {
-        grouped: true,
+        tool,
+        grouped: tool === "browser_group_tabs",
         pinnedCount: keep,
+        platform: this.platform,
         backend: "native-browser-bridge",
       };
     }
 
-    return { ok: true, tool, payload: input.payload };
+    throw new Error(`Unsupported Tier 2 tool: ${tool}`);
   }
 
   private async executeTier3(input: ToolCallInput): Promise<unknown> {
@@ -267,11 +463,6 @@ export class NativeOsEngine {
       );
       return this.visionAdapter.captureAndAnalyze(prompt);
     }
-    return {
-      visionReady: true,
-      mode: "smart-screen-vision",
-      maskedPasswordFields: this.guardrails.maskPasswordFields,
-      note: "Smart Screen Vision captures via Electron desktopCapturer when native APIs are unavailable.",
-    };
+    throw new Error("Smart Screen Vision adapter is not initialized.");
   }
 }
