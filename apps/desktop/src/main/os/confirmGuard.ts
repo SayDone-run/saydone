@@ -7,7 +7,7 @@ export interface ConfirmEvaluation {
   hardBlocked: boolean;
   risk: RiskLevel;
   reason: string;
-  category: "send" | "delete" | "payment" | "form_submit" | "shell_mutate" | "safe";
+  category: "send" | "delete" | "payment" | "form_submit" | "shell_mutate" | "unknown" | "safe";
 }
 
 export interface ActionCandidate {

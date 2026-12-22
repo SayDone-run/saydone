@@ -1,3 +1,4 @@
+import { evaluateClickRisk, evaluateEnterRisk, hotkeyNeedsConfirm, isActionUrl } from "./knownSafe";
 import { execFile, spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -142,10 +143,6 @@ const UNIMPLEMENTED_TOOLS = new Set([
   "transfer_funds",
   "browser_submit_form",
 ]);
-
-const CONFIRM_HOTKEY_PATTERNS: RegExp[] = [
-  /^(?:alt\+f4|ctrl\+q|ctrl\+w|cmd\+q|cmd\+w|ctrl\+return|ctrl\+enter|cmd\+return|cmd\+enter|shift\+delete|delete)$/i,
-];
 
 const TIER2_TOOLS = new Set([
   "fs_list",
@@ -406,6 +403,28 @@ export class NativeOsEngine {
     }
 
     const browserTool = input.tool.trim().toLowerCase();
+    const address = String(input.payload.url ?? "").trim();
+    const fullAddress = /^[a-z]+:/i.test(address) ? address : `https://${address}`;
+    if (browserTool === "browser_navigate" && !options?.approvedByUser && isActionUrl(fullAddress)) {
+      const reason = `Opening "${address}" may send, delete or pay, so it requires explicit human confirmation.`;
+      return {
+        status: "needs_confirm",
+        tier: "tier4_confirm_guard",
+        proposedAction: {
+          id: input.id,
+          tool: input.tool,
+          title: input.title ?? `Confirm opening ${address}`,
+          target: address,
+          summary: reason,
+          payload: input.payload,
+          tier: "tier4_confirm_guard",
+          risk: "high",
+          requiresConfirm: true,
+          reason,
+        },
+        evaluation: { requiresConfirm: true, hardBlocked: false, risk: "high", category: "unknown", reason },
+      };
+    }
     const pressesEnter = browserTool === "browser_type" && Boolean(input.payload.pressEnter);
     if ((browserTool === "browser_click" || pressesEnter) && this.browserEngine) {
       const rawTarget =
@@ -416,7 +435,10 @@ export class NativeOsEngine {
         const meta = pressesEnter
           ? await this.browserEngine.inspectEnter(rawTarget)
           : await this.browserEngine.inspectTarget(rawTarget);
-        const targetEval = meta && evaluateBrowserTargetRisk(meta, this.guardrails);
+        if (meta && "found" in meta && meta.found === false) {
+          return { status: "error", tier: "tier4_confirm_guard", error: `Element not found for target: ${String(rawTarget)}`, evaluation };
+        }
+        const targetEval = meta && evaluateClickRisk(meta, this.guardrails);
         if (targetEval?.hardBlocked) {
           return {
             status: "blocked",
@@ -901,12 +923,16 @@ export class NativeOsEngine {
         );
       }
 
-      // Confirm Guard for send / delete / pay / submit targets
-      const targetEval = evaluateBrowserTargetRisk(
-        {
-          label: resolvedLabel,
-          isPassword: isPasswordFieldDescriptor({ label: resolvedLabel }),
-        },
+      // Known send / delete / pay targets ask, and so does anything SayDone does not recognise.
+      // A right click only opens a menu.
+      const nativeMeta = {
+        label: resolvedLabel,
+        role: matchedEl?.role,
+        texts: matchedEl?.description ? [matchedEl.description] : [],
+        isPassword: isPasswordFieldDescriptor({ label: resolvedLabel }),
+      };
+      const targetEval = (button === "right" ? evaluateBrowserTargetRisk : evaluateClickRisk)(
+        nativeMeta,
         this.guardrails,
       );
       if (targetEval?.hardBlocked) {
@@ -1035,8 +1061,9 @@ export class NativeOsEngine {
         }
       }
 
-      if (pressEnter) {
-        const targetEval = evaluateBrowserTargetRisk({ label: resolvedLabel }, this.guardrails);
+      // A typed line break is an Enter key press in other programs.
+      if (pressEnter || /[\r\n]/.test(text)) {
+        const targetEval = evaluateEnterRisk(matchedEl?.name || name, this.guardrails);
         if (targetEval?.requiresConfirm && !options?.approvedByUser) {
           return {
             __needsConfirm: true as const,
@@ -1139,7 +1166,7 @@ export class NativeOsEngine {
       if (!keys) throw new Error("native_hotkey requires keys (e.g. 'Ctrl+A', 'Return').");
 
       if (
-        CONFIRM_HOTKEY_PATTERNS.some((re) => re.test(keys.replace(/\s+/g, ""))) &&
+        hotkeyNeedsConfirm(keys) &&
         !options?.approvedByUser
       ) {
         return {
@@ -1467,13 +1494,14 @@ export class NativeOsEngine {
       }
 
       const labelForRisk = analysis.targetLabel || target;
-      const targetEval = evaluateBrowserTargetRisk(
-        {
-          label: labelForRisk,
-          isPassword: isPasswordFieldDescriptor({ label: labelForRisk }),
-        },
-        this.guardrails,
-      );
+      const isPassword = isPasswordFieldDescriptor({ label: labelForRisk }) || isPasswordFieldDescriptor({ label: target });
+      const sendsEnter = Boolean(input.payload.pressEnter) || /[\r\n]/.test(String(input.payload.text ?? ""));
+      const visionMeta = { label: labelForRisk, texts: [target], isPassword };
+      const targetEval =
+        tool === "screen_vision_click"
+          ? evaluateClickRisk(visionMeta, this.guardrails)
+          : (evaluateBrowserTargetRisk(visionMeta, this.guardrails) ??
+            (sendsEnter ? evaluateEnterRisk(labelForRisk, this.guardrails) : null));
       if (targetEval?.hardBlocked) {
         throw new Error(targetEval.reason);
       }

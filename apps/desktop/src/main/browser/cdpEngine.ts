@@ -1,3 +1,4 @@
+import { SEARCH_PATTERN, type ClickTargetMeta } from "../os/knownSafe";
 import { isForeignSecretField } from "../os/riskWords";
 import { spawn, type ChildProcess } from "node:child_process";
 import {
@@ -1227,7 +1228,7 @@ export class CdpBrowserEngine {
    * Read-only inspection of a target element (without clicking or typing),
    * used by the Confirm Guard to gate submit/send/delete/purchase actions.
    */
-  public async inspectTarget(target: string | number): Promise<{
+  public async inspectTarget(target: string | number): Promise<ClickTargetMeta & {
     found: boolean;
     selector: string;
     label: string;
@@ -1235,36 +1236,15 @@ export class CdpBrowserEngine {
     type: string;
     isPassword: boolean;
   }> {
-    const numericId =
-      typeof target === "number"
-        ? target
-        : /^\d+$/.test(target.trim())
-          ? Number(target.trim())
-          : null;
-    if (numericId !== null) {
-      const match = this.lastSnapshot.find((e) => e.id === numericId);
-      if (match) {
-        return {
-          found: true,
-          selector: match.selector,
-          label: match.label,
-          tag: match.tag,
-          type: match.type ?? "",
-          isPassword: Boolean(match.isPassword),
-        };
-      }
-    }
-    if (!this.transport) {
-      return {
-        found: false,
-        selector: String(target),
-        label: String(target),
-        tag: "",
-        type: "",
-        isPassword: false,
-      };
-    }
-    const sel = String(target).trim();
+    // A click would connect by itself, so connect first: the check must never be skipped.
+    if (!this.transport) await this.connectOrLaunch().catch(() => undefined);
+    const numericId = typeof target === "number" ? target : /^\d+$/.test(target.trim()) ? Number(target.trim()) : null;
+    const known = numericId === null ? undefined : this.lastSnapshot.find((e) => e.id === numericId);
+    const sel = known?.selector ?? String(target).trim();
+    const missing = { found: false, selector: sel, label: known?.label ?? sel, tag: "", type: "", isPassword: false };
+    if (!this.transport || (numericId !== null && !known)) return missing;
+
+    // Read the page as it is now, and the control that really receives the click.
     const resolved = await this.evaluate<{
       found: boolean;
       tag: string;
@@ -1273,36 +1253,42 @@ export class CdpBrowserEngine {
       id: string;
       autocomplete: string;
       label: string;
+      role: string;
+      href: string;
+      submits: boolean;
+      texts: string[];
     }>(`(() => {
       const found = (${DEEP_QUERY_FN})(${JSON.stringify(sel)});
       if (!found) return { found: false };
-      const el = found.el;
-      const rawLabel = (
-        el.getAttribute('aria-label') ||
-        el.getAttribute('placeholder') ||
-        el.getAttribute('title') ||
-        el.innerText ||
-        el.textContent ||
-        el.getAttribute('value') ||
-        el.getAttribute('name') ||
-        el.id ||
-        el.tagName.toLowerCase()
-      ).replace(/\\s+/g, ' ').trim().slice(0, 80);
+      const hit = found.el;
+      const lab = hit.closest('label');
+      const el = hit.closest('a[href], button, input, textarea, select, summary, option, [role="button"], [role="link"], [role="menuitem"], [role="tab"], [role="option"], [role="checkbox"], [role="radio"], [role="switch"], [contenteditable="true"]')
+        || (lab && lab.control) || hit;
+      const tidy = (t) => String(t || '').replace(/\\s+/g, ' ').trim();
+      const tag = el.tagName.toLowerCase();
+      const button = tag === 'button' || (tag === 'input' && ['button', 'submit', 'reset', 'image'].includes(el.type));
+      const names = [el.getAttribute('aria-label'), el.getAttribute('placeholder'), el.getAttribute('title'),
+        tag === 'select' || tag === 'textarea' ? '' : (el.innerText || el.textContent), button ? el.value || el.getAttribute('alt') : '']
+        .map(tidy).filter(Boolean);
+      const script = el.onclick || el.hasAttribute('onclick') || Array.from(el.attributes).some((a) => /^data-(?:method|confirm|action|turbo-method)$/.test(a.name));
+      const raw = el.getAttribute('href') || '';
       return {
         found: true,
-        tag: el.tagName.toLowerCase(),
+        tag,
         type: (el.getAttribute('type') || '').toLowerCase(),
         name: el.getAttribute('name') || '',
         id: el.id || '',
         autocomplete: el.getAttribute('autocomplete') || '',
-        label: rawLabel,
+        label: (names[0] || el.getAttribute('name') || el.id || tag).slice(0, 80),
+        role: (el.getAttribute('role') || (el.isContentEditable ? 'textbox' : '')).toLowerCase(),
+        href: tag === 'a' && raw && !raw.startsWith('#') && !script ? String(el.href) : '',
+        submits: Boolean(button && el.form && (el.type === 'submit' || el.type === 'image')),
+        texts: names.slice(1).map((t) => t.slice(0, 200)),
       };
-    })()`).catch(() => ({ found: false, tag: "", type: "", name: "", id: "", autocomplete: "", label: "" }));
+    })()`).catch(() => null);
 
-    if (!resolved || !resolved.found) {
-      return { found: false, selector: sel, label: sel, tag: "", type: "", isPassword: false };
-    }
-    const isPassword = isPasswordFieldDescriptor({
+    if (!resolved?.found) return missing;
+    const isPassword = Boolean(known?.isPassword) || isPasswordFieldDescriptor({
       tag: resolved.tag,
       type: resolved.type,
       name: resolved.name,
@@ -1317,6 +1303,10 @@ export class CdpBrowserEngine {
       tag: resolved.tag,
       type: resolved.type,
       isPassword,
+      role: resolved.role,
+      href: resolved.href,
+      submits: resolved.submits,
+      texts: isPassword ? [] : resolved.texts,
     };
   }
 
@@ -1327,20 +1317,22 @@ export class CdpBrowserEngine {
   public async inspectEnter(
     target: string | number,
   ): Promise<{ selector: string; label: string; tag: string; type: string } | null> {
-    if (!this.transport) return null;
-    const { selector } = await this.inspectTarget(target);
-    return this.evaluate(`(() => {
+    const { selector, found: present } = await this.inspectTarget(target);
+    const unsure = { selector: "", label: String(target), tag: "button", type: "submit" };
+    if (!present) return unsure;
+    return this.evaluate<{ selector: string; label: string; tag: string; type: string } | null>(`(() => {
       const found = (${DEEP_QUERY_FN})(${JSON.stringify(selector)});
-      if (!found) return null;
+      if (!found) return { selector: '', label: 'Enter', tag: 'button', type: 'submit' };
       const el = found.el, form = el.form || el.closest('form');
       const button = form && Array.from(form.elements).find((b) => b.type === 'submit' || b.type === 'image');
       const label = button ? (button.getAttribute('aria-label') || button.innerText || button.value || '').replace(/\\s+/g, ' ').trim().slice(0, 80) : '';
-      const hints = [el.type, el.getAttribute('role'), el.getAttribute('enterkeyhint'), el.name, form && form.getAttribute('role'),
-        el.getAttribute('aria-label'), el.getAttribute('placeholder'), label].join(' ');
-      if (/search|query|combobox|поиск|искать|найти|пошук|знайти/i.test(hints) || el.name === 'q') return null;
-      if (el.tagName === 'TEXTAREA' || el.isContentEditable) return { selector: '', label: label || 'Send', tag: 'button', type: 'submit' };
-      return form ? { selector: '', label: label || 'Submit', tag: 'button', type: 'submit' } : null;
-    })()`);
+      const role = el.getAttribute('role') || '';
+      if (el.type === 'search' || el.name === 'q' || /^(searchbox|combobox)$/.test(role) || el.getAttribute('enterkeyhint') === 'search' || (form && form.getAttribute('role') === 'search')) return null;
+      const message = el.tagName === 'TEXTAREA' || el.isContentEditable;
+      const hints = [el.name, el.getAttribute('aria-label'), el.getAttribute('placeholder'), label].join(' ');
+      if (!message && new RegExp(${JSON.stringify(SEARCH_PATTERN)}, 'iu').test(hints)) return null;
+      return { selector: '', label: label || (message ? 'Send' : 'Submit'), tag: 'button', type: 'submit' };
+    })()`).catch(() => unsure);
   }
 
   /**
