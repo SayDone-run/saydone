@@ -73,7 +73,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
       <header className="settings-top">
         <div className="settings-top-main">
           <h1 className="settings-title">SayDone</h1>
-          <span className="settings-ver">v0.1.0 · Open Source</span>
+          <span className="settings-ver">v0.1.1 · Open Source</span>
         </div>
 
         <div className="settings-top-right">

@@ -687,7 +687,7 @@ export class McpClientManager extends EventEmitter {
       });
 
       const client = new Client(
-        { name: "saydone-desktop", version: "0.1.0" },
+        { name: "saydone-desktop", version: "0.1.1" },
         { capabilities: {} },
       );
 
@@ -723,7 +723,7 @@ export class McpClientManager extends EventEmitter {
       requestInit: { headers },
     });
     const client = new Client(
-      { name: "saydone-desktop", version: "0.1.0" },
+      { name: "saydone-desktop", version: "0.1.1" },
       { capabilities: {} },
     );
 
@@ -749,7 +749,7 @@ export class McpClientManager extends EventEmitter {
           requestInit: { headers },
         });
         const sseClient = new Client(
-          { name: "saydone-desktop", version: "0.1.0" },
+          { name: "saydone-desktop", version: "0.1.1" },
           { capabilities: {} },
         );
         await this.withTimeoutAndAbort(

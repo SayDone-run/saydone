@@ -292,7 +292,7 @@ export class SayDoneMcpHostServer {
 
   private createMcpServerInstance(): Server {
     const server = new Server(
-      { name: "saydone-desktop", version: "0.1.0" },
+      { name: "saydone-desktop", version: "0.1.1" },
       { capabilities: { tools: {} } },
     );
 
