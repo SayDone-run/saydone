@@ -2,10 +2,12 @@ import "./sharpForLinux";
 import {
   app,
   BrowserWindow,
+  desktopCapturer,
   globalShortcut,
   Menu,
   nativeImage,
   screen,
+  session,
   Tray,
 } from "electron";
 import http from "node:http";
@@ -258,6 +260,17 @@ app.whenReady().then(() => {
       hudWindow.showInactive();
       if (found) hudWindow.webContents.send("saydone:begin-voice");
     });
+  });
+
+  // Live translation listens to the computer's own sound. Only the app's own window may ask for it,
+  // and it gets sound alone: the picture that comes with it is dropped at once.
+  session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
+    const own = hudWindow && !hudWindow.isDestroyed() && request.frame === hudWindow.webContents.mainFrame;
+    if (!own || process.platform !== "win32") return callback({});
+    void desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 0, height: 0 } }).then(
+      (sources) => callback(sources[0] ? { video: sources[0], audio: "loopback" } : {}),
+      () => callback({}),
+    );
   });
 
   bridge = new DesktopIpcBridge(

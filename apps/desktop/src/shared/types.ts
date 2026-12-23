@@ -435,6 +435,14 @@ export interface SayDoneBridge {
   onSessionUpdate(listener: (snapshot: VoiceSessionSnapshot) => void): () => void;
   onTargetHighlight(listener: (payload: TargetHighlightPayload) => void): () => void;
   onTargetClear(listener: () => void): () => void;
+  /** Live translation of the other side of a call. */
+  interpreter: {
+    start(options: Partial<import("./interpreter").InterpreterOptions>): Promise<import("./interpreter").InterpreterOptions>;
+    stop(message?: string): Promise<void>;
+    phrase(wavBase64: string): Promise<void>;
+    onEvent(listener: (event: import("./interpreter").InterpreterEvent) => void): () => void;
+  };
+  platform: string;
   emitTargetHighlight(payload: TargetHighlightPayload): Promise<void>;
   clearTargetHighlight(): Promise<void>;
   photos?: SayDonePhotosBridge;

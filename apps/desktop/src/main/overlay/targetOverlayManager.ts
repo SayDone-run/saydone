@@ -219,6 +219,16 @@ export class TargetOverlayManager {
     this.store.clear();
   }
 
+  /** Subtitles of a call, drawn at the bottom of the screen. They show even when the outline is switched off. */
+  public sendSubtitles(event: unknown): void {
+    if (!this.window || this.window.isDestroyed()) this.createWindow();
+    const win = this.window;
+    if (!win || win.isDestroyed()) return;
+    const send = () => { if (!win.isDestroyed()) win.webContents.send("saydone:interpreter-event", event); };
+    if (win.webContents.isLoading()) win.webContents.once("did-finish-load", send);
+    else send();
+  }
+
   public destroy(): void {
     this.store.clear();
     if (this.window && !this.window.isDestroyed()) {

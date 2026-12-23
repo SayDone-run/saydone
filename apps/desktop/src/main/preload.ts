@@ -7,6 +7,7 @@ import type {
   McpToolPolicy,
 } from "../shared/mcpTypes";
 import type { PhotoIndexProgress, PhotoSearchQuery } from "../shared/photoTypes";
+import type { InterpreterEvent } from "../shared/interpreter";
 import type {
   AppSettings,
   OrbitState,
@@ -105,6 +106,17 @@ const api: SayDoneBridge = {
     ipcRenderer.on("saydone:target-clear", wrapped);
     return () => ipcRenderer.removeListener("saydone:target-clear", wrapped);
   },
+  interpreter: {
+    start: (options) => ipcRenderer.invoke("saydone:interpreter-start", options),
+    stop: (message) => ipcRenderer.invoke("saydone:interpreter-stop", message),
+    phrase: (wavBase64) => ipcRenderer.invoke("saydone:interpreter-phrase", wavBase64),
+    onEvent: (listener) => {
+      const wrapped = (_event: unknown, payload: InterpreterEvent) => listener(payload);
+      ipcRenderer.on("saydone:interpreter-event", wrapped);
+      return () => ipcRenderer.removeListener("saydone:interpreter-event", wrapped);
+    },
+  },
+  platform: process.platform,
   emitTargetHighlight: (payload: TargetHighlightPayload) =>
     ipcRenderer.invoke("saydone:target-highlight", payload),
   clearTargetHighlight: () => ipcRenderer.invoke("saydone:target-clear"),

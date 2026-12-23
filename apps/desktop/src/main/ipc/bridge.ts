@@ -49,7 +49,9 @@ import { earlyApp } from "../control/earlyStep";
 import { readNewMail, type NewMail } from "../mail/imap";
 import { MailWatcher } from "../mail/mailWatcher";
 import { pointedLabel, pointedNote, thingAt, type PointedThing } from "../os/pointing";
-import { DEFAULT_OS_TOOLS, SKILL_TOOLS, resumeAgentTurn, runAgentTurn, type AgentResumeState, type ChatMessage } from "../llm/provider";
+import { DEFAULT_OS_TOOLS, SKILL_TOOLS, isLocalModel, resumeAgentTurn, runAgentTurn, streamCompletion, type AgentResumeState, type ChatMessage } from "../llm/provider";
+import { CallInterpreter } from "../voice/interpreter";
+import { translationPrompt, wrapSpeech, type InterpreterEvent, type InterpreterOptions } from "../../shared/interpreter";
 import { McpClientManager } from "../mcp/clientManager";
 import { SayDoneMcpHostServer } from "../mcp/hostServer";
 import { BusinessStoreManager, registerBusinessIpc } from "../business";
@@ -363,6 +365,7 @@ export class DesktopIpcBridge {
     this.emergencyStopCtrl = new EmergencyStopController({
       abortPipeline: (reason) => {
         this.pipeline.emergencyStop(reason);
+        this.interpreter.stop();
       },
       clearPendingConfirm: () => {
         this.pendingTool = null;
@@ -536,6 +539,26 @@ export class DesktopIpcBridge {
       },
     );
 
+    ipcMain.handle("saydone:interpreter-start", (_e, input: Partial<InterpreterOptions> | undefined) => {
+      const code = (v: unknown, fallback: string) => (typeof v === "string" && /^[a-z]{2,3}(-[A-Za-z]{2,4})?$|^auto$/.test(v) ? v : fallback);
+      const own = this.settings.language === "auto" ? "en" : this.settings.language;
+      const options: InterpreterOptions = {
+        to: code(input?.to, own) === "auto" ? own : code(input?.to, own),
+        from: code(input?.from, "auto"),
+        voice: input?.voice === true,
+      };
+      if (this.speechService("listen") === "computer") warmUpLocalSpeech();
+      this.interpreter.start(options);
+      return options;
+    });
+    ipcMain.handle("saydone:interpreter-stop", (_e, message: unknown) => {
+      this.interpreter.stop(true, typeof message === "string" ? message.slice(0, 300) : undefined);
+    });
+    ipcMain.handle("saydone:interpreter-phrase", (_e, wavBase64: unknown) => {
+      // Half a minute of sound at most: a phrase is cut long before that.
+      if (typeof wavBase64 !== "string" || wavBase64.length > 1_400_000) return;
+      void this.interpreter.phrase(new Uint8Array(Buffer.from(wavBase64, "base64")));
+    });
     ipcMain.handle("saydone:get-session", () => this.pipeline.getSnapshot());
     ipcMain.handle("saydone:start-listening", () => this.startListening());
     ipcMain.handle("saydone:stop-listening", () => this.pipeline.stopListening());
@@ -1676,6 +1699,46 @@ export class DesktopIpcBridge {
         };
       },
     };
+  }
+
+  /** Live translation of a call. What it hears is shown and spoken, and never run as a command. */
+  private readonly interpreter = new CallInterpreter({
+    transcribe: (wav, language, signal) => this.listener().transcribe(wav, language, "audio/wav", signal),
+    translate: async (text, to, signal) => {
+      let out = "";
+      const config = this.settings.provider;
+      for await (const chunk of streamCompletion({
+        config,
+        apiKey: this.decryptApiKey(config.provider),
+        toneMode: this.settings.toneMode,
+        systemPromptOverride: translationPrompt(to),
+        messages: [{ role: "user", content: wrapSpeech(text) }],
+        signal,
+        requestTimeoutMs: isLocalModel(config) ? 90_000 : 20_000,
+      })) {
+        if (chunk.deltaText) out += chunk.deltaText;
+      }
+      return out;
+    },
+    speak: async (text, signal) => {
+      const service = this.speechService("speak");
+      const ownVoice = service === "computer" || !isSpeaking(service);
+      // The computer's own voice plays straight away, so the window stops listening for that time.
+      if (ownVoice) this.sendInterpreter({ type: "mute", on: true });
+      try {
+        const out = await this.speaker().speak(text, this.settings.voiceSlug, signal);
+        return out.audioBase64 ?? null;
+      } finally {
+        if (ownVoice) this.sendInterpreter({ type: "mute", on: false });
+      }
+    },
+    emit: (event) => this.sendInterpreter(event),
+  });
+
+  private sendInterpreter(event: InterpreterEvent): void {
+    const win = this.getWindow();
+    if (win && !win.isDestroyed()) win.webContents.send("saydone:interpreter-event", event);
+    if (event.type === "line" || event.type === "status") this.overlayManager?.sendSubtitles(event);
   }
 
   private speechService(job: "listen" | "speak") {

@@ -30,6 +30,7 @@ import { PhotosPanel } from "./PhotosPanel";
 import { ProfilePanel } from "./ProfilePanel";
 import { RecordingsPanel } from "./RecordingsPanel";
 import { SchedulesPanel } from "./SchedulesPanel";
+import { CallTranslationCard } from "./CallTranslationCard";
 import { SpeechPicker } from "./SpeechPicker";
 import { PillButton, SurfaceCard, ToggleSwitch } from "./ui";
 
@@ -363,6 +364,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 ))}
               </div>
             </SurfaceCard>
+
+            <CallTranslationCard settings={settings} />
 
             <SurfaceCard
               title={<><ShieldCheck size={16} strokeWidth={1.6} /> OS control &amp; guardrails</>}

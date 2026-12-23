@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import { TargetFollowerOverlay } from "./overlay/TargetFollowerOverlay";
+import { SubtitlesOverlay } from "./overlay/SubtitlesOverlay";
 import "./index.css";
 
 const isOverlayMode =
@@ -10,6 +11,6 @@ const isOverlayMode =
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    {isOverlayMode ? <TargetFollowerOverlay /> : <App />}
+    {isOverlayMode ? <><TargetFollowerOverlay /><SubtitlesOverlay /></> : <App />}
   </React.StrictMode>,
 );
