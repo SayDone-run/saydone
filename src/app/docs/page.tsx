@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/pageMeta";
 import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -6,12 +7,12 @@ import { JsonLd } from "@/components/JsonLd";
 import { SITE } from "@/data/site";
 import { AVAILABLE_FEATURES, SOON_FEATURES, SOON_TEXT, isAvailable } from "@/data/features";
 
-export const metadata: Metadata = {
-  title: "Docs & Quick Start — SayDone",
+export const metadata: Metadata = pageMeta({
+  title: "Docs & Quick Start",
   description:
-    "Set up SayDone: choose a model (Ollama, LM Studio, Gemini, Groq, OpenRouter, GitHub Models, OpenAI, Claude, xAI Grok or a custom URL), pick a voice and tone, and control Chrome, apps and files by voice. See what works today and what is coming soon.",
-  alternates: { canonical: `${SITE.url}/docs` },
-};
+    "Set up SayDone in minutes: pick a local or cloud AI model, choose a voice and tone, and control Chrome, apps and files by voice. See what works today.",
+  path: "/docs",
+});
 
 const howToJsonLd = {
   "@context": "https://schema.org",

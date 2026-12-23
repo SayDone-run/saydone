@@ -20,7 +20,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
   }));
 
   return [...coreRoutes, ...useCaseRoutes].map((route) => ({
-    url: `${SITE.url}${route.path}`,
+    // Addresses end with a slash, as the pages themselves are served: without it every entry was a redirect.
+    url: `${SITE.url}${route.path}/`,
     lastModified: now,
     changeFrequency: "weekly",
     priority: route.priority,

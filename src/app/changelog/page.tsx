@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/pageMeta";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SITE } from "@/data/site";
 import { GitHubIcon } from "@/components/Icons";
 
-export const metadata: Metadata = {
-  title: "Changelog & Roadmap — SayDone",
+export const metadata: Metadata = pageMeta({
+  title: "Changelog & Roadmap",
   description:
     "Track SayDone releases: the v0.1 open preview with Chrome control, Confirm Guard and sensitive-site blocking, and what is coming soon.",
-  alternates: { canonical: `${SITE.url}/changelog` },
-};
+  path: "/changelog",
+});
 
 export default function ChangelogPage() {
   return (

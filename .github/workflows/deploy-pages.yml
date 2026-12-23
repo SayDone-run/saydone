@@ -33,3 +33,22 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      # Bing, Yandex and the other IndexNow search engines learn at once which pages to read again.
+      # The key is public by design: it only proves that the request comes from this site.
+      - name: Tell search engines the pages changed (IndexNow)
+        continue-on-error: true
+        run: |
+          sleep 20
+          node -e '
+          (async () => {
+            const xml = await (await fetch("https://saydone.run/sitemap.xml")).text();
+            const urlList = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
+            const key = "713442845c5e167ea35d5f427f12fc47";
+            const r = await fetch("https://api.indexnow.org/indexnow", {
+              method: "POST",
+              headers: { "content-type": "application/json; charset=utf-8" },
+              body: JSON.stringify({ host: "saydone.run", key, keyLocation: "https://saydone.run/" + key + ".txt", urlList }),
+            });
+            console.log("IndexNow answered", r.status, "for", urlList.length, "pages");
+          })();'
+

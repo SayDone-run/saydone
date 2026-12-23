@@ -19,9 +19,9 @@ export const USE_CASES: Record<string, UseCasePage> = {
   "mac-voice-control": {
     slug: "mac-voice-control",
     title: "Voice Control for macOS",
-    metaTitle: "macOS Voice Control & AI Agent — SayDone",
+    metaTitle: "macOS Voice Control & AI Agent",
     metaDescription:
-      "Control Chrome, apps and files on your Mac by voice. SayDone works through the page structure, asks before sending, deleting or paying, and supports local Ollama or your own model key.",
+      "Control Chrome, apps and files on your Mac by voice. SayDone asks before sending, deleting or paying, and runs with local Ollama or your own model key.",
     eyebrow: "Use case for macOS",
     headline: "Voice control for Mac that asks before it acts.",
     lead: "SayDone controls Chrome through the page structure in its own browser profile, opens and focuses apps, works with your files and answers out loud. Clicking inside native Mac apps through Accessibility is coming soon.",
@@ -68,9 +68,9 @@ export const USE_CASES: Record<string, UseCasePage> = {
   "windows-voice-control": {
     slug: "windows-voice-control",
     title: "Voice Control for Windows",
-    metaTitle: "Windows Voice Control & AI Agent — SayDone",
+    metaTitle: "Windows Voice Control & AI Agent",
     metaDescription:
-      "Voice control for Windows 10 and 11: SayDone controls Chrome through the page structure, opens apps, organizes files and asks before sending, deleting or paying.",
+      "Voice control for Windows 10 and 11: SayDone drives Chrome, opens apps, organizes files, and asks before sending, deleting or paying.",
     eyebrow: "Use case for Windows",
     headline: "Voice automation for Windows 11 & 10.",
     lead: "SayDone controls Chrome through the page structure, opens and focuses apps with PowerShell, works with your files and answers through the Windows system voice. Clicking inside native apps through UI Automation is coming soon.",
@@ -163,7 +163,7 @@ export const USE_CASES: Record<string, UseCasePage> = {
   messengers: {
     slug: "messengers",
     title: "Safe Messengers",
-    metaTitle: "Voice Messaging with Chat-Header Lock (Coming Soon) — SayDone",
+    metaTitle: "Voice Messaging with Chat-Header Lock (Coming Soon)",
     metaDescription:
       "Planned: send messages in Telegram, WhatsApp, Viber, Slack and Discord by voice, locked to the verified chat and confirmed before sending. Not available yet.",
     eyebrow: "Use case for messengers",
@@ -208,7 +208,7 @@ export const USE_CASES: Record<string, UseCasePage> = {
   "local-ollama-voice-ai": {
     slug: "local-ollama-voice-ai",
     title: "Local Ollama Voice AI",
-    metaTitle: "Local Voice AI with Ollama & LM Studio — SayDone",
+    metaTitle: "Local Voice AI with Ollama & LM Studio",
     metaDescription:
       "Run SayDone with a model on your own computer through Ollama or LM Studio, with no API key. Free, open source and MIT licensed.",
     eyebrow: "Use case for local models",

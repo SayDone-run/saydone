@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/pageMeta";
 import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -6,12 +7,12 @@ import { SITE } from "@/data/site";
 import { isAvailable, SOON_TEXT } from "@/data/features";
 import { AppleIcon, GitHubIcon, PhoneIcon, ShieldIcon, WindowsIcon } from "@/components/Icons";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Download SayDone — macOS, Windows & Linux",
   description:
     "SayDone is free and open source under the MIT License. Download the installer for Windows or Linux; macOS is coming soon.",
-  alternates: { canonical: `${SITE.url}/download` },
-};
+  path: "/download",
+});
 
 const installersReady = isAvailable("installers");
 const platformReady = (key: string) => installersReady && (key !== "mac" || isAvailable("macInstaller"));

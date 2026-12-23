@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/pageMeta";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { JsonLd } from "@/components/JsonLd";
 import { FAQ_ITEMS } from "@/data/faq";
 import { SITE } from "@/data/site";
 
-export const metadata: Metadata = {
-  title: "FAQ — SayDone Voice Operating Layer",
+export const metadata: Metadata = pageMeta({
+  title: "FAQ: What Works Today, Models, Voices & Privacy",
   description:
     "Direct answers about SayDone: what works today, what is coming soon, Chrome control, confirmations, supported models, voices, privacy and MIT licensing.",
-  alternates: { canonical: `${SITE.url}/faq` },
-};
+  path: "/faq",
+});
 
 const faqJsonLd = {
   "@context": "https://schema.org",
