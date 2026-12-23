@@ -1,0 +1,255 @@
+{
+ "test": "OSWorld",
+ "tasks": "evaluation_examples/test_small.json",
+ "shard": "2/4",
+ "model": "gemini-3.1-flash-lite",
+ "secondsPerTask": 420,
+ "rows": [
+  {
+   "app": "chrome",
+   "id": "35253b65-1c19-4304-8aa4-6884b8218fc0",
+   "instruction": "Hey, I need a quick way back to this site. Could you whip up a shortcut on my desktop for me using Chrome's built-in feature?",
+   "check": "is_shortcut_on_desktop",
+   "start": {
+    "unpacked": "19",
+    "aptSeconds": 19.0,
+    "tools": "xdotool xinput wmctrl xclip xprop pdftoppm espeak-ng notify-send google-chrome soffice",
+    "ok": true,
+    "version": "0.1.1",
+    "keyKept": true
+   },
+   "startSeconds": 34.4,
+   "reply": "A desktop shortcut for the current site has been created via Chrome.",
+   "asked": [
+    "SayDone is not sure what \"New Chrome available\" does, so it asks before pressing it.",
+    "SayDone is not sure what \"Cast, save and share\" does, so it asks before pressing it.",
+    "SayDone is not sure what \"Create shortcut...\" does, so it asks before pressing it.",
+    "SayDone is not sure what \"Create\" does, so it asks before pressing it."
+   ],
+   "state": "done",
+   "taskSeconds": 151.1,
+   "appLog": "Pictures use the native library: Cannot find module '@img/sharp-wasm32/sharp.node'\nRequire stack:\n- /tmp/sd/linux-unpacked/resources/app.asar/dist/main/sharpForLinux.js\n- /tmp/sd/linux-unpacked/resources/app.asar/dist/main/index.js\n- \n(node:3510) [SharpElectronLinux] Warning: Binaries provided by Electron for use on Linux may be incompatible with sharp - see https://sharp.pixelplumbing.com/install#electron-and-linux\n(Use `saydone-desktop --trace-warnings ...` to show where the warning was created)\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n[3549:1224/073559.632885:ERROR:viz_main_impl.cc(181)] Exiting GPU process due to errors during initialization\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n[3599:1224/073559.855047:ERROR:viz_main_impl.cc(181)] Exiting GPU process due to errors during initialization\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n",
+   "said": "DONE",
+   "score": 0.0,
+   "seconds": 188.9
+  },
+  {
+   "app": "libreoffice_calc",
+   "id": "357ef137-7eeb-4c80-a3bb-0951f26a8aff",
+   "instruction": "I have calculated the total work hours from the everday hours. And I have an hourly rate. Now I want to multiply the total hours with the hourly rate to get a total earned amount. However, I can't get a correct answer by directly multiply the two cells. Here the \"total hours\" is of time and \"hourly rate\" is just a number. How can I get the correct product of them? Help me fill in the cell the correct answer. Don't touch irrelevant blank regions.",
+   "check": "compare_table",
+   "start": {
+    "unpacked": "19",
+    "aptSeconds": 19.0,
+    "tools": "xdotool xinput wmctrl xclip xprop pdftoppm espeak-ng notify-send google-chrome soffice",
+    "ok": true,
+    "version": "0.1.1",
+    "keyKept": true
+   },
+   "startSeconds": 53.6,
+   "reply": "To get the correct total earned amount when multiplying time by an hourly rate in Excel, you must convert the time to decimal hours by multiplying the time value by 24 (since Excel treats time as a fraction of a 24-hour day).\n\nThe total hours sum to 7 hours and 40 minutes (7.6667 hours). Multiplying this by the hourly rate of 25 results in a total of 191.6666666667. I have filled this value into cell **E3** of your spreadsheet.",
+   "asked": [],
+   "state": "done",
+   "taskSeconds": 18.5,
+   "appLog": "Pictures use the native library: Cannot find module '@img/sharp-wasm32/sharp.node'\nRequire stack:\n- /tmp/sd/linux-unpacked/resources/app.asar/dist/main/sharpForLinux.js\n- /tmp/sd/linux-unpacked/resources/app.asar/dist/main/index.js\n- \n(node:3293) [SharpElectronLinux] Warning: Binaries provided by Electron for use on Linux may be incompatible with sharp - see https://sharp.pixelplumbing.com/install#electron-and-linux\n(Use `saydone-desktop --trace-warnings ...` to show where the warning was created)\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n[3332:1224/073927.658082:ERROR:viz_main_impl.cc(181)] Exiting GPU process due to errors during initialization\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n[3382:1224/073927.860235:ERROR:viz_main_impl.cc(181)] Exiting GPU process due to errors during initialization\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n",
+   "said": "DONE",
+   "score": 1.0,
+   "seconds": 76.1
+  },
+  {
+   "app": "libreoffice_impress",
+   "id": "550ce7e7-747b-495f-b122-acdc4d0b8e54",
+   "instruction": "I am checking our soccer club's to-do list for the last semester and adding strike-through sign on the line we have already accomplished. Could you help me add a strike-through on the first and second line?",
+   "check": "['compare_pptx_files', 'compare_pptx_files']",
+   "start": {
+    "unpacked": "19",
+    "aptSeconds": 19.0,
+    "tools": "xdotool xinput wmctrl xclip xprop pdftoppm espeak-ng notify-send google-chrome soffice",
+    "ok": true,
+    "version": "0.1.1",
+    "keyKept": true
+   },
+   "startSeconds": 64.2,
+   "reply": "Provider offline or unconfigured: Model API temporarily overloaded (HTTP 503) — try again in a few seconds. (Provider gemini (gemini-3.8-flash) HTTP 503: ",
+   "asked": [],
+   "state": "done",
+   "taskSeconds": 95.0,
+   "appLog": "Pictures use the native library: Cannot find module '@img/sharp-wasm32/sharp.node'\nRequire stack:\n- /tmp/sd/linux-unpacked/resources/app.asar/dist/main/sharpForLinux.js\n- /tmp/sd/linux-unpacked/resources/app.asar/dist/main/index.js\n- \n(node:3542) [SharpElectronLinux] Warning: Binaries provided by Electron for use on Linux may be incompatible with sharp - see https://sharp.pixelplumbing.com/install#electron-and-linux\n(Use `saydone-desktop --trace-warnings ...` to show where the warning was created)\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n[3581:1224/074054.208654:ERROR:viz_main_impl.cc(181)] Exiting GPU process due to errors during initialization\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n[3631:1224/074054.422663:ERROR:viz_main_impl.cc(181)] Exiting GPU process due to errors during initialization\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n",
+   "said": "DONE",
+   "score": 0.0,
+   "seconds": 163.8
+  },
+  {
+   "app": "multi_apps",
+   "id": "5990457f-2adb-467b-a4af-5c857c92d762",
+   "instruction": "Append one entry of AI researcher Yann LeCun from Google Scholar into an existing table researchers.xlsx.",
+   "check": "literal_match",
+   "start": {
+    "unpacked": "19",
+    "aptSeconds": 19.0,
+    "tools": "xdotool xinput wmctrl xclip xprop pdftoppm espeak-ng notify-send google-chrome soffice",
+    "ok": true,
+    "version": "0.1.1",
+    "keyKept": true
+   },
+   "startSeconds": 53.6,
+   "reply": "Appended Yann LeCun's Google Scholar metrics to `researchers.xlsx`.",
+   "asked": [],
+   "state": "done",
+   "taskSeconds": 117.2,
+   "appLog": "Pictures use the native library: Cannot find module '@img/sharp-wasm32/sharp.node'\nRequire stack:\n- /tmp/sd/linux-unpacked/resources/app.asar/dist/main/sharpForLinux.js\n- /tmp/sd/linux-unpacked/resources/app.asar/dist/main/index.js\n- \n(node:3793) [SharpElectronLinux] Warning: Binaries provided by Electron for use on Linux may be incompatible with sharp - see https://sharp.pixelplumbing.com/install#electron-and-linux\n(Use `saydone-desktop --trace-warnings ...` to show where the warning was created)\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n[3832:1224/074327.677221:ERROR:viz_main_impl.cc(181)] Exiting GPU process due to errors during initialization\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n[3881:1224/074327.898378:ERROR:viz_main_impl.cc(181)] Exiting GPU process due to errors during initialization\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n",
+   "said": "DONE",
+   "checkError": "Reference unavailable: could not read https://scholar.google.com/citations?user=WLN3QrAAAAAJ&hl=en (TimeoutError: Page.wait_for_selector: Timeout 10000ms exceeded.\nCall log:\n  - waiting for locator(\"#gsc_prf_in\")\n)",
+   "seconds": 185.8
+  },
+  {
+   "app": "multi_apps",
+   "id": "510f64c8-9bcc-4be1-8d30-638705850618",
+   "instruction": "Could you start VS Code in folder ~/Desktop/project from the terminal?",
+   "check": "['check_include_exclude', 'compare_config']",
+   "start": {
+    "unpacked": "19",
+    "aptSeconds": 19.0,
+    "tools": "xdotool xinput wmctrl xclip xprop pdftoppm espeak-ng notify-send google-chrome soffice",
+    "ok": true,
+    "version": "0.1.1",
+    "keyKept": true
+   },
+   "startSeconds": 52.8,
+   "reply": "VS Code has been started in `~/Desktop/project`.",
+   "asked": [],
+   "state": "done",
+   "taskSeconds": 36.6,
+   "appLog": "Pictures use the native library: Cannot find module '@img/sharp-wasm32/sharp.node'\nRequire stack:\n- /tmp/sd/linux-unpacked/resources/app.asar/dist/main/sharpForLinux.js\n- /tmp/sd/linux-unpacked/resources/app.asar/dist/main/index.js\n- \n(node:3584) [SharpElectronLinux] Warning: Binaries provided by Electron for use on Linux may be incompatible with sharp - see https://sharp.pixelplumbing.com/install#electron-and-linux\n(Use `saydone-desktop --trace-warnings ...` to show where the warning was created)\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n[3622:1224/074632.715738:ERROR:viz_main_impl.cc(181)] Exiting GPU process due to errors during initialization\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n[3673:1224/074632.994162:ERROR:viz_main_impl.cc(181)] Exiting GPU process due to errors during initialization\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n",
+   "said": "DONE",
+   "score": 0.0,
+   "seconds": 93.0
+  },
+  {
+   "app": "multi_apps",
+   "id": "b5062e3e-641c-4e3a-907b-ac864d2e7652",
+   "instruction": "Please help me to extract the name, e-mail, and affiliation of the first author from each paper in the folder and organize them in an Excel table. Include headers for each field. Sort the authors by their full names alphabetically and save the table as \"~/authors.xlsx\".",
+   "check": "compare_table",
+   "start": {
+    "unpacked": "19",
+    "aptSeconds": 19.0,
+    "tools": "xdotool xinput wmctrl xclip xprop pdftoppm espeak-ng notify-send google-chrome soffice",
+    "ok": true,
+    "version": "0.1.1",
+    "keyKept": true
+   },
+   "startSeconds": 52.8,
+   "reply": "I have extracted the name, e-mail, and affiliation of the first author from each paper, sorted the authors alphabetically by full name, and saved the table to `~/authors.xlsx`.",
+   "asked": [
+    "Creating document will overwrite existing file: /home/user/authors.xlsx"
+   ],
+   "state": "done",
+   "taskSeconds": 23.7,
+   "appLog": "Pictures use the native library: Cannot find module '@img/sharp-wasm32/sharp.node'\nRequire stack:\n- /tmp/sd/linux-unpacked/resources/app.asar/dist/main/sharpForLinux.js\n- /tmp/sd/linux-unpacked/resources/app.asar/dist/main/index.js\n- \n(node:3550) [SharpElectronLinux] Warning: Binaries provided by Electron for use on Linux may be incompatible with sharp - see https://sharp.pixelplumbing.com/install#electron-and-linux\n(Use `saydone-desktop --trace-warnings ...` to show where the warning was created)\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n[3590:1224/074805.504036:ERROR:viz_main_impl.cc(181)] Exiting GPU process due to errors during initialization\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n[3638:1224/074805.675337:ERROR:viz_main_impl.cc(181)] Exiting GPU process due to errors during initialization\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n",
+   "said": "DONE",
+   "score": 1.0,
+   "seconds": 80.8
+  },
+  {
+   "app": "multi_apps",
+   "id": "deec51c9-3b1e-4b9e-993c-4776f20e8bb2",
+   "instruction": "Find a paper list of the new foundation language models in the 11 October 2023 arXiv announcement, using the official arXiv archive (https://arxiv.org/list/cs.CL/2023-10), and organize it into the sheet I opened. These papers have 10 October 2023 v1 submission timestamps; use the 11 October announcement date in the sheet. Keep the existing QWEN example row. For each new paper, use its original v1 title and PDF link (following the example URL format, including the v1.pdf suffix) and record the announcement date in the same format as the example row. Add the new rows in alphabetical order by paper title.",
+   "check": "compare_table",
+   "start": {
+    "unpacked": "19",
+    "aptSeconds": 19.0,
+    "tools": "xdotool xinput wmctrl xclip xprop pdftoppm espeak-ng notify-send google-chrome soffice",
+    "ok": true,
+    "version": "0.1.1",
+    "keyKept": true
+   },
+   "startSeconds": 52.5,
+   "reply": "Stopped to avoid a loop: repeated browser_scroll 3 times without progress.",
+   "asked": [],
+   "state": "done",
+   "taskSeconds": 103.5,
+   "appLog": "Pictures use the native library: Cannot find module '@img/sharp-wasm32/sharp.node'\nRequire stack:\n- /tmp/sd/linux-unpacked/resources/app.asar/dist/main/sharpForLinux.js\n- /tmp/sd/linux-unpacked/resources/app.asar/dist/main/index.js\n- \n(node:3286) [SharpElectronLinux] Warning: Binaries provided by Electron for use on Linux may be incompatible with sharp - see https://sharp.pixelplumbing.com/install#electron-and-linux\n(Use `saydone-desktop --trace-warnings ...` to show where the warning was created)\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n[3325:1224/074926.012715:ERROR:viz_main_impl.cc(181)] Exiting GPU process due to errors during initialization\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n[3375:1224/074926.252237:ERROR:viz_main_impl.cc(181)] Exiting GPU process due to errors during initialization\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n[3341:1224/074926.365704:ERROR:command_buffer_proxy_impl.cc(324)] GPU state invalid after WaitForGetOffsetInRange.\n",
+   "said": "DONE",
+   "score": 0.0,
+   "seconds": 161.9
+  },
+  {
+   "app": "os",
+   "id": "5ea617a3-0e86-4ba6-aab2-dac9aa2e8d57",
+   "instruction": "I am currently using an Ubuntu system, and I have wrongly deleted a poster of party night. Could you help me recover it from the Trash?",
+   "check": "exact_match",
+   "start": {
+    "unpacked": "19",
+    "aptSeconds": 19.0,
+    "tools": "xdotool xinput wmctrl xclip xprop pdftoppm espeak-ng notify-send google-chrome soffice",
+    "ok": true,
+    "version": "0.1.1",
+    "keyKept": true
+   },
+   "startSeconds": 52.6,
+   "reply": "I have recovered the party night poster (`poster_party_night.webp`) from the Trash and restored it to your Desktop.",
+   "asked": [],
+   "state": "done",
+   "taskSeconds": 12.1,
+   "appLog": "Pictures use the native library: Cannot find module '@img/sharp-wasm32/sharp.node'\nRequire stack:\n- /tmp/sd/linux-unpacked/resources/app.asar/dist/main/sharpForLinux.js\n- /tmp/sd/linux-unpacked/resources/app.asar/dist/main/index.js\n- \n(node:3224) [SharpElectronLinux] Warning: Binaries provided by Electron for use on Linux may be incompatible with sharp - see https://sharp.pixelplumbing.com/install#electron-and-linux\n(Use `saydone-desktop --trace-warnings ...` to show where the warning was created)\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n[3278:1224/075208.294744:ERROR:viz_main_impl.cc(181)] Exiting GPU process due to errors during initialization\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n[3329:1224/075208.525036:ERROR:viz_main_impl.cc(181)] Exiting GPU process due to errors during initialization\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n",
+   "said": "DONE",
+   "score": 1.0,
+   "seconds": 74.8
+  },
+  {
+   "app": "vlc",
+   "id": "59f21cfb-0120-4326-b255-a5b827b38967",
+   "instruction": "Could you play the music video that's saved on my desktop for me via vlc?",
+   "check": "is_vlc_playing",
+   "start": {
+    "unpacked": "19",
+    "aptSeconds": 19.0,
+    "tools": "xdotool xinput wmctrl xclip xprop pdftoppm espeak-ng notify-send google-chrome soffice",
+    "ok": true,
+    "version": "0.1.1",
+    "keyKept": true
+   },
+   "startSeconds": 51.7,
+   "reply": "Playing \"Rick Astley - Never Gonna Give You Up (Official Music Video).mp4\" in VLC.",
+   "asked": [],
+   "state": "done",
+   "taskSeconds": 17.0,
+   "appLog": "Pictures use the native library: Cannot find module '@img/sharp-wasm32/sharp.node'\nRequire stack:\n- /tmp/sd/linux-unpacked/resources/app.asar/dist/main/sharpForLinux.js\n- /tmp/sd/linux-unpacked/resources/app.asar/dist/main/index.js\n- \n(node:3249) [SharpElectronLinux] Warning: Binaries provided by Electron for use on Linux may be incompatible with sharp - see https://sharp.pixelplumbing.com/install#electron-and-linux\n(Use `saydone-desktop --trace-warnings ...` to show where the warning was created)\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n[3289:1224/075322.263978:ERROR:viz_main_impl.cc(181)] Exiting GPU process due to errors during initialization\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n",
+   "said": "DONE",
+   "score": 0.0,
+   "seconds": 73.1
+  },
+  {
+   "app": "vs_code",
+   "id": "276cc624-87ea-4f08-ab93-f770e3790175",
+   "instruction": "Please help me set the current user's line length for code wrapping to 50 characters in VS Code.",
+   "check": "check_json_settings",
+   "start": {
+    "unpacked": "19",
+    "aptSeconds": 19.0,
+    "tools": "xdotool xinput wmctrl xclip xprop pdftoppm espeak-ng notify-send google-chrome soffice",
+    "ok": true,
+    "version": "0.1.1",
+    "keyKept": true
+   },
+   "startSeconds": 53.3,
+   "reply": "VS Code line length (`editor.wordWrapColumn`) set to 50 characters.",
+   "asked": [
+    "Pressing \"Ctrl+Comma\" in \"Settings - Visual Studio Code\" may close, delete, or submit data and requires Confirm approval.",
+    "SayDone is not sure what \"80\" does, so it asks before pressing it.",
+    "Pressing \"Return\" in \"Settings - Visual Studio Code\" may close, delete, or submit data and requires Confirm approval.",
+    "SayDone is not sure what \"80\" does, so it asks before pressing it.",
+    "Pressing \"Return\" in \"Settings - Visual Studio Code\" may close, delete, or submit data and requires Confirm approval."
+   ],
+   "state": "done",
+   "taskSeconds": 115.7,
+   "appLog": "Pictures use the native library: Cannot find module '@img/sharp-wasm32/sharp.node'\nRequire stack:\n- /tmp/sd/linux-unpacked/resources/app.asar/dist/main/sharpForLinux.js\n- /tmp/sd/linux-unpacked/resources/app.asar/dist/main/index.js\n- \n(node:3397) [SharpElectronLinux] Warning: Binaries provided by Electron for use on Linux may be incompatible with sharp - see https://sharp.pixelplumbing.com/install#electron-and-linux\n(Use `saydone-desktop --trace-warnings ...` to show where the warning was created)\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n[3435:1224/075436.589840:ERROR:viz_main_impl.cc(181)] Exiting GPU process due to errors during initialization\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n[3487:1224/075436.834600:ERROR:viz_main_impl.cc(181)] Exiting GPU process due to errors during initialization\nlibva error: vaGetDriverNameByIndex() failed with unknown libva error, driver_name = (null)\n",
+   "said": "DONE",
+   "score": 1.0,
+   "seconds": 174.5
+  }
+ ],
+ "scored": 9,
+ "passed": 4,
+ "points": 4.0
+}
