@@ -1500,6 +1500,7 @@ export class DesktopIpcBridge {
       getPermissions: () => this.getPermissionSnapshot(),
       getSession: () => this.pipeline.getSnapshot(),
       submitCommand: (text: string) => this.handleCommand(text),
+      pointHere: () => this.pointHere(),
       startListening: () => this.startListening(),
       submitAudio: (audioBase64: string, mimeType: string, language?: string) =>
         this.submitAudio(audioBase64, mimeType, undefined, language),

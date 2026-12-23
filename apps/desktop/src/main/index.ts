@@ -154,6 +154,8 @@ function maybeStartE2eHarness(ipcBridge: DesktopIpcBridge): void {
           out = api.getOverlayState();
         } else if (req.url === "/command" && req.method === "POST") {
           out = await api.submitCommand(String(body.text ?? ""));
+        } else if (req.url === "/point-here" && req.method === "POST") {
+          out = { found: await api.pointHere(), session: api.getSession() };
         } else if (req.url === "/command-async" && req.method === "POST") {
           void api.submitCommand(String(body.text ?? ""));
           out = { started: true };
