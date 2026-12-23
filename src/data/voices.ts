@@ -220,6 +220,7 @@ export const TONE_MODES = [
 export const VOICE_LANGS = [
   { code: "en", name: "English" },
   { code: "ru", name: "Русский · Russian" },
+  { code: "zh", name: "中文 · Chinese" },
 ] as const;
 
 export type VoiceLang = (typeof VOICE_LANGS)[number]["code"];

@@ -42,7 +42,7 @@ Next.js App Router, static export:
 
 - `/` — landing page
 - `/download` — Windows and Linux installers; macOS and Android coming soon
-- `/voices` — 18 AI-generated voices with MP3 previews in English and Russian (normal, emotional, quiet or whispered) and Polite / Direct / Unfiltered tone
+- `/voices` — 18 AI-generated voices with MP3 previews: English and Russian (normal, emotional, quiet or whispered) and a short greeting in further languages, chosen from one list and Polite / Direct / Unfiltered tone
 - `/docs` — Quick Start, model setup, feature status
 - `/security` — Confirm Guard, sensitive-site and protected-field blocking, separate browser profile, no analytics code
 - `/faq` — Q&A with `FAQPage` JSON-LD
