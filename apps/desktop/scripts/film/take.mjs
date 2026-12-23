@@ -136,16 +136,21 @@ await scene("tires", "Find winter tires for an Audi A8 on Google Shopping. Then 
 await pointAndSay("point", 110, 248, "Which of these is the best on ice?", { after: 4000 });
 await scene("shop", "Find a tire shop near Times Square, New York that is open now", { after: 3000 });
 await scene("route", "Show me the route to the first one from Times Square", { after: 4000 });
+await scene("barbers", "Find a barbershop near 200 Broadway, New York", { after: 3000 });
+await scene("book", "On fresha.com find a barbershop in New York, open the first one and start booking a haircut for Friday afternoon. Stop before the final confirmation.", { answer: careful, after: 4000 });
+await scene("hotels", "Find hotels in Rome for this weekend and tell me three good ones with prices", { after: 4000 });
 await scene("contract", "Write a sale contract in Word, Contract.docx: Anna Berg sells Mark Ozols a set of four used summer wheels for an Audi A8 for 800 euros, dated 23 December 2026 in Riga. Make it a full contract of about one and a half pages with numbered sections: subject, price and payment, handover, condition of the goods, liability, final provisions, and places for both signatures. Open it.", { after: 6000 });
 await scene("pdf", "Make a PDF from Contract.docx and open the PDF", { after: 6000 });
-await scene("barbers", "Find a barbershop near 200 Broadway, New York", { after: 3000 });
-await scene("book", "Open the website of Chaps & Co Barbershop NYC and go to its online booking", { answer: careful, after: 3000 });
-await scene("book2", "Choose the NoMad shop and a haircut, then Friday afternoon. Stop before the final confirmation.", { answer: careful, after: 4000 });
-await scene("hotels", "Find hotels in Rome for this weekend and tell me three good ones with prices", { after: 4000 });
 await scene("delete", "Delete the file Contract.docx", { answer: false, after: 3000 });
 
 // Scouting, not for the film: a real sign-up form filled up to the password, nothing sent.
 await scene("scout-signup", `Open https://app.todoist.com/auth/signup and type ${mail} into the email field. I will type the password myself. Do not press any button.`, { answer: careful, after: 4000 });
+{
+  const front = spawnSync("powershell", ["-NoProfile", "-Command", `Add-Type 'using System; using System.Text; using System.Runtime.InteropServices; public class F { [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n); }'; $b = New-Object System.Text.StringBuilder 300; [F]::GetWindowText([F]::GetForegroundWindow(), $b, 300) | Out-Null; $b.ToString()`], { encoding: "utf8" });
+  log.frontAfterPdf = String(front.stdout ?? "").trim().slice(0, 200);
+  console.log("in front after the PDF and a page: " + log.frontAfterPdf);
+  save();
+}
 log.booked = booked;
 log.hits = hits;
 save();
