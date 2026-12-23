@@ -10,7 +10,7 @@ app.whenReady().then(async () => {
   app.setAccessibilitySupportEnabled(true);
   const win = new BrowserWindow({ x: 60, y: 40, width: 1000, height: 760, autoHideMenuBar: true, title: "SayDone Stand" });
   win.setMenu(null);
-  await win.loadFile(path.join(__dirname, "window.html"));
+  await win.loadFile(path.join(__dirname, process.env.STAND_PAGE || "window.html"));
   http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://127.0.0.1");
     let out = {};

@@ -366,6 +366,10 @@ export const App: React.FC = () => {
         onBargeIn={handleBargeIn}
         onEmergencyStop={handleEmergencyStop}
         onToggleSettings={() => setSettingsOpen((v) => !v)}
+        onType={(text) => {
+          voiceClientRef.current?.stopPlayback();
+          void window.saydone?.submitCommand?.(text).then(setSession);
+        }}
       />
 
       {!settingsOpen && session.pendingConfirm && (

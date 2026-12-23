@@ -553,6 +553,17 @@ export interface TrackSample {
 }
 
 /** In-page: find a selector in the document, open shadow roots and same-origin iframes. */
+/** What the bytes really are, whatever the address says. */
+function imageType(data: Buffer): string | null {
+  const head = data.toString("latin1", 0, 16);
+  if (head.startsWith("\x89PNG")) return "png";
+  if (head.startsWith("\xff\xd8\xff")) return "jpg";
+  if (head.startsWith("GIF8")) return "gif";
+  if (head.startsWith("RIFF") && head.slice(8, 12) === "WEBP") return "webp";
+  if (head.slice(4, 12) === "ftypavif") return "avif";
+  return null;
+}
+
 const DEEP_QUERY_FN = String.raw`function (sel) {
   const search = (root, frames) => {
     let el = null;
@@ -1723,6 +1734,77 @@ export class CdpBrowserEngine {
       headings: data.headings,
       text: data.text,
     };
+  }
+
+  /** Saves a picture of the open page as the page already has it, without asking the site for it again. */
+  public async saveImage(target: string | undefined, folder: string): Promise<{ path: string; width: number; height: number; description: string }> {
+    await this.connectOrLaunch();
+    await this.assertSafeCurrentPage();
+    const wanted = (target ?? "").trim();
+    const known = /^\d+$/.test(wanted) ? this.lastSnapshot.find((e) => e.id === Number(wanted)) : undefined;
+    const found = await this.evaluate<{ url: string; alt: string; width: number; height: number } | null>(`(() => {
+      const wanted = ${JSON.stringify(known?.selector ?? wanted)};
+      const plain = (t) => String(t || '').toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim();
+      const shown = (img) => {
+        const r = img.getBoundingClientRect();
+        const w = Math.min(r.right, innerWidth) - Math.max(r.left, 0);
+        const h = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
+        return w > 0 && h > 0 ? w * h : 0;
+      };
+      const all = Array.from(document.images).filter((i) => i.currentSrc && i.naturalWidth > 32);
+      let img = null;
+      if (wanted) {
+        let el = null;
+        try { el = document.querySelector(wanted); } catch (e) {}
+        img = el && (el.tagName === 'IMG' ? el : el.querySelector('img'));
+        if (!img) {
+          const words = plain(wanted).split(' ').filter((w) => w.length > 2);
+          const score = (i) => {
+            const about = plain([i.alt, i.title, i.closest('a, figure, [aria-label]')?.getAttribute('aria-label'), i.closest('figure')?.innerText].join(' '));
+            return words.filter((w) => about.includes(w)).length;
+          };
+          const best = all.map((i) => [score(i), shown(i), i]).filter((s) => words.length && s[0] >= Math.ceil(words.length * 0.6)).sort((a, b) => b[0] - a[0] || b[1] - a[1])[0];
+          img = best ? best[2] : null;
+        }
+      } else {
+        img = all.sort((a, b) => shown(b) - shown(a))[0] || null;
+        if (img && !shown(img)) img = null;
+      }
+      return img ? { url: img.currentSrc, alt: img.alt || '', width: img.naturalWidth, height: img.naturalHeight } : null;
+    })()`);
+    if (!found) throw new Error(wanted ? `No picture matches "${wanted}" on this page. Nothing was saved.` : "There is no picture on the screen of this page. Nothing was saved.");
+
+    let data: Buffer;
+    const inline = found.url.match(/^data:[^,]*;base64,(.+)$/s);
+    if (inline) data = Buffer.from(inline[1], "base64");
+    else {
+      const tree = await this.send<{ frameTree: { frame: { id: string } } }>("Page.getFrameTree");
+      const kept = await this.send<{ content: string; base64Encoded: boolean }>("Page.getResourceContent", {
+        frameId: tree.frameTree.frame.id,
+        url: found.url,
+      }).catch(() => null);
+      data = kept
+        ? Buffer.from(kept.content, kept.base64Encoded ? "base64" : "utf8")
+        : Buffer.from(
+            await this.evaluate<string>(`fetch(${JSON.stringify(found.url)}).then((r) => r.blob()).then((b) => new Promise((done) => {
+              const f = new FileReader(); f.onload = () => done(String(f.result).split(',')[1] || ''); f.readAsDataURL(b);
+            }))`),
+            "base64",
+          );
+    }
+    const ext = imageType(data);
+    if (!ext) throw new Error("The page did not give this picture as a normal image file. Nothing was saved.");
+    const name = (found.alt || "picture").replace(/[^\p{L}\p{N} _-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 50) || "picture";
+    await fs.promises.mkdir(folder, { recursive: true });
+    for (let i = 1; ; i++) {
+      const file = path.join(folder, `${name}${i > 1 ? ` ${i}` : ""}.${ext}`);
+      try {
+        await fs.promises.writeFile(file, data, { flag: "wx" });
+        return { path: file, width: found.width, height: found.height, description: found.alt };
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== "EEXIST" || i > 200) throw err;
+      }
+    }
   }
 
   private displayScaleFor(m: WindowMetrics): number {

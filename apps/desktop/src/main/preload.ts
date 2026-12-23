@@ -63,6 +63,7 @@ const api: SayDoneBridge = {
     ipcRenderer.invoke("saydone:submit-command", text),
   transcribeEarly: (id: number, audioBase64: string, mimeType: string) =>
     ipcRenderer.invoke("saydone:transcribe-early", id, audioBase64, mimeType),
+  submitCommand: (text: string) => ipcRenderer.invoke("saydone:submit-command", text),
   submitAudio: (audioBase64: string, mimeType: string, earlyId?: number) =>
     ipcRenderer.invoke("saydone:submit-audio", audioBase64, mimeType, earlyId),
   updateWaveform: (levels: number[]) =>

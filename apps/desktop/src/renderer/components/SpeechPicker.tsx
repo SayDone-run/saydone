@@ -54,6 +54,20 @@ export const SpeechPicker: React.FC<SpeechPickerProps> = ({ settings, onUpdate }
         ))}
       </div>
 
+      <div className="sd-field">
+        <label htmlFor="sd-answers">How to answer</label>
+        <select
+          id="sd-answers"
+          className="sd-select"
+          value={settings.answers ?? "same"}
+          onChange={(e) => onUpdate({ answers: e.target.value as AppSettings["answers"] })}
+        >
+          <option value="same">Like I ask: voice to voice, text to text</option>
+          <option value="voice">Always aloud</option>
+          <option value="text">Only in writing</option>
+        </select>
+      </div>
+
       {chosen.map((service) => {
         const owner = service.keyProvider;
         return (

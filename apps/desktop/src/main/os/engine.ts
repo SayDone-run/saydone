@@ -1,7 +1,10 @@
 import { evaluateClickRisk, evaluateEnterRisk, hotkeyNeedsConfirm, isActionUrl } from "./knownSafe";
 import { execFile, spawn } from "node:child_process";
 import fs from "node:fs/promises";
+import { statSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import type {
   ActionTier,
@@ -37,6 +40,7 @@ import {
 } from "./nativeUiAdapter";
 import { describeSeveral, isDisabled, isDone, isOutOfView, judge, pickElement, type ActionOutcome } from "./screenMap";
 import { checkSensitiveSurface } from "./sensitiveSurface";
+import { openChat, sendToOpenChat, type MessengerHands } from "./messenger";
 import { quoteAppleScript, quotePowerShell } from "./shellQuote";
 
 const execFileAsync = promisify(execFile);
@@ -75,6 +79,12 @@ export interface ScreenVisionAnalyzeOptions {
   target?: string;
   expectedWindow?: string;
   signal?: AbortSignal;
+}
+
+/** Whom the person means by "mum" or "Andrey", and in which app. */
+export interface PeopleBook {
+  find(who: string, app?: string): { app: string; chat: string } | undefined;
+  remember(who: string, app: string, chat: string): void;
 }
 
 export interface ScreenVisionAdapter {
@@ -140,7 +150,6 @@ const UNIMPLEMENTED_TOOLS = new Set([
   "whatsapp_send",
   "email_send",
   "slack_send",
-  "message_send",
   "post_publish",
   "fs_delete",
   "fs_trash",
@@ -167,6 +176,7 @@ const TIER2_TOOLS = new Set([
   "browser_form_fill",
   "browser_scroll",
   "browser_read_page",
+  "browser_save_image",
 ]);
 
 /** Local file tools: whatever they write stays on this computer. */
@@ -218,18 +228,20 @@ function defaultExecCommand(
     }));
   }
   return new Promise((resolve, reject) => {
-    const child = spawn(file, args, { stdio: ["pipe", "pipe", "pipe"] });
+    // These two stay in the background to serve the clipboard and would hold their output open for good.
+    const stays = file === "xclip" || file === "wl-copy";
+    const child = spawn(file, args, { stdio: ["pipe", stays ? "ignore" : "pipe", stays ? "ignore" : "pipe"] });
     let stdout = "";
     let stderr = "";
-    child.stdout.on("data", (d) => (stdout += d.toString()));
-    child.stderr.on("data", (d) => (stderr += d.toString()));
+    child.stdout?.on("data", (d) => (stdout += d.toString()));
+    child.stderr?.on("data", (d) => (stderr += d.toString()));
     child.on("error", reject);
     child.on("close", (code) => {
       if (code === 0) resolve({ stdout, stderr });
       else reject(new Error(stderr || `${file} exited with code ${code}`));
     });
-    child.stdin.write(input);
-    child.stdin.end();
+    child.stdin!.on("error", () => {});
+    child.stdin!.end(input);
   });
 }
 
@@ -254,6 +266,7 @@ export class NativeOsEngine {
   private browserEngine?: CdpBrowserEngine;
   private nativeUiAdapter: NativeUiAdapter;
   private lastOtherWindow: NativeWindowInfo | null = null;
+  private people?: PeopleBook;
   private platform: NodeJS.Platform;
   private runCmd: CommandRunner;
   private isAbortedCheck?: () => boolean;
@@ -274,6 +287,7 @@ export class NativeOsEngine {
     backupRoot?: string;
     photoEngine?: PhotoEngine;
     profile?: ProfileStore;
+    people?: PeopleBook;
   }) {
     this.guardrails = options?.guardrails ?? DEFAULT_GUARDRAILS;
     this.visionAdapter = options?.visionAdapter;
@@ -292,6 +306,7 @@ export class NativeOsEngine {
     this.runCmd = options?.execCommand ?? defaultExecCommand;
     this.photoEngine = options?.photoEngine;
     this.profile = options?.profile;
+    this.people = options?.people;
     this.fileOps = new FileOpsEngine({
       platform: this.platform,
       runCmd: this.runCmd,
@@ -402,6 +417,7 @@ export class NativeOsEngine {
         browserEngine: this.browserEngine,
       });
     }
+    if (input.tool.trim().toLowerCase() === "message_send") return this.sendMessage(input, options);
     const photoRisk = inspectPhotoToolRisk(input.tool, input.payload);
     if (photoRisk?.requireConfirm && !options?.approvedByUser) {
       const reason = photoRisk.reason ?? "Photo action requires confirmation.";
@@ -642,6 +658,131 @@ export class NativeOsEngine {
         evaluation,
       };
     }
+  }
+
+  /**
+   * Finds the chat first and only then asks: the person says yes to the name that is really open.
+   * A similar name, two equal names or no name never lead to a message.
+   */
+  private async sendMessage(
+    input: ToolCallInput,
+    options?: { approvedByUser?: boolean; isAborted?: () => boolean; signal?: AbortSignal },
+  ): Promise<ExecutionResult> {
+    const text = String(input.payload.text ?? "").trim();
+    const who = String(input.payload.who ?? "").trim();
+    const known = who ? this.people?.find(who, String(input.payload.app ?? "").trim() || undefined) : undefined;
+    const app = String(input.payload.app ?? "").trim() || known?.app || "";
+    const chat = String(input.payload.chat ?? "").trim() || known?.chat || who;
+    const files = (Array.isArray(input.payload.files) ? input.payload.files : []).map(String).filter(Boolean);
+    const tier = "tier1_native_api" as const;
+    const fail = (error: string): ExecutionResult => ({ status: /^(?:Blocked|Stopped|Aborted)/.test(error) ? "blocked" : "error", tier, error });
+    if (!app) return fail("Ask the user which app to send it in, for example Telegram or WhatsApp. Nothing was sent.");
+    if (!chat) return fail("Ask the user who should get it. Nothing was sent.");
+    if (!text && !files.length) return fail("There is nothing to send: give text or files.");
+    const paths: string[] = [];
+    for (const file of files) {
+      const check = validateSafeFsPath(file, { allowHomeRoot: false });
+      if (!check.ok) return fail(`Blocked: ${check.reason ?? "this file cannot be sent."}`);
+      if (!statSync(check.resolved, { throwIfNoEntry: false })?.isFile()) return fail(`There is no file ${file}. Nothing was sent.`);
+      paths.push(check.resolved);
+    }
+
+    const hands = this.messengerHands(options);
+    try {
+      const found = await openChat(hands, app, chat);
+      this.assertNotAborted(options);
+      if (found.state !== "open") {
+        const names = found.found.map((n) => `"${n}"`).join(", ");
+        return fail(
+          found.state === "choose"
+            ? `Several chats are called "${chat}" in ${app}: ${names}. Ask the user which one. Nothing was sent.`
+            : `There is no chat called "${chat}" in ${app}.${names ? ` Similar: ${names}.` : ""} Ask the user which chat it is, then call message_send again with who and the exact chat. Nothing was sent.`,
+        );
+      }
+      if (!options?.approvedByUser && this.guardrails.alwaysConfirmSend) {
+        const reason = "Sending an external message or public post requires Confirm approval.";
+        const evaluation: ConfirmEvaluation = { requiresConfirm: true, hardBlocked: false, risk: "high", category: "send", reason };
+        return {
+          status: "needs_confirm",
+          tier: "tier4_confirm_guard",
+          evaluation,
+          proposedAction: {
+            id: input.id,
+            tool: input.tool,
+            title: input.title ?? "Send message",
+            target: `${app} · ${chat}`,
+            summary: reason,
+            payload: { ...(who ? { who } : {}), app, chat, ...(text ? { text } : {}), ...(paths.length ? { files: paths } : {}) },
+            tier: "tier4_confirm_guard",
+            risk: "high",
+            requiresConfirm: true,
+            reason,
+          },
+        };
+      }
+      // What the person had copied goes back once the message is out.
+      const usesClipboard = paths.length > 0 || /[\r\n]/.test(text);
+      const copied = usesClipboard
+        ? await this.executeTier1({ id: "keep", tool: "clipboard_read", payload: {} }, options).then((r) => String((r as { text?: string })?.text ?? ""), () => "")
+        : "";
+      let sent: Awaited<ReturnType<typeof sendToOpenChat>>;
+      try {
+        sent = await sendToOpenChat(hands, app, chat, text, paths);
+      } finally {
+        if (copied) await this.executeTier1({ id: "restore", tool: "clipboard_write", payload: { text: copied } }).catch(() => undefined);
+      }
+      if (who) this.people?.remember(who, app, chat);
+      return { status: "executed", tier, output: { ...sent, app, chat, files: paths.length } };
+    } catch (err) {
+      return fail(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  private messengerHands(options?: { approvedByUser?: boolean; isAborted?: () => boolean; signal?: AbortSignal }): MessengerHands {
+    const signal = options?.signal;
+    const see = this.visionAdapter;
+    return {
+      adapter: this.nativeUiAdapter,
+      pasteKeys: this.platform === "darwin" ? "Cmd+V" : "Ctrl+V",
+      focusApp: async (app) => {
+        await this.executeTier1({ id: "focus", tool: "app_focus", payload: { app } }, options);
+      },
+      front: () => this.ensureSafeActiveNativeWindow(undefined, { ...options, approvedByUser: false }),
+      wait: async (ms) => {
+        await new Promise((resolve) => setTimeout(resolve, ms));
+        this.assertNotAborted(options);
+      },
+      locate: async (what) => {
+        const seen = await see?.captureAndAnalyze(what, { mode: "locate", target: what, signal });
+        return seen && seen.targetFound !== false ? (seen.suggestedPhysicalPoint ?? seen.suggestedPoint ?? null) : null;
+      },
+      read: async (question) => (see ? (await see.captureAndAnalyze(question, { mode: "inspect", signal })).summary.trim() : null),
+      copyText: async (text) => {
+        await this.executeTier1({ id: "copy", tool: "clipboard_write", payload: { text } }, options);
+      },
+      copyFiles: (paths) => this.copyFiles(paths),
+    };
+  }
+
+  /** Files on the clipboard can be pasted into any messenger, like after "Copy" in the file manager. */
+  private async copyFiles(paths: string[]): Promise<void> {
+    if (this.platform === "darwin") {
+      const list = paths.map((p) => `(POSIX file ${quoteAppleScript(p)}) as alias`).join(", ");
+      // Several files need the system's own clipboard: AppleScript alone keeps only one.
+      await this.runCmd("osascript", [
+        "-l", "JavaScript", "-e",
+        `ObjC.import("AppKit"); const p = $.NSPasteboard.generalPasteboard; p.clearContents; p.writeObjects($(${JSON.stringify(paths)}.map((f) => $.NSURL.fileURLWithPath(f))));`,
+      ]).catch(() => this.runCmd("osascript", ["-e", `set the clipboard to ${list}`]));
+      return;
+    }
+    if (this.platform === "win32") {
+      await this.runCmd("powershell.exe", ["-NoProfile", "-STA", "-Command", `Set-Clipboard -LiteralPath ${paths.map((p) => quotePowerShell(p)).join(", ")}`]);
+      return;
+    }
+    const uris = paths.map((p) => pathToFileURL(p).href).join("\r\n");
+    await this.runCmd("wl-copy", ["--type", "text/uri-list"], uris).catch(() =>
+      this.runCmd("xclip", ["-selection", "clipboard", "-t", "text/uri-list"], uris),
+    );
   }
 
   private assertNotAborted(options?: { isAborted?: () => boolean; signal?: AbortSignal }): void {
@@ -1627,6 +1768,9 @@ export class NativeOsEngine {
         const amt =
           typeof input.payload.amount === "number" ? input.payload.amount : undefined;
         return browser.scroll(dir, amt);
+      }
+      if (tool === "browser_save_image") {
+        return browser.saveImage(input.payload.target === undefined ? undefined : String(input.payload.target), path.join(os.homedir(), "Downloads"));
       }
       if (tool === "browser_read_page") {
         return browser.readPage();

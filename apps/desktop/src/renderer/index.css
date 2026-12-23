@@ -353,6 +353,25 @@ code {
   mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent);
 }
 
+.hud-type {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  color: var(--ink-primary);
+  -webkit-app-region: no-drag;
+}
+
+.hud-type::placeholder {
+  color: var(--ink-secondary);
+}
+
 .hud-word {
   animation: word-light 420ms ease-out both;
 }

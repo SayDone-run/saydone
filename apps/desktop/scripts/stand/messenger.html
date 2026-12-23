@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>Telegram</title>
+<style>body{margin:0;display:flex;height:100vh;font:15px sans-serif}aside{width:300px;border-right:1px solid #ccc;overflow:auto}aside input{width:270px;margin:10px;padding:8px}
+.row{display:block;width:100%;text-align:left;padding:10px;border:0;background:#fff}h4{margin:8px 10px}main{flex:1;display:flex;flex-direction:column}header{padding:14px;font-weight:bold;height:20px}#log{flex:1;overflow:auto;padding:10px}
+#log div{margin:6px;padding:8px;background:#dff;width:max-content;max-width:400px;white-space:pre-wrap}#box{height:60px;margin:10px}#send{position:fixed;inset:120px 200px auto 350px;background:#fff;border:1px solid #888;padding:20px}</style>
+<aside><input id="q" type="search" aria-label="Search" placeholder="Search"><div id="list"></div></aside>
+<main hidden><header id="who"></header><div id="log"></div><textarea id="box" aria-label="Write a message..." placeholder="Write a message..."></textarea></main>
+<div id="send" hidden><p>Send a file</p><p id="fname"></p><input id="cap" aria-label="Caption" placeholder="Caption"></div>
+<script>
+const chats=["Работа","Мама ❤️","Мамочки 5Б класс","Андрей","Любимая","Андрей ","Tante Helga","Олена Коваль","Mum","Сергій"];
+const sent=[];let open=null,files=[];const $=(i)=>document.getElementById(i);
+const old={Сергій:"не дописав"};
+function draw(){const q=$("q").value.trim().toLowerCase();const hit=chats.filter(c=>c.toLowerCase().includes(q));
+ $("list").innerHTML="";for(const c of hit){const b=document.createElement("button");b.className="row";b.textContent=c+", last message 12:40";b.onclick=()=>show(c);$("list").append(b)}
+ if(q){const h=document.createElement("h4");h.textContent="Messages";$("list").append(h);const b=document.createElement("button");b.className="row";b.textContent="Мама ❤️, "+q+" in an old message";b.onclick=()=>show("Работа");$("list").append(b)}}
+function show(c){open=c;document.querySelector("main").hidden=false;$("who").textContent=c;$("log").innerHTML="";$("box").value=old[c]||"";$("q").value="";draw()}
+function push(text,f){sent.push({chat:open,text,files:f});const d=document.createElement("div");d.textContent=(f.length?"["+f.join(", ")+"] ":"")+text;$("log").append(d)}
+$("q").oninput=()=>setTimeout(draw,250);
+$("box").onkeydown=(e)=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();if($("box").value.trim())push($("box").value,[]);$("box").value=""}};
+document.onpaste=(e)=>{const f=[...e.clipboardData.files];if(f.length&&open){e.preventDefault();files=f.map(x=>x.name);$("fname").textContent=files.join(", ");$("cap").value="";$("send").hidden=false;$("cap").focus()}};
+$("cap").onkeydown=(e)=>{if(e.key==="Enter"){push($("cap").value,files);$("send").hidden=true;$("box").focus()}};
+function state(){return{sent,open}} draw();
+</script>

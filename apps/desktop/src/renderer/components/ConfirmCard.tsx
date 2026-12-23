@@ -18,6 +18,8 @@ export const ConfirmCard: React.FC<ConfirmCardProps> = ({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      // Enter in the text field sends the words there; it must not approve anything.
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === "Enter") {
         e.preventDefault();
         onApprove(request.id);

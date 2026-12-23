@@ -106,12 +106,19 @@ export const DEFAULT_OS_TOOLS: ToolDefinition[] = [
   ...PHOTO_SEARCH_TOOLS,
   ...FORMS_MATH_TOOLS,
   {
-    name: "telegram_send",
-    description: "Propose sending a Telegram message (always gated by Confirm).",
+    name: "message_send",
+    description:
+      "Send a text, a picture, a video or another file to a person or group in a messenger on this computer (Telegram, WhatsApp, Signal, Viber...). It opens the app, finds the chat by its exact name, asks the user and sends. Do not click through the messenger yourself.",
     parameters: {
       type: "object",
-      properties: { recipient: { type: "string" }, message: { type: "string" } },
-      required: ["recipient", "message"],
+      properties: {
+        who: { type: "string", description: "The person as the user calls them, in the basic form: \"мама\" for \"моей маме\", \"Андрей\" for \"Андрею\"" },
+        app: { type: "string", description: "The messenger, for example Telegram. Leave out if the user did not name it" },
+        chat: { type: "string", description: "The exact chat name, only when it differs from who, for example after the user chose one" },
+        text: { type: "string", description: "The finished message in the user's own voice, or the caption of the files" },
+        files: { type: "array", items: { type: "string" }, description: "Full paths of the files to send" },
+      },
+      required: ["who"],
     },
   },
   {
@@ -121,6 +128,15 @@ export const DEFAULT_OS_TOOLS: ToolDefinition[] = [
       type: "object",
       properties: { url: { type: "string" } },
       required: ["url"],
+    },
+  },
+  {
+    name: "browser_save_image",
+    description:
+      "Save a picture from the open page into Downloads and return its path. Without target it takes the largest picture on the screen. Use the path afterwards to change, move or send it.",
+    parameters: {
+      type: "object",
+      properties: { target: { type: "string", description: "Snapshot element ID, CSS selector, or words from the picture's description" } },
     },
   },
   {
@@ -388,6 +404,8 @@ export function buildSystemPrompt(toneMode: ToneMode): string {
     "Prefer Tier 1 native OS APIs and Tier 2 filesystem/browser tools before falling back to Tier 3 Smart Screen Vision.",
     "Browser workflow: use browser_navigate to open a URL, browser_snapshot to inspect interactive elements before clicking or typing by description, browser_click / browser_type to interact, browser_scroll to scroll, and browser_read_page to read or summarize a page.",
     "Web forms: call browser_form_read, then browser_form_fill once with every value the user gave. Never invent a value: ask for missing required ones. Tell the user which fields were not accepted, and leave agreement ticks to them. Press the final button only if the user asked for the finished thing (to send, to create the account); the app then asks them to approve.",
+    "Messages to people: call message_send once with who, app, text and files. Write the text yourself when the user asks for a greeting or an idea, as the user would say it, in the language they use with that person. \"My mum\", \"my girlfriend\" and first names are enough: the app finds the chat. If it answers that there is no such chat or several, ask the user which one. After it is sent, say so in one short sentence.",
+    "Words like \"this picture\", \"it\" and \"him too\" can mean something from the last few messages of this conversation.",
     "A long message can hold a story around the request. Find what the user asks for and do all of it; put only what they asked for into documents and messages, never the story itself.",
     "Never read, enter, or interact with password, PIN, credit card, CVV, or OTP/2FA fields.",
     "Never execute external sends, form submissions, file deletions, purchases, payments, or destructive shell commands without the Confirm safety gate.",

@@ -42,7 +42,7 @@ import {
   releaseLinuxModifierKeys,
 } from "../control/emergencyStop";
 import { TargetOverlayManager } from "../overlay/targetOverlayManager";
-import { DEFAULT_OS_TOOLS, resumeAgentTurn, runAgentTurn, type AgentResumeState } from "../llm/provider";
+import { DEFAULT_OS_TOOLS, resumeAgentTurn, runAgentTurn, type AgentResumeState, type ChatMessage } from "../llm/provider";
 import { McpClientManager } from "../mcp/clientManager";
 import { SayDoneMcpHostServer } from "../mcp/hostServer";
 import { BusinessStoreManager, registerBusinessIpc } from "../business";
@@ -50,7 +50,7 @@ import { registerMcpIpc } from "../mcp/ipc";
 import { PhotoEngine, registerPhotoIpc } from "../photos";
 import { McpSecretStore } from "../mcp/secretStore";
 import { DEFAULT_GUARDRAILS } from "../os/confirmGuard";
-import { NativeOsEngine, type ToolCallInput } from "../os/engine";
+import { NativeOsEngine, type ExecutionResult, type ToolCallInput } from "../os/engine";
 import { LinuxNativeUiAdapter } from "../os/linuxNativeUiAdapter";
 import { MacOsNativeUiAdapter } from "../os/macosNativeUiAdapter";
 import { WindowsNativeUiAdapter } from "../os/windowsNativeUiAdapter";
@@ -113,6 +113,15 @@ export function mapDarwinPermissions(input: {
   };
 }
 
+/** Files made in a turn, so that the next words can mean them: "take the background off it". */
+function madeFiles(results: ExecutionResult[]): string {
+  const paths = results.flatMap((r) => {
+    const out = r.status === "executed" ? (r.output as Record<string, unknown> | undefined) : undefined;
+    return [out?.path, out?.outputPath, out?.savedPath].filter((p): p is string => typeof p === "string");
+  });
+  return paths.length ? `\n(Files: ${[...new Set(paths)].slice(-5).join(", ")})` : "";
+}
+
 export class DesktopIpcBridge {
   private settings: AppSettings = { ...DEFAULT_SETTINGS };
   private secrets: StoredSecrets = {};
@@ -133,6 +142,7 @@ export class DesktopIpcBridge {
   private emergencyStopCtrl: EmergencyStopController;
   private dryRunCtrl = new DryRunController();
   private memoryStore: LocalMemoryStore;
+  private talk: { at: number; said: string; answered: string }[] = [];
   private profile: ProfileStore;
   /** Kept so that the AI still knows it after the person has answered a question. */
   private turnSystemNote: string | undefined;
@@ -297,6 +307,10 @@ export class DesktopIpcBridge {
       nativeUiAdapter,
       photoEngine: this.photoEngine,
       profile: this.profile,
+      people: {
+        find: (who, app) => this.memoryStore.findPerson(who, app),
+        remember: (who, app, chat) => this.memoryStore.rememberPerson(who, app, chat),
+      },
     });
 
     this.emergencyStopCtrl = new EmergencyStopController({
@@ -527,8 +541,10 @@ export class DesktopIpcBridge {
     });
 
     ipcMain.handle("saydone:submit-command", async (_e, text: string) => {
+      const typed = String(text ?? "").trim();
+      if (!typed) return this.pipeline.getSnapshot();
       this.commandWasSpoken = false;
-      return this.handleCommand(text);
+      return this.answerOrCommand(typed, this.pipeline.getSnapshot().pendingConfirm?.id ?? null);
     });
 
     ipcMain.handle(
@@ -754,20 +770,44 @@ export class DesktopIpcBridge {
       // An answer to a question that has closed meanwhile is not a new command.
       return { transcript, session: this.pipeline.markDone("That question is already closed.") };
     }
-    if (!pending) return { transcript, session: await this.handleCommand(transcript) };
+    return { transcript, session: await this.answerOrCommand(transcript, confirmId) };
+  }
 
-    const answer = parseSpokenConfirm(transcript, pending.action.risk === "critical");
-    if (answer === "no") return { transcript, session: await this.resolveConfirm(pending.id, false) };
-    if (answer === "yes" && pending.id === confirmId) {
-      return { transcript, session: await this.resolveConfirm(pending.id, true) };
+  /** Words are an answer while a question is open, a correction of the message it is about, or a new command. */
+  private async answerOrCommand(words: string, confirmId: string | null): Promise<VoiceSessionSnapshot> {
+    const pending = this.pipeline.getSnapshot().pendingConfirm;
+    if (!pending) return this.handleCommand(words);
+    const answer = parseSpokenConfirm(words, pending.action.risk === "critical");
+    if (answer === "yes" && pending.id === confirmId) return this.resolveConfirm(pending.id, true);
+    const more = words.trim().split(/\s+/).length > 2;
+    // "No, write that we meet at six": the old message is dropped and a new one is made and asked about again.
+    if (pending.action.tool === "message_send" && this.pendingTool?.id === pending.id && more) {
+      await this.resolveConfirm(pending.id, false);
+      this.pipeline.setAssistantReply("");
+      return this.handleCommand(words);
     }
-    return {
-      transcript,
-      session: this.finishWithoutCommand(
-        `Heard “${transcript.slice(0, 80)}”. Answer the question first: ` +
-          (pending.action.risk === "critical" ? "say “confirm” or “no”." : "say “yes” or “no”."),
-      ),
-    };
+    if (answer === "no") {
+      this.note(words, "Cancelled. Nothing was done.");
+      return this.resolveConfirm(pending.id, false);
+    }
+    return this.finishWithoutCommand(
+      `Heard “${words.slice(0, 80)}”. Answer the question first: ` +
+        (pending.action.risk === "critical" ? "say “confirm” or “no”." : "say “yes” or “no”."),
+    );
+  }
+
+  /** The last few exchanges, so that "send it to him too" is understood. Kept in memory only, for a quarter of an hour. */
+  private recall(): ChatMessage[] {
+    const since = Date.now() - 15 * 60_000;
+    this.talk = this.talk.filter((t) => t.at > since).slice(-8);
+    return this.talk.flatMap((t) => [
+      { role: "user" as const, content: t.said },
+      { role: "assistant" as const, content: t.answered },
+    ]);
+  }
+
+  private note(said: string, answered: string): void {
+    this.talk.push({ at: Date.now(), said: said.slice(0, 1500), answered: answered.slice(0, 1500) || "-" });
   }
 
   /** Shows a message without dropping a confirmation that still waits for an answer. */
@@ -917,6 +957,7 @@ export class DesktopIpcBridge {
           return this.pipeline.getSnapshot();
         }
         const reply = resumed.replyText.trim() || `Done — ${tool.title ?? tool.tool} completed.`;
+        this.note("(The user said yes.)", reply + madeFiles(resumed.toolResults));
         return this.finishWithTts(reply);
       } catch (err) {
         if (signal.aborted || !this.emergencyStopCtrl.isEpochCurrent(epoch)) return this.pipeline.getSnapshot();
@@ -999,7 +1040,7 @@ export class DesktopIpcBridge {
           config: this.settings.provider,
           apiKey,
           toneMode: this.settings.toneMode,
-          messages: [{ role: "user", content: text }],
+          messages: [...this.recall(), { role: "user", content: text }],
           systemNote,
           signal,
           onStatus: (status) => {
@@ -1044,6 +1085,7 @@ export class DesktopIpcBridge {
           payload: pa.payload,
         };
         this.pendingResume = turn.resumeState ?? null;
+        this.note(text, `(Waiting for the user's yes, not done yet: ${pa.tool} ${JSON.stringify(pa.payload).slice(0, 1200)})`);
         this.requestConfirm(pa, this.pipeline.getSnapshot().transcript);
         return this.pipeline.getSnapshot();
       }
@@ -1051,6 +1093,7 @@ export class DesktopIpcBridge {
       const reply = turn.replyText.trim() || (turn.toolResults.some((r) => r.status === "executed")
         ? "Completed via native OS engine."
         : "I could not do this, so nothing was changed. Please say it another way.");
+      this.note(text, reply + madeFiles(turn.toolResults));
       if (this.memoryStore.isEnabled() && !this.dryRunCtrl.isEnabled()) {
         this.memoryStore.addEntry({
           category: "recent_task",
@@ -1073,6 +1116,8 @@ export class DesktopIpcBridge {
     const signal = this.pipeline.createTurnAbortSignal();
     // The text is ready now; speech takes a moment longer.
     this.pipeline.setAssistantReply(reply);
+    const answers = this.settings.answers ?? "same";
+    if (answers === "text" || (answers === "same" && !this.commandWasSpoken)) return this.pipeline.markDone(reply, null);
     const tts = this.speaker();
     try {
       const out = await tts.speak(reply, this.settings.voiceSlug, signal);

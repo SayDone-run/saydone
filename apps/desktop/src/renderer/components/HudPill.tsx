@@ -1,5 +1,5 @@
-import React from "react";
-import { Mic, SlidersHorizontal, Square } from "lucide-react";
+import React, { useState } from "react";
+import { Keyboard, Mic, SlidersHorizontal, Square } from "lucide-react";
 import type { OrbitState, VoiceSessionSnapshot } from "../../shared/types";
 import { OrbitCoreCanvas } from "./OrbitCoreCanvas";
 
@@ -45,6 +45,7 @@ interface HudPillProps {
   onBargeIn: () => void;
   onEmergencyStop?: () => void;
   onToggleSettings: () => void;
+  onType?: (text: string) => void;
 }
 
 export const HudPill: React.FC<HudPillProps> = ({
@@ -55,7 +56,10 @@ export const HudPill: React.FC<HudPillProps> = ({
   onBargeIn,
   onEmergencyStop,
   onToggleSettings,
+  onType,
 }) => {
+  const [typing, setTyping] = useState(false);
+  const [draft, setDraft] = useState("");
   const { state } = session;
   const isListening = state === "listening";
   const isWorking = state === "thinking" || state === "acting";
@@ -76,7 +80,30 @@ export const HudPill: React.FC<HudPillProps> = ({
       </div>
 
       <div className="hud-center">
-        <div className="hud-transcript"><LitWords text={session.transcript || "What should I do?"} /></div>
+        {typing && !isListening ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!draft.trim() || isWorking) return;
+              onType?.(draft.trim());
+              setDraft("");
+            }}
+          >
+            <input
+              className="hud-type"
+              autoFocus
+              aria-label="Type what to do"
+              placeholder={session.transcript || "Type what to do"}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setTyping(false);
+              }}
+            />
+          </form>
+        ) : (
+          <div className="hud-transcript"><LitWords text={session.transcript || "What should I do?"} /></div>
+        )}
         <div className={state === "done" && !settingsOpen ? "hud-sub is-answer" : "hud-sub"}>
           <span className={isListening || isWorking ? "hud-state is-live" : "hud-state"} aria-live="polite">
             {STATE_LABEL[state]}
@@ -94,6 +121,17 @@ export const HudPill: React.FC<HudPillProps> = ({
       )}
 
       <div className="hud-actions">
+        {onType && (
+          <button
+            type="button"
+            className={typing ? "hud-btn is-on" : "hud-btn"}
+            onClick={() => setTyping((v) => !v)}
+            title={typing ? "Hide the text field" : "Type instead of speaking"}
+            aria-label={typing ? "Hide the text field" : "Type instead of speaking"}
+          >
+            <Keyboard size={18} strokeWidth={1.7} />
+          </button>
+        )}
         <button
           type="button"
           className={settingsOpen ? "hud-btn is-on" : "hud-btn"}

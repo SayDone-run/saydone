@@ -88,6 +88,8 @@ export interface AppSettings {
   provider: ProviderConfig;
   voiceSlug: string;
   /** Unset means automatic. */
+  /** "same": aloud to a spoken command, in writing to a typed one. */
+  answers?: "same" | "voice" | "text";
   speech?: { listen: SpeechServiceId; speak: SpeechServiceId };
   language: string;
   toneMode: ToneMode;
@@ -203,7 +205,7 @@ export interface InstantCommandResult {
   dryRun: boolean;
 }
 
-export type MemoryCategory = "preference" | "recent_task" | "app_note";
+export type MemoryCategory = "preference" | "recent_task" | "app_note" | "person";
 
 export interface MemoryEntry {
   id: string;
@@ -397,6 +399,8 @@ export interface SayDoneBridge {
   submitTextCommand(text: string): Promise<VoiceSessionSnapshot>;
   /** Transcribes a recording that may turn out to be complete. Never acts on it. */
   transcribeEarly(id: number, audioBase64: string, mimeType: string): Promise<void>;
+  /** A typed command, or a typed answer to the question on screen. */
+  submitCommand?(text: string): Promise<VoiceSessionSnapshot>;
   submitAudio(audioBase64: string, mimeType: string, earlyId?: number): Promise<VoiceSessionSnapshot>;
   updateWaveform(levels: number[]): Promise<void>;
   resolveConfirm(id: string, approved: boolean): Promise<VoiceSessionSnapshot>;

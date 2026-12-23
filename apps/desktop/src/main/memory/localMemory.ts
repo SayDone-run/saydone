@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { MemoryCategory, MemoryEntry, MemorySnapshot } from "../../shared/types";
+import { plainName } from "../os/messenger";
 import { checkSensitiveUrl } from "../browser/cdpEngine";
 
 const SENSITIVE_TEXT_PATTERNS: Array<{ re: RegExp; reason: string }> = [
@@ -190,6 +191,23 @@ export class LocalMemoryStore {
     return { ok: true, entry };
   }
 
+  /** Whom the person means by a name: learned when they approve a message, and shown in Settings, Memory. */
+  public findPerson(who: string, app?: string): { app: string; chat: string } | undefined {
+    if (!this.enabled) return undefined;
+    const same = (a: string, b: string) => plainName(a) === plainName(b);
+    const entry = this.entries.find((e) => e.category === "person" && same(e.title, who) && (!app || same(e.appName ?? "", app)));
+    return entry?.appName ? { app: entry.appName, chat: entry.content } : undefined;
+  }
+
+  public rememberPerson(who: string, app: string, chat: string): void {
+    const known = this.findPerson(who, app);
+    if (known && plainName(known.chat) === plainName(chat)) return;
+    this.entries = this.entries.filter(
+      (e) => !(e.category === "person" && plainName(e.title) === plainName(who) && plainName(e.appName ?? "") === plainName(app)),
+    );
+    this.addEntry({ category: "person", title: who, content: chat, appName: app, userApproved: true });
+  }
+
   public updateEntry(
     id: string,
     patch: { title?: string; content?: string; appName?: string },
@@ -240,6 +258,7 @@ export class LocalMemoryStore {
 
     const prefs = this.entries.filter((e) => e.category === "preference").slice(0, 12);
     const notes = this.entries.filter((e) => e.category === "app_note").slice(0, 12);
+    const people = this.entries.filter((e) => e.category === "person").slice(0, 40);
     const recent = this.entries.filter((e) => e.category === "recent_task").slice(0, 8);
 
     const lines: string[] = [
@@ -257,6 +276,12 @@ export class LocalMemoryStore {
       for (const n of notes) {
         const prefix = n.appName ? `[${sanitizeForPromptData(n.appName)}] ` : "";
         lines.push(`- ${prefix}${sanitizeForPromptData(n.title)}: ${sanitizeForPromptData(n.content)}`);
+      }
+    }
+    if (people.length > 0) {
+      lines.push("People the user writes to (message_send finds the chat by who):");
+      for (const p of people) {
+        lines.push(`- ${sanitizeForPromptData(p.title)}: ${sanitizeForPromptData(p.appName ?? "")}, chat "${sanitizeForPromptData(p.content)}"`);
       }
     }
     if (recent.length > 0) {
