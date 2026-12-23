@@ -1,0 +1,67 @@
+name: Windows Film Trial
+
+# Shows how the desktop and the panel look on Windows. Pictures are kept with the run; nothing is released from here.
+on:
+  push:
+    branches: ["release-test/mac-test-win-film"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: win-film
+  cancel-in-progress: true
+
+jobs:
+  look:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build the app
+        working-directory: apps/desktop
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Recorder and LibreOffice
+        run: choco install ffmpeg libreoffice-fresh -y --no-progress | Select-Object -Last 4
+      - name: Prepare the desktop
+        run: |
+          $out = "$env:RUNNER_TEMP\out"; New-Item -ItemType Directory -Force $out | Out-Null
+          # The largest screen this Windows accepts
+          foreach ($s in @(2560,1440), @(1920,1200), @(1920,1080), @(1680,1050), @(1600,900), @(1440,900), @(1280,720)) {
+            try { Set-DisplayResolution -Width $s[0] -Height $s[1] -Force -ErrorAction Stop } catch { "$($s -join 'x'): $_" | Add-Content "$out\log.txt" }
+            if ("$(Get-DisplayResolution)" -match "$($s[0])x$($s[1])") { break }
+          }
+          "$(Get-DisplayResolution)" | Add-Content "$out\log.txt"
+          ./apps/desktop/scripts/film/windows-desk.ps1 *>&1 | Tee-Object -Append "$out\log.txt"
+      - name: Pictures
+        run: |
+          $out = "$env:RUNNER_TEMP\out"
+          function Shot($n) { ffmpeg -y -loglevel error -f gdigrab -i desktop -frames:v 1 "$out\$n.png" }
+          Shot 1-desk
+          Get-Process powershell -ErrorAction SilentlyContinue | Select-Object Id, MainWindowTitle | Out-String | Add-Content "$out\log.txt"
+          Push-Location apps/desktop
+          Start-Process node_modules\electron\dist\electron.exe "." -RedirectStandardOutput "$out\app.log" -RedirectStandardError "$out\app-err.log"
+          Pop-Location
+          Start-Sleep 12; Shot 2-panel
+          "Month,Orders,Revenue`nJanuary,412,38600`nFebruary,438,41200" | Set-Content "$env:USERPROFILE\Documents\Sales.csv"
+          Start-Process explorer "$env:USERPROFILE\Documents"; Start-Sleep 5; Shot 3-files
+          Start-Process chrome "--no-first-run --no-default-browser-check --disable-search-engine-choice-screen --start-maximized https://www.google.com/maps/search/barber+shop+near+200+Broadway+New+York?hl=en"; Start-Sleep 14; Shot 4-maps
+      - name: Store the result
+        if: always()
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/out"
+          git init -q .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Film trial for ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/test-results/win-look"
