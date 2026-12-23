@@ -12,7 +12,7 @@ export const SITE = {
   hnUrl: "https://news.ycombinator.com/user?id=saydonerun",
   author: "Viacheslav",
   logo: "https://saydone.run/assets/logo-dot-orbit-mark.png",
-  version: "0.1.0-preview",
+  version: "0.1.1-preview",
   ogImage: "https://saydone.run/assets/chrome-prism-banner.png",
 } as const;
 

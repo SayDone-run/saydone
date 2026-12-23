@@ -21,14 +21,15 @@ export const FEATURES = {
   providers: "available",
   studioVoices: "available",
   installers: "available",
+  nativeAppControl: "available",
+  offlineSpeech: "available",
 
   // Not available yet
-  nativeAppControl: "soon",
+  macNativeControl: "soon",
   screenVision: "soon",
   messengers: "soon",
   killSwitch: "soon",
   bargeIn: "soon",
-  offlineSpeech: "soon",
   wakeWord: "soon",
   showOnce: "soon",
   screenWatcher: "soon",

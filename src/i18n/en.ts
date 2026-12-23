@@ -106,10 +106,11 @@ export const en = {
     localFiles: "List, search and organize local files",
     systemVoice: "Spoken replies through your system voice",
     toneModes: "Polite, Direct and Unfiltered reply tone",
-    providers: "Ollama, LM Studio, Groq, Gemini, OpenRouter, GitHub Models, OpenAI, Claude, xAI Grok, custom URL",
+    providers: "Ollama, LM Studio, QVAC, Groq, Gemini, OpenRouter, GitHub Models, OpenAI, Claude, xAI Grok, custom URL",
     studioVoices: "OpenAI voices with your own OpenAI key",
     installers: "Public installers for Windows and Linux with checksums",
-    nativeAppControl: "Clicking and typing inside native apps (Accessibility / UI Automation)",
+    nativeAppControl: "Clicking and typing inside other programs on Windows and Linux",
+    macNativeControl: "Clicking and typing inside native Mac apps (Accessibility)",
     screenVision: "Smart Screen Vision",
     messengers: "Sending in messengers with Chat-Header Lock",
     killSwitch: "Double-Esc instant stop",
@@ -345,13 +346,14 @@ export const en = {
       taglines: {
         ollama: "Runs the model on your own computer. No API key needed.",
         lmstudio: "OpenAI-compatible local server for GGUF & MLX models — no API key required.",
+        qvac: "Tether's open-source kit for running AI on your own computer. No API key needed.",
         gemini: "Free API tier with tool calling. Multi-step Chrome commands were tested end to end with this model.",
         groq: "Ultra-low-latency Llama 3.3 70B inference that pairs cleanly with free Whisper STT.",
         openrouter: "One endpoint for free open-weights models such as Llama 3.3 and Qwen.",
         "github-models": "Free developer tier via your GitHub token with OpenAI-compatible chat completions.",
         openai: "Your own OpenAI key for GPT-4o and o3-mini with function calling.",
         anthropic: "Your own Anthropic key for Claude Sonnet 4.5.",
-        xai: "Your own xAI key for Grok 3 with tool calling.",
+        xai: "Your own xAI key for Grok 4.7 with tool calling.",
         custom: "Point SayDone at any OpenAI-compatible local proxy, self-hosted vLLM, or private gateway.",
       },
       customName: "Custom OpenAI URL",
@@ -600,7 +602,7 @@ export const en = {
       voiceTitle: "Pick a Voice & Tone",
       /** {say} and {whisper} are command names. */
       voiceBody:
-        "Without extra setup, SayDone answers through your system voice (macOS {say}, Windows speech, or espeak-ng / speech-dispatcher on Linux). With your own OpenAI key, choose an OpenAI voice. The 18 new SayDone voices are coming to the app. Set Polite, Direct or Unfiltered tone anytime. Speech recognition uses your OpenAI or Groq key, or a {whisper} you install yourself.",
+        "Without extra setup, SayDone answers through your system voice (macOS {say}, Windows speech, or espeak-ng / speech-dispatcher on Linux). With your own OpenAI key, choose an OpenAI voice. The 18 new SayDone voices are coming to the app. Set Polite, Direct or Unfiltered tone anytime. Speech recognition is built in and works without a key or internet.",
       askTitle: "Ask, Then Approve",
       /** {shortcut} and {macShortcut} are key combinations. */
       askBody:
@@ -642,7 +644,7 @@ export const en = {
       /** {command} is a program name. */
       firstSteps: [
         "Open Settings and choose a model: Ollama on your computer, or a cloud provider with your key.",
-        "To talk to SayDone, use an OpenAI or Groq key, or install {command}. Typing works without it.",
+        "Speech recognition is built in and works without internet or a key. With your OpenAI key, SayDone uses OpenAI and falls back to the built-in one when you are offline.",
         "Turn on Dry run mode if you want to see the steps before anything really happens.",
         "Start small: “Open example.com and read it to me”.",
       ],
@@ -759,7 +761,7 @@ export const en = {
       },
       {
         q: "What does SayDone not do yet?",
-        a: "Clicking and typing inside native apps, Smart Screen Vision, sending in messengers, interrupting by voice, a wake word, bundled offline speech recognition, Show Once macros, Screen Watcher, parallel tasks, scheduled routines, voice cloning, the Android app and the macOS installer. These are marked \"{soon}\" across this site.",
+        a: "Clicking and typing inside native Mac apps, Smart Screen Vision, sending in messengers, interrupting by voice, a wake word, Show Once macros, Screen Watcher, parallel tasks, scheduled routines, voice cloning, the Android app and the macOS installer. These are marked \"{soon}\" across this site.",
       },
       {
         q: "Does SayDone take over my mouse cursor?",
@@ -799,12 +801,17 @@ export const en = {
   changelog: {
     metaTitle: "Changelog & Roadmap",
     metaDescription:
-      "Track SayDone releases: the v0.1 open preview with Chrome control, Confirm Guard and sensitive-site blocking, and what is coming soon.",
+      "Track SayDone releases: v0.1.1 with control of other programs, built-in speech recognition and documents, the first open preview, and what is coming soon.",
     eyebrow: "Changelog and releases",
     title: "Shipping in clean, verifiable stages.",
     lead: "Releases are published on GitHub Releases with SHA-256 checksums. Installers for Windows and Linux are ready; macOS is coming soon.",
     button: "GitHub Releases ↗",
     entries: [
+      {
+        meta: "v0.1.1 open preview, December 2026 · installers for Windows and Linux",
+        title: "Other Programs, Built-in Speech Recognition & Documents",
+        body: "Works inside other programs on Windows and Linux: sees the active window, clicks, types and selects text; checked with Notepad, Explorer and a form. Speech recognition is now built in and works without a key or internet. Creates, reads and converts Word, Excel, PDF and text files, merges and splits PDFs and fills PDF forms. Fills forms on websites and asks before sending, deleting or buying, also when the button is in another language. Point at something with the mouse and say what to do with it; saved skills; a warning before the same action is repeated; tasks started by a new email, off by default. Calculator for VAT, loans and dates, Excel formulas and an IBAN check. A new option for AI on your own computer: QVAC, with install guides for Ollama, LM Studio and QVAC inside Settings.",
+      },
       {
         meta: "v0.1.0 open preview, December 2026 · installers for Windows and Linux",
         title: "Chrome Control, Confirm Guard & Sensitive-Site Blocking",
@@ -813,7 +820,7 @@ export const en = {
       {
         meta: "Coming soon",
         title: "Native Apps, Screen Vision, Voice & Installers",
-        body: "In progress: the macOS installer; clicking and typing in native apps (Accessibility / UI Automation); Smart Screen Vision; messenger sending with Chat-Header Lock; interrupting by voice (Silero VAD); bundled offline speech recognition; wake word; double-Esc stop; Show Once macros; Screen Watcher; parallel tasks; scheduled routines; voice clone; Android app and Drive Mode.",
+        body: "In progress: the macOS installer; clicking and typing in native Mac apps (Accessibility); Smart Screen Vision; messenger sending with Chat-Header Lock; interrupting by voice (Silero VAD); wake word; double-Esc stop; Show Once macros; Screen Watcher; parallel tasks; scheduled routines; voice clone; Android app and Drive Mode.",
       },
     ],
   },
@@ -880,7 +887,7 @@ export const en = {
         "Voice control for Windows 10 and 11: SayDone drives Chrome, opens apps, organizes files, and asks before sending, deleting or paying.",
       eyebrow: "Use case for Windows",
       headline: "Voice automation for Windows 11 & 10.",
-      lead: "SayDone controls Chrome through the page structure, opens and focuses apps with PowerShell, works with your files and answers through the Windows system voice. Clicking inside native apps through UI Automation is coming soon.",
+      lead: "SayDone controls Chrome through the page structure, opens and focuses apps with PowerShell, works with your files and answers through the Windows system voice. It also clicks and types inside other Windows programs through UI Automation.",
       highlights: [
         {
           title: "Chrome Without Your Mouse",
@@ -888,7 +895,7 @@ export const en = {
         },
         {
           title: "Native Windows Apps",
-          body: "Opening and focusing apps works today. Clicking and typing inside Win32, WPF and UWP apps through Microsoft UI Automation is planned.",
+          body: "Opens and focuses apps, and clicks, types and selects text inside other programs through Microsoft UI Automation. Checked with Notepad and Explorer.",
         },
         {
           title: "Asks Before It Acts",
@@ -906,7 +913,7 @@ export const en = {
         },
         {
           command: "“Click Export in the Settings window.”",
-          result: "Planned native-app control through UI Automation.",
+          result: "Finds the button in the active window through UI Automation and clicks it.",
         },
       ],
       specs: [
@@ -997,11 +1004,11 @@ export const en = {
         "Run SayDone with a model on your own computer through Ollama or LM Studio, with no API key. Free, open source and MIT licensed.",
       eyebrow: "Use case for local models",
       headline: "Your model, on your own computer.",
-      lead: "SayDone supports Ollama and LM Studio as model providers, so the model runs on your computer with no API key. Speech recognition currently uses your OpenAI or Groq key or a whisper-cli you install; bundled offline speech recognition is coming soon.",
+      lead: "SayDone supports Ollama, LM Studio and QVAC as model providers, so the model runs on your computer with no API key. Speech recognition is built into the app and works without a key or internet.",
       highlights: [
         {
-          title: "Ollama & LM Studio",
-          body: "Built-in presets for Ollama (http://127.0.0.1:11434) and LM Studio (http://127.0.0.1:1234/v1), plus any OpenAI-compatible custom URL. Supported; our end-to-end tests so far used the free Gemini tier.",
+          title: "Ollama, LM Studio & QVAC",
+          body: "Built-in presets for Ollama (http://127.0.0.1:11434), LM Studio (http://127.0.0.1:1234/v1) and QVAC (http://127.0.0.1:11435/v1), plus any OpenAI-compatible custom URL. Settings show how to install each one.",
         },
         {
           title: "System Voice Replies",

@@ -32,13 +32,13 @@ export function isUseCaseSlug(x: string): x is UseCaseSlug {
 export const USE_CASES: Record<UseCaseSlug, UseCasePage> = {
   "mac-voice-control": {
     slug: "mac-voice-control",
-    highlights: [null, "nativeAppControl", null],
+    highlights: [null, "macNativeControl", null],
     workflow: [{ step: "01" }, { step: "02" }, { step: "03", soon: "screenWatcher" }],
   },
   "windows-voice-control": {
     slug: "windows-voice-control",
     highlights: [null, "nativeAppControl", null],
-    workflow: [{ step: "01" }, { step: "02" }, { step: "03", soon: "nativeAppControl" }],
+    workflow: [{ step: "01" }, { step: "02" }, { step: "03" }],
   },
   "phone-remote": {
     slug: "phone-remote",

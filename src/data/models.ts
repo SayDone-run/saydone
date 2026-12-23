@@ -3,6 +3,7 @@ export type TierTab = "free-local" | "free-cloud" | "flagship-custom";
 export type ModelId =
   | "ollama"
   | "lmstudio"
+  | "qvac"
   | "gemini"
   | "groq"
   | "openrouter"
@@ -49,6 +50,16 @@ export const MODELS: ModelOption[] = [
     defaultModel: "local-model",
     altModels: "qwen2.5-7b-instruct · llama-3.2-3b-instruct",
     endpoint: "http://127.0.0.1:1234/v1",
+    capabilities: ["toolCalling", "local"],
+    requiresKey: false,
+  },
+  {
+    id: "qvac",
+    tab: "free-local",
+    name: "QVAC",
+    cost: "freeLocal",
+    defaultModel: "saydone",
+    endpoint: "http://127.0.0.1:11435/v1",
     capabilities: ["toolCalling", "local"],
     requiresKey: false,
   },
@@ -121,9 +132,9 @@ export const MODELS: ModelOption[] = [
     tab: "flagship-custom",
     name: "xAI Grok",
     cost: "ownKey",
-    defaultModel: "grok-3",
-    altModels: "grok-3-mini",
-    endpoint: "https://api.x.ai/v1",
+    defaultModel: "grok-4.7",
+    altModels: "grok-4.3",
+    endpoint: "https://api.grok.com/v1",
     capabilities: ["toolCalling", "cloud"],
     requiresKey: true,
   },
