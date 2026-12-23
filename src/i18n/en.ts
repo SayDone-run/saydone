@@ -40,6 +40,15 @@ export const en = {
     languages: "Languages",
   },
 
+  /** Shown for an address that does not exist. */
+  notFound: {
+    metaTitle: "Page not found",
+    eyebrow: "Error 404",
+    title: "This page does not exist.",
+    lead: "The address may be mistyped, or the page has moved.",
+    home: "Go to the home page",
+  },
+
   nav: {
     homeAria: "SayDone Home",
     logoAlt: "SayDone Dot Orbit mark",

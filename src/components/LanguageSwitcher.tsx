@@ -42,6 +42,8 @@ export function LanguageLinks({ locale, path, className }: { locale: Locale; pat
 /** The language menu in the header: a closed list that opens on click, without scripts. */
 export function LanguageSwitcher({ locale, path, label }: { locale: Locale; path: string; label: string }) {
   const current = localeInfo(locale);
+  // With one language live there is nothing to choose.
+  if (LOCALES.length < 2) return null;
   return (
     <details className="lang-switch" data-language-switcher="">
       <summary aria-label={`${label}: ${current.name}`}>

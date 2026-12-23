@@ -5,6 +5,7 @@ import { localePath, type Locale } from "@/i18n/config";
 import type { Dict } from "@/i18n/en";
 import { fmt } from "@/i18n/format";
 import { GitHubIcon, XIcon } from "./Icons";
+import { LOCALES } from "@/i18n/config";
 import { LanguageLinks } from "./LanguageSwitcher";
 
 const sv = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
@@ -139,10 +140,12 @@ export function SiteFooter({
           </div>
         </div>
 
-        <nav className="foot-langs" aria-label={dict.common.languages} data-language-switcher="">
-          <div className="foot-col-title">{dict.common.languages}</div>
-          <LanguageLinks locale={locale} path={path} className="foot-lang-list" />
-        </nav>
+        {LOCALES.length > 1 && (
+          <nav className="foot-langs" aria-label={dict.common.languages} data-language-switcher="">
+            <div className="foot-col-title">{dict.common.languages}</div>
+            <LanguageLinks locale={locale} path={path} className="foot-lang-list" />
+          </nav>
+        )}
 
         <div className="foot-bar">
           <span>© SayDone · <a href={SITE.licenseUrl} target="_blank" rel="noopener noreferrer">{t.license}</a> · {fmt(t.createdBy, { name: SITE.author })} · <Link href={to("security")}>{t.securityLink}</Link></span>

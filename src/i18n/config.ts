@@ -1,4 +1,5 @@
 import { SITE } from "@/data/site";
+import published from "./published.json";
 
 export interface LocaleInfo {
   /** URL segment and dictionary file name. */
@@ -14,7 +15,8 @@ export interface LocaleInfo {
 
 export const DEFAULT_LOCALE = "en";
 
-export const LOCALES = [
+/** Every language the site is prepared for. A language is shown and built only once it is in PUBLISHED_LOCALES. */
+const ALL_LOCALES = [
   { code: "en", name: "English", htmlLang: "en", dir: "ltr", ogLocale: "en_US" },
   { code: "ru", name: "Русский", htmlLang: "ru", dir: "ltr", ogLocale: "ru_RU" },
   { code: "uk", name: "Українська", htmlLang: "uk", dir: "ltr", ogLocale: "uk_UA" },
@@ -37,7 +39,19 @@ export const LOCALES = [
   { code: "id", name: "Bahasa Indonesia", htmlLang: "id", dir: "ltr", ogLocale: "id_ID" },
 ] as const satisfies readonly LocaleInfo[];
 
-export type Locale = (typeof LOCALES)[number]["code"];
+export type Locale = (typeof ALL_LOCALES)[number]["code"];
+
+/**
+ * The languages that are translated, checked and live: the list in published.json. Add a code there when
+ * its dictionary is ready: its pages, its entry in the language menu, the links between versions and the
+ * sitemap all follow. SAYDONE_ALL_LOCALES=1 builds every prepared language, for looking at unfinished ones.
+ * (next.config.ts reads the same file: the pages under /<code>/ are built only when a second language is live.)
+ */
+const PUBLISHED = (published as string[]).filter((c): c is Locale => ALL_LOCALES.some((l) => l.code === c));
+export const PUBLISHED_LOCALES: readonly Locale[] =
+  process.env.SAYDONE_ALL_LOCALES === "1" ? ALL_LOCALES.map((l) => l.code) : PUBLISHED;
+
+export const LOCALES: readonly (LocaleInfo & { code: Locale })[] = ALL_LOCALES.filter((l) => PUBLISHED_LOCALES.includes(l.code));
 
 export const LOCALE_CODES: readonly Locale[] = LOCALES.map((l) => l.code);
 
@@ -49,7 +63,7 @@ export function isLocale(x: unknown): x is Locale {
 }
 
 export function localeInfo(locale: Locale): LocaleInfo {
-  return LOCALES.find((l) => l.code === locale) ?? LOCALES[0];
+  return ALL_LOCALES.find((l) => l.code === locale) ?? ALL_LOCALES[0];
 }
 
 /**
