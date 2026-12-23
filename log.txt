@@ -1,0 +1,9 @@
+asked 2560x1440, got 1024x768
+asked 1920x1200, got 1024x768
+asked 1920x1080, got 1920x1080
+
+  Id MainWindowTitle
+  -- ---------------
+2412 
+
+
