@@ -2,6 +2,7 @@
 // The key comes from the repository's secrets, goes only into the app, and is never printed or stored.
 import fs from "node:fs";
 import http from "node:http";
+import https from "node:https";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -18,7 +19,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // The practice barbershop: nothing here reaches a real shop.
 let booked = null;
-const site = http.createServer(async (q, r) => {
+let hits = 0;
+const serve = async (q, r) => {
+  hits++;
   r.setHeader("content-type", "text/html; charset=utf-8");
   if (q.method === "POST") {
     let b = "";
@@ -28,17 +31,16 @@ const site = http.createServer(async (q, r) => {
     return;
   }
   r.end(fs.readFileSync(path.join(here, "barber.html")));
-});
-const sitePort = await new Promise((resolve) => {
-  site.once("error", () => site.listen(8080, "127.0.0.1", () => resolve(8080)));
-  site.listen(80, "127.0.0.1", () => resolve(80));
-});
-const shop = `http://northlight-barbers.test${sitePort === 80 ? "" : ":" + sitePort}`;
+};
+// The page is served with a certificate this throwaway Windows was told to trust, so the browser opens it as an ordinary site.
+http.createServer(serve).on("error", () => {}).listen(80, "127.0.0.1");
+https.createServer({ pfx: fs.readFileSync(process.env.FILM_PFX), passphrase: "film" }, serve).listen(443, "127.0.0.1");
+const shop = "https://northlight-barbers.test";
 
 const appDir = path.resolve(here, "..", "..");
 const app = spawn(path.join(appDir, "node_modules", "electron", "dist", "electron.exe"), [".", "--force-device-scale-factor=1.5"], {
   cwd: appDir,
-  env: { ...process.env, GEMINI_API_KEY: "", SAYDONE_E2E_HARNESS: "1", SAYDONE_E2E_CONTROL_PORT: "19222" },
+  env: { ...process.env, GEMINI_API_KEY: "", FILM_PFX: "", SAYDONE_E2E_HARNESS: "1", SAYDONE_E2E_CONTROL_PORT: "19222", SAYDONE_BROWSER_WINDOW: "140,214,1640,810" },
   stdio: "ignore",
 });
 const call = (route, body) =>
@@ -108,11 +110,12 @@ await sleep(1500);
 await scene("barbers", "Find a barbershop near 200 Broadway, New York", { after: 4000 });
 await scene("route", "Show me the route to the first one from Times Square", { after: 5000 });
 await scene("book", `Open ${shop} and book a haircut for Anna Berg on Friday at 15:00`, { after: 4000 });
-await scene("compare", "Compare the price of AirPods Pro 2 in three online shops and tell me the cheapest", { after: 4000 });
-await scene("hotels", "Find hotels in Rome for this weekend and tell me three good ones with prices", { after: 4000 });
+await scene("compare", "Search Google Shopping for AirPods Pro 2 and tell me the three cheapest offers", { after: 4000 });
+await scene("hotels", "Find hotels in Rome for this weekend on Google Hotels and tell me three good ones with prices", { after: 4000 });
 await scene("invoice", "Create a Word invoice Invoice.docx for Anna Berg: 3 hours of design at 40 euros, with the total, and open it", { after: 6000 });
 await scene("delete", "Delete the file Invoice.docx", { answer: false, after: 3000 });
 log.booked = booked;
+log.hits = hits;
 save();
 
 rec.stdin.write("q");

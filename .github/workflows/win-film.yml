@@ -51,6 +51,15 @@ jobs:
           FILM_OUT: ${{ runner.temp }}\out
         run: |
           Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`n127.0.0.1 northlight-barbers.test"
+          # A certificate for the practice page, trusted only by this throwaway Windows
+          $cert = New-SelfSignedCertificate -DnsName "northlight-barbers.test" -CertStoreLocation Cert:\LocalMachine\My -NotAfter (Get-Date).AddDays(2)
+          $env:FILM_PFX = "$env:RUNNER_TEMP\film.pfx"
+          Export-PfxCertificate -Cert $cert -FilePath $env:FILM_PFX -Password (ConvertTo-SecureString "film" -AsPlainText -Force) -CryptoAlgorithmOption AES256_SHA256 | Out-Null
+          Export-Certificate -Cert $cert -FilePath "$env:RUNNER_TEMP\film.cer" | Out-Null
+          Import-Certificate -FilePath "$env:RUNNER_TEMP\film.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          # LibreOffice opens without its first-run windows
+          $office = "$env:APPDATA\LibreOffice\4\user"; New-Item -ItemType Directory -Force $office | Out-Null
+          Copy-Item apps/desktop/scripts/libreoffice-quiet.xcu "$office\registrymodifications.xcu"
           node apps/desktop/scripts/film/take.mjs
           $out = "$env:RUNNER_TEMP\out"
           ffmpeg -y -loglevel error -i "$out\raw.mkv" -c:v libx264 -preset medium -crf 24 -pix_fmt yuv420p -movflags +faststart "$out\take.mp4"
