@@ -235,10 +235,15 @@ export async function downloadFile(
     // The browser has saved it under the name it would give the person, which the first report does not always carry.
     // On Windows the browser can say "done" a moment before the file gets its final name.
     const finished = () => fs.readdirSync(temp).filter((f) => f !== "part" && !f.endsWith(".crdownload"));
-    let written = finished();
-    for (let i = 0; i < 40 && written.length !== 1 && !signal?.aborted; i++) {
+    // A page can drop a second file beside it (seen on Windows: the page itself, saved as "downloads.htm"),
+    // so the file under the name the browser reported is the one; a lone file under another name is taken a second later.
+    let written: string[] = [];
+    for (let i = 0; i < 40 && !signal?.aborted; i++) {
+      const all = finished();
+      const named = all.filter((f) => done.name !== "" && plainFileName(f) === done.name);
+      written = named.length === 1 ? named : all;
+      if (named.length === 1 || (all.length === 1 && (i >= 10 || done.name === ""))) break;
       await sleep(100);
-      written = finished();
     }
     if (written.length !== 1) {
       const found = fs.readdirSync(temp).map((f) => plainFileName(f)).join(", ") || "nothing";
