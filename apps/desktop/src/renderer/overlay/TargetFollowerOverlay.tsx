@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
-import type { OrbitState, TargetHighlightPayload } from "../../shared/types";
+import type { TargetHighlightPayload } from "../../shared/types";
 import { computeOutline } from "../../shared/targetGeometry";
-import { OrbitCoreCanvas } from "../components/OrbitCoreCanvas";
+import { GlassPointer, pointerTip } from "./GlassPointer";
 
 declare global {
   interface Window {
@@ -12,19 +12,24 @@ declare global {
 
 /** Equal gap between the element edge and the inner edge of the outline (DIP). */
 export const OUTLINE_GAP = 4;
-const ORB_SIZE = 28;
-const GAP = 7;
-const EDGE = 6;
+const POINTER_SIZE = 30;
+const EDGE = 4;
+/** How long the pointer takes to reach a new target. */
+const ARRIVE_MS = 420;
 const GLIDE = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 /**
  * Full-screen transparent click-through overlay. A thin outline fits the active
- * element with an equal gap (live-tracked), and the small Orbit Core sits beside it.
+ * element with an equal gap (live-tracked), and SayDone's own pearl pointer glides to it.
+ * The pointer's tip rests a little right of and below the middle, so it does not cover the label.
  */
 export const TargetFollowerOverlay: React.FC = () => {
   const [target, setTarget] = useState<TargetHighlightPayload | null>(null);
   const [visible, setVisible] = useState(false);
   const [dpr, setDpr] = useState(() => window.devicePixelRatio || 1);
+  /** Grows by one with every new press, so the ring under the tip plays again. */
+  const [press, setPress] = useState(0);
+  const [still] = useState(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
 
   useEffect(() => {
     document.documentElement.style.background = "transparent";
@@ -35,6 +40,7 @@ export const TargetFollowerOverlay: React.FC = () => {
       setDpr(window.devicePixelRatio || 1);
       setTarget(payload);
       setVisible(true);
+      if (payload.state === "acting" && !payload.tracking && !payload.hidden) setPress((n) => n + 1);
     };
     const applyClear = () => setVisible(false);
 
@@ -52,33 +58,28 @@ export const TargetFollowerOverlay: React.FC = () => {
 
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const restX = vw - ORB_SIZE - 18;
-  const restY = vh - ORB_SIZE - 18;
+  const tip = pointerTip(POINTER_SIZE);
+  const restX = vw - POINTER_SIZE - 18;
+  const restY = vh - POINTER_SIZE - 18;
 
   const outlineShown = Boolean(visible && target && !target.hidden);
   const box = target
     ? computeOutline(target, target.radius ?? 0, OUTLINE_GAP, dpr, 1)
-    : { x: restX, y: restY, width: ORB_SIZE, height: ORB_SIZE, radius: 0, line: 1 };
+    : { x: restX, y: restY, width: POINTER_SIZE, height: POINTER_SIZE, radius: 0, line: 1 };
 
-  // Companion beside the target (never over it): left, then right, then below/above.
-  let orbX = restX;
-  let orbY = restY;
-  if (visible && target) {
-    const midY = Math.max(EDGE, Math.min(vh - ORB_SIZE - EDGE, box.y + box.height / 2 - ORB_SIZE / 2));
-    if (box.x - GAP - ORB_SIZE >= EDGE) {
-      orbX = box.x - GAP - ORB_SIZE;
-      orbY = midY;
-    } else if (box.x + box.width + GAP + ORB_SIZE <= vw - EDGE) {
-      orbX = box.x + box.width + GAP;
-      orbY = midY;
-    } else {
-      orbX = Math.max(EDGE, Math.min(vw - ORB_SIZE - EDGE, box.x));
-      orbY = box.y + box.height + GAP + ORB_SIZE <= vh - EDGE ? box.y + box.height + GAP : Math.max(EDGE, box.y - GAP - ORB_SIZE);
-    }
+  // Where the tip points: inside the target, a little right of and below its middle.
+  let tipX = restX;
+  let tipY = restY;
+  if (target) {
+    tipX = box.x + box.width / 2 + Math.min(box.width * 0.25, 30);
+    tipY = box.y + box.height / 2 + Math.min(box.height * 0.2, 8);
+    tipX = Math.max(EDGE, Math.min(vw - POINTER_SIZE - EDGE, tipX));
+    tipY = Math.max(EDGE, Math.min(vh - POINTER_SIZE - EDGE, tipY));
   }
+  const state = visible && target ? target.state : "idle";
+  const pointerShown = Boolean(visible && target && !target.hidden);
 
   const pillAbove = box.y > 30;
-  const orbitState: OrbitState = visible && target ? target.state : "idle";
   // Live tracking updates follow instantly; only a new target glides.
   const live = Boolean(target?.tracking);
   const moveTransition = live ? "opacity 120ms ease" : "transform 380ms " + GLIDE + ", width 340ms " + GLIDE + ", height 340ms " + GLIDE + ", opacity 200ms ease";
@@ -131,28 +132,50 @@ export const TargetFollowerOverlay: React.FC = () => {
         )}
       </div>
 
-      {/* Small Orbit Core companion (pure micro-dot sphere, no ring, no satellite) */}
+      {/* A ring opens under the tip at every press. */}
+      {pointerShown && press > 0 && !still && (
+        <div
+          key={press}
+          data-testid="pointer-press"
+          style={{
+            position: "fixed",
+            left: tipX - 13,
+            top: tipY - 13,
+            width: 26,
+            height: 26,
+            borderRadius: "50%",
+            border: "2px solid rgba(222, 200, 255, 1)",
+            boxShadow: "0 0 0 1px rgba(14, 15, 20, 0.6), inset 0 0 0 1px rgba(14, 15, 20, 0.35), 0 0 14px rgba(183, 203, 255, 0.85)",
+            // The ring waits for the pointer to arrive: it marks the press, not the start of the move.
+            animation: "saydone-press 560ms " + GLIDE + " " + ARRIVE_MS + "ms both",
+          }}
+        />
+      )}
+
+      {/* SayDone's own pointer: its tip is the point of the move. */}
       <div
+        data-testid="pointer"
         style={{
           position: "fixed",
           left: 0,
           top: 0,
-          width: ORB_SIZE,
-          height: ORB_SIZE,
-          transform: "translate3d(" + orbX + "px, " + orbY + "px, 0) scale(" + (visible ? 1 : 0.72) + ")",
-          opacity: visible ? 1 : 0,
-          borderRadius: "50%",
-          background: "radial-gradient(circle, rgba(8, 9, 12, 0.78) 46%, rgba(8, 9, 12, 0.26) 76%, rgba(0, 0, 0, 0) 100%)",
-          boxShadow: "0 3px 10px rgba(0, 0, 0, 0.42)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          transition: live ? "transform 90ms linear, opacity 200ms ease" : "transform 440ms " + GLIDE + ", opacity 260ms ease",
+          width: POINTER_SIZE,
+          height: POINTER_SIZE,
+          transform: "translate3d(" + (tipX - tip.x) + "px, " + (tipY - tip.y) + "px, 0) scale(" + (pointerShown ? 1 : 0.8) + ")",
+          transformOrigin: tip.x + "px " + tip.y + "px",
+          opacity: pointerShown ? 1 : 0,
+          transition: live ? "transform 90ms linear, opacity 200ms ease" : "transform " + ARRIVE_MS + "ms " + GLIDE + ", opacity 240ms ease",
           willChange: "transform, opacity",
         }}
       >
-        <OrbitCoreCanvas state={orbitState} size={ORB_SIZE} />
+        <div key={press} style={still || press === 0 ? undefined : { animation: "saydone-tap 260ms ease-out " + ARRIVE_MS + "ms both", transformOrigin: tip.x + "px " + tip.y + "px" }}>
+          <GlassPointer size={POINTER_SIZE} still={still} fast={state === "thinking" || state === "confirm"} />
+        </div>
       </div>
+      <style>{
+        "@keyframes saydone-press{0%{transform:scale(0.25);opacity:0}12%{opacity:1}100%{transform:scale(1.6);opacity:0}}" +
+        "@keyframes saydone-tap{0%{transform:scale(1)}40%{transform:scale(0.86)}100%{transform:scale(1)}}"
+      }</style>
     </div>
   );
 };
