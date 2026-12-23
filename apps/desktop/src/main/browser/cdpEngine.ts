@@ -1010,25 +1010,15 @@ export class CdpBrowserEngine {
     });
   }
 
-  /**
-   * The person asked for a page, so the browser comes in front of whatever window was there.
-   * Windows may refuse a plain request from a program in the background; taking the window
-   * down and up again is honoured, so that is done only when the plain request did not work.
-   */
+  /** The person asked for a page, so the browser comes in front of whatever window was there. */
   private async comeForward(): Promise<void> {
     await this.send("Page.bringToFront").catch(() => undefined);
-    if (process.platform !== "win32" || this.headless) return;
-    try {
-      if (await this.evaluate<boolean>("document.hasFocus()")) return;
-      const win = await this.send<{ windowId: number; bounds?: { windowState?: string } }>("Browser.getWindowForTarget", {});
-      const was = win.bounds?.windowState === "maximized" || win.bounds?.windowState === "fullscreen" ? win.bounds.windowState : "normal";
-      await this.send("Browser.setWindowBounds", { windowId: win.windowId, bounds: { windowState: "minimized" } });
-      await sleep(150);
-      await this.send("Browser.setWindowBounds", { windowId: win.windowId, bounds: { windowState: was } });
-      await sleep(150);
-    } catch {
-      // The page is still opened; it may only stay behind another window.
-    }
+  }
+
+  /** False when the page is open but its window is not the one in front. Windows may refuse a browser that asks for the front itself. */
+  public async isInFront(): Promise<boolean> {
+    if (this.headless) return true;
+    return this.evaluate<boolean>("document.hasFocus()").catch(() => true);
   }
 
   private async evaluate<T>(expression: string): Promise<T> {
