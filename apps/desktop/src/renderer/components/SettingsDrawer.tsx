@@ -23,6 +23,7 @@ import {
   PROVIDER_PRESETS,
 } from "../../shared/providers";
 import { COSMIC_VOICES, SUPPORTED_LANGUAGES, TONE_MODES } from "../../shared/voices";
+import { PROVIDER_SETUP } from "../../shared/providerSetup";
 import { BusinessPanel } from "./BusinessPanel";
 import { ExtensionsPanel } from "./ExtensionsPanel";
 import { MemoryPanel } from "./MemoryPanel";
@@ -31,6 +32,7 @@ import { ProfilePanel } from "./ProfilePanel";
 import { RecordingsPanel } from "./RecordingsPanel";
 import { SchedulesPanel } from "./SchedulesPanel";
 import { CallTranslationCard } from "./CallTranslationCard";
+import { ProviderSetupCard } from "./ProviderSetupCard";
 import { SpeechPicker } from "./SpeechPicker";
 import { PillButton, SurfaceCard, ToggleSwitch } from "./ui";
 
@@ -66,9 +68,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   const [browserDataCleared, setBrowserDataCleared] = useState(false);
   const activePreset = getProviderPreset(settings.provider.provider);
   const showEndpointField =
-    activePreset.id === "ollama" ||
-    activePreset.id === "lmstudio" ||
-    activePreset.id === "custom";
+    activePreset.isLocal === true || activePreset.id === "custom";
+  const activeSetup = PROVIDER_SETUP[activePreset.id];
   const showApiKeyField = activePreset.requiresKey || activePreset.id === "custom";
 
   return (
@@ -216,6 +217,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   </div>
                 ))}
               </div>
+
+              {activeSetup && <ProviderSetupCard key={activePreset.id} name={activePreset.label} setup={activeSetup} />}
 
               {activePreset.quickModels.length > 0 && (
                 <div className="provider-group">
@@ -496,7 +499,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 <span>
                   {activePreset.isLocal
                     ? "Document privacy: " + activePreset.label + " runs locally, so file and document text stays on this computer."
-                    : "Document privacy: When reading files, document text is sent to " + activePreset.label + ". Switch to a local model (Ollama or LM Studio) to keep document text on this computer."}
+                    : "Document privacy: When reading files, document text is sent to " + activePreset.label + ". Switch to a local model (Ollama, LM Studio or QVAC) to keep document text on this computer."}
                 </span>
               </div>
             </SurfaceCard>

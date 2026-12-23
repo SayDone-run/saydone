@@ -192,7 +192,7 @@ export const BusinessPanel: React.FC<BusinessPanelProps> = ({ providerId }) => {
               <span className="sd-row-title">Cloud vs. local model data handling</span>
               <span className="sd-row-desc">
                 With a cloud model, order and customer data read from your store goes to that model
-                provider. With a local model (Ollama or LM Studio), store data stays on this
+                provider. With a local model (Ollama, LM Studio or QVAC), store data stays on this
                 computer.
               </span>
             </div>

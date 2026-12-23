@@ -17,6 +17,7 @@ export type ProviderGroup = "free-local" | "free-cloud" | "flagship-custom";
 export type ProviderId =
   | "ollama"
   | "lmstudio"
+  | "qvac"
   | "groq"
   | "gemini"
   | "openrouter"

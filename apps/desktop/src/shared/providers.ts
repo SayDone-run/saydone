@@ -42,6 +42,17 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     isLocal: true,
   },
   {
+    id: "qvac",
+    group: "free-local",
+    label: "QVAC",
+    baseUrl: "http://127.0.0.1:11435/v1",
+    defaultModel: "saydone",
+    quickModels: ["saydone"],
+    badge: "$0 · Offline",
+    requiresKey: false,
+    isLocal: true,
+  },
+  {
     id: "groq",
     group: "free-cloud",
     label: "Groq Free",
