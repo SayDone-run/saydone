@@ -139,7 +139,8 @@ await scene("route", "Show me the route to the first one from Times Square", { a
 await scene("contract", "Write a sale contract in Word, Contract.docx: Anna Berg sells Mark Ozols a set of four used summer wheels for an Audi A8 for 800 euros, dated 23 December 2026 in Riga. Make it a full contract of about one and a half pages with numbered sections: subject, price and payment, handover, condition of the goods, liability, final provisions, and places for both signatures. Open it.", { after: 6000 });
 await scene("pdf", "Make a PDF from Contract.docx and open the PDF", { after: 6000 });
 await scene("barbers", "Find a barbershop near 200 Broadway, New York", { after: 3000 });
-await scene("book", "Open the Fresha booking page of Chaps & Co, choose the NoMad shop and a haircut for Friday afternoon. Stop before the final confirmation.", { answer: careful, after: 4000 });
+await scene("book", "Open the website of Chaps & Co Barbershop NYC and go to its online booking", { answer: careful, after: 3000 });
+await scene("book2", "Choose the NoMad shop and a haircut, then Friday afternoon. Stop before the final confirmation.", { answer: careful, after: 4000 });
 await scene("hotels", "Find hotels in Rome for this weekend and tell me three good ones with prices", { after: 4000 });
 await scene("delete", "Delete the file Contract.docx", { answer: false, after: 3000 });
 
