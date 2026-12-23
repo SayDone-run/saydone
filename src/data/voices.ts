@@ -222,6 +222,11 @@ export const VOICE_LANGS = [
   { code: "ru", name: "Русский · Russian" },
   { code: "zh", name: "中文 · Chinese" },
   { code: "es", name: "Español · Spanish" },
+  { code: "pt", name: "Português · Portuguese" },
+  { code: "fr", name: "Français · French" },
+  { code: "de", name: "Deutsch · German" },
+  { code: "ja", name: "日本語 · Japanese" },
+  { code: "ar", name: "العربية · Arabic" },
 ] as const;
 
 export type VoiceLang = (typeof VOICE_LANGS)[number]["code"];
