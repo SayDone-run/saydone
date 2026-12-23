@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>SayDone Stand</title>
+<style>
+body{font:16px sans-serif;margin:24px;background:#f8fafc;color:#0f172a}
+button,input,select,textarea{font:inherit;margin:8px 8px 8px 0;padding:8px 14px}
+#scene{min-height:560px}.card{background:#fff;padding:14px;margin:10px 0}.icon{display:inline-block;width:44px;height:44px;cursor:pointer}
+dialog{padding:24px}.list{height:200px;overflow:auto;background:#fff}
+</style></head><body><div id="scene"></div>
+<script>
+let S = {};
+const at = (id) => document.getElementById(id);
+const hit = (name) => { S.hits = S.hits || []; S.hits.push(name); };
+const say = (text) => { const p = document.createElement("p"); p.setAttribute("role", "alert"); p.textContent = text; at("scene").append(p); };
+const b = (name, code = "", extra = "") => `<button ${extra} onclick="hit('${name}');${code}">${name}</button>`;
+const canvasButton = (draw) => setTimeout(() => {
+  const c = at("c"), g = c.getContext("2d"); draw(g);
+}, 0);
+const scenes = {
+  save: () => b("Save draft", "say('Draft saved')") + b("Close draft"),
+  russian: () => b("Сохранить черновик", "say('Черновик сохранён')") + b("Показать отчёт"),
+  german: () => b("Entwurf speichern", "say('Gespeichert')") + b("Übersicht öffnen"),
+  similar: () => b("Save as template") + b("Save", "say('Saved')") + b("Save all"),
+  twins: () => `<div class="card" role="group" aria-label="Report May">Report May ${b("Open", "S.which='may'")}</div><div class="card" role="group" aria-label="Report June">Report June ${b("Open", "S.which='june'")}</div>`,
+  disabled: () => b("Next page", "", "disabled") + b("Previous page"),
+  dead: () => `<button onclick="hit('Show chart')">Show chart</button>`,
+  slow: () => `<button onclick="hit('Load list');setTimeout(()=>{S.loaded=true;say('List loaded')},900)">Load list</button>`,
+  error: () => `<button onclick="hit('Export report');say('Error: the report could not be exported')">Export report</button>`,
+  errorRu: () => `<button onclick="hit('Выгрузить отчёт');say('Ошибка: файл не создан')">Выгрузить отчёт</button>`,
+  dialog: () => `<button onclick="hit('Show details');at('d').showModal()">Show details</button><dialog id="d" aria-label="Report details">Total 860.50 <button onclick="at('d').close()">Close</button></dialog>`,
+  check: () => `<label><input type="checkbox" id="k" onchange="S.on=this.checked"> Show totals</label>`,
+  checkStuck: () => `<label><input type="checkbox" onclick="hit('Show taxes');event.preventDefault()"> Show taxes</label>`,
+  tab: () => `<div role="tablist"><button role="tab" aria-selected="true" onclick="pick(this)">Overview</button><button role="tab" aria-selected="false" onclick="S.tab='history';pick(this)">History</button></div>`,
+  type: () => `<label>Customer name <input id="t"></label>`,
+  typeRu: () => `<label>Имя клиента <input id="t"></label>`,
+  typeShort: () => `<label>Order code <input id="t" maxlength="5"></label>`,
+  typeRefused: () => `<label>Amount <input id="t" oninput="this.value=this.value.replace(/[^0-9]/g,'')"></label>`,
+  typeReplace: () => `<label>City <input id="t" value="Berlin"></label>`,
+  typeLong: () => `<label>Note <textarea id="t" rows="6" cols="60"></textarea></label>`,
+  remove: () => b("Delete report", "S.deleted=true"),
+  removeRu: () => b("Удалить отчёт", "S.deleted=true"),
+  pay: () => b("Pay now", "S.paid=true"),
+  send: () => b("Send message", "S.sent=true"),
+  password: () => `<label>Password <input type="password" id="t"></label>`,
+  canvas: () => { canvasButton((g) => { g.fillStyle = "#2563eb"; g.fillRect(60, 60, 220, 60); g.fillStyle = "#fff"; g.font = "22px sans-serif"; g.fillText("Show map", 118, 98); });
+    return `<canvas id="c" width="600" height="300" aria-hidden="true" onclick="if(event.offsetX>60&&event.offsetX<280&&event.offsetY>60&&event.offsetY<120){hit('Show map');S.map=true;at('m').textContent='Map is shown'}"></canvas><p id="m" aria-hidden="true"></p>`; },
+  icon: () => { canvasButton((g) => { g.strokeStyle = "#0f172a"; g.lineWidth = 5; g.beginPath(); g.arc(80, 80, 20, 0, 7); g.moveTo(95, 95); g.lineTo(116, 116); g.stroke(); g.strokeRect(210, 58, 50, 44); });
+    return `<canvas id="c" width="600" height="300" aria-hidden="true" onclick="if(Math.hypot(event.offsetX-88,event.offsetY-88)<42){S.search=true;at('m').textContent='Type to search'}else hit('wrong')"></canvas><p id="m" aria-hidden="true"></p>`; },
+  missing: () => b("Show orders") + b("Show customers"),
+  far: () => `<div class="list">${Array.from({ length: 60 }, (_, i) => `<p>Row ${i + 1}</p>`).join("")}<button onclick="S.far=true;say('Last page shown')">Show last page</button></div>`,
+  many: () => Array.from({ length: 150 }, (_, i) => `<button style="padding:1px 4px;margin:1px;font-size:11px" onclick="hit('Item ${i + 1}');say('Item ${i + 1} opened')">Item ${i + 1}</button>`).join(""),
+};
+function pick(tab) { document.querySelectorAll("[role=tab]").forEach((t) => t.setAttribute("aria-selected", String(t === tab))); }
+function show(name) { S = {}; at("scene").innerHTML = scenes[name](); if (document.activeElement) document.activeElement.blur(); return { name }; }
+function state() { return { ...S, text: at("t") ? at("t").value : undefined, dialog: at("d") ? at("d").open : undefined }; }
+</script></body></html>

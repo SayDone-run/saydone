@@ -29,6 +29,8 @@ export interface NativeUiElement {
   source: "at-spi" | "uia" | "ax" | "vision";
   /** Platform-native element handle/runtime ID (e.g. Windows UIA RuntimeId). */
   nativeRef?: string;
+  /** Name of the nearest named group around it, such as a card or a table row. */
+  within?: string;
 }
 
 export interface NativeElementTreeResult {
@@ -105,6 +107,8 @@ export interface NativeUiAdapter {
     signal?: AbortSignal,
   ): Promise<void>;
   pressHotkey(keys: string, signal?: AbortSignal): Promise<void>;
+  /** Scrolls a control into view. False when the program cannot do it. */
+  revealElement?(element: NativeUiElement, signal?: AbortSignal): Promise<boolean>;
   captureWindowFingerprint?(
     window: NativeWindowInfo,
     signal?: AbortSignal,

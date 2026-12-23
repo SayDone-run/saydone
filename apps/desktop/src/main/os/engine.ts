@@ -30,14 +30,21 @@ import { WindowsNativeUiAdapter } from "./windowsNativeUiAdapter";
 import {
   findMatchingNativeElements,
   UnsupportedNativeUiAdapter,
+  type NativeElementTreeResult,
   type NativeUiAdapter,
   type NativeUiElement,
   type NativeWindowInfo,
 } from "./nativeUiAdapter";
+import { describeSeveral, isDisabled, isDone, isOutOfView, judge, pickElement, type ActionOutcome } from "./screenMap";
 import { checkSensitiveSurface } from "./sensitiveSurface";
 import { quoteAppleScript, quotePowerShell } from "./shellQuote";
 
 const execFileAsync = promisify(execFile);
+
+/** How much of a window is read when a control is looked for. */
+const MAP_NODES = 800;
+/** A window answers at once or a little later; after about two seconds SayDone stops waiting. */
+const RESULT_PAUSES_MS = [120, 300, 600, 900];
 
 export type CommandRunner = (
   file: string,
@@ -821,21 +828,102 @@ export class NativeOsEngine {
       win && this.nativeUiAdapter.captureWindowFingerprint
         ? this.nativeUiAdapter.captureWindowFingerprint(win, options?.signal)
         : null;
-    const before = await fingerprint(active);
+    const beforeFp = await fingerprint(active);
     this.assertNotAborted(options);
     await this.nativeUiAdapter.drag(source.point, target.point, options?.signal);
     this.assertNotAborted(options);
-    const afterWin = await this.nativeUiAdapter.getActiveWindow(options?.signal);
-    const after = await fingerprint(afterWin);
+    const seen = await this.seeResult({ kind: "other", before: tree, beforeFp }, options);
     return {
       backend: this.nativeUiAdapter.backend,
       dragged: source.label,
       to: target.label,
       from: source.point,
       point: target.point,
-      verified: Boolean(afterWin),
-      screenChanged: before && after ? before !== after : undefined,
-      activeWindowAfter: afterWin ? { title: afterWin.title, appName: afterWin.appName } : null,
+      ...seen,
+    };
+  }
+
+  /** The one control that fits. Stops instead of guessing between several, or using one that is switched off. */
+  private chooseElement(
+    elements: NativeUiElement[],
+    query: { elementId?: string; name?: string; role?: string },
+  ): NativeUiElement | undefined {
+    const pick = pickElement(elements, query);
+    if (pick.kind === "none") return undefined;
+    if (pick.kind === "several") throw new Error(describeSeveral(query.name ?? "", pick.elements));
+    if (isDisabled(pick.element)) {
+      throw new Error(`"${pick.element.name || pick.element.role}" is switched off in this program right now. Nothing was clicked.`);
+    }
+    return pick.element;
+  }
+
+  private async readMap(options?: { isAborted?: () => boolean; signal?: AbortSignal }): Promise<NativeElementTreeResult | undefined> {
+    try {
+      return await this.nativeUiAdapter.getElementTree({ maxNodes: MAP_NODES, signal: options?.signal });
+    } catch {
+      return undefined;
+    } finally {
+      this.assertNotAborted(options);
+    }
+  }
+
+  /** Watches the window after an action until it answers, or for about two seconds, and says what happened. */
+  private async seeResult(
+    action: {
+      kind: "click" | "type" | "other";
+      before?: NativeElementTreeResult;
+      beforeFp: string | null;
+      target?: NativeUiElement;
+      typed?: string;
+      replaced?: boolean;
+      entered?: boolean;
+    },
+    options?: { isAborted?: () => boolean; signal?: AbortSignal },
+  ) {
+    const { before, beforeFp } = action;
+    // After Enter the field is often emptied, so only the window can tell.
+    const kind = action.kind === "type" && (action.entered || !action.typed) ? "other" : action.kind;
+    const judged = (after: NativeElementTreeResult, pictureChanged?: boolean) =>
+      judge({ kind, target: action.target, before: before!, after, pictureChanged, typed: action.typed, replaced: action.replaced });
+
+    let after: NativeElementTreeResult | undefined;
+    let outcome: ActionOutcome | undefined;
+    if (before) {
+      for (const pause of RESULT_PAUSES_MS) {
+        await new Promise((resolve) => setTimeout(resolve, pause));
+        this.assertNotAborted(options);
+        after = await this.readMap(options);
+        if (!after) break;
+        outcome = judged(after);
+        if (outcome.result === "error_on_screen" || (kind === "type" && outcome.result === "confirmed")) break;
+        if (isDone(outcome)) {
+          // An error message can follow the first change.
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          const later = await this.readMap(options);
+          const second = later && judged(later);
+          if (second?.result === "error_on_screen") outcome = second;
+          after = later ?? after;
+          break;
+        }
+      }
+    }
+    const window = after?.window ?? (await this.nativeUiAdapter.getActiveWindow(options?.signal));
+    const afterFp =
+      beforeFp && window && this.nativeUiAdapter.captureWindowFingerprint
+        ? await this.nativeUiAdapter.captureWindowFingerprint(window, options?.signal)
+        : null;
+    this.assertNotAborted(options);
+    const screenChanged = beforeFp && afterFp ? beforeFp !== afterFp : undefined;
+    if (!outcome || !after) {
+      outcome = { result: "unclear", note: "This program does not tell what is in its window. Look at the screen before saying that it is done." };
+    } else if (!isDone(outcome) && outcome.result !== "error_on_screen") {
+      outcome = judged(after, screenChanged);
+    }
+    return {
+      verified: isDone(outcome),
+      outcome,
+      screenChanged,
+      activeWindowAfter: window ? { title: window.title, appName: window.appName } : null,
     };
   }
 
@@ -970,17 +1058,22 @@ export class NativeOsEngine {
         throw new Error("native_click requires elementId, name, or target.");
       }
 
-      const tree = await this.nativeUiAdapter.getElementTree({
+      let tree = await this.nativeUiAdapter.getElementTree({
         windowId: active.id,
+        maxNodes: MAP_NODES,
         signal: options?.signal,
       });
       this.assertNotAborted(options);
 
-      let matchedEl: NativeUiElement | undefined = findMatchingNativeElements(tree.elements, {
-        elementId,
-        name,
-        role,
-      })[0];
+      let matchedEl = this.chooseElement(tree.elements, { elementId, name, role });
+      if (matchedEl && isOutOfView(matchedEl)) {
+        const hidden = matchedEl;
+        await this.nativeUiAdapter.revealElement?.(hidden, options?.signal);
+        tree = await this.nativeUiAdapter.getElementTree({ windowId: active.id, maxNodes: MAP_NODES, signal: options?.signal });
+        this.assertNotAborted(options);
+        matchedEl = tree.elements.find((el) => el.role === hidden.role && el.name === hidden.name && !isOutOfView(el));
+        if (!matchedEl) throw new Error(`"${hidden.name || hidden.role}" is there, but out of view. Scroll to it first. Nothing was clicked.`);
+      }
       let clickPoint: { x: number; y: number } | undefined;
       let resolvedLabel = matchedEl?.name || name || elementId || "";
       let resolutionSource: "at-spi" | "uia" | "ax" | "vision-fallback" =
@@ -1071,11 +1164,7 @@ export class NativeOsEngine {
       }
 
       this.assertNotAborted(options);
-      const afterWin = await this.nativeUiAdapter.getActiveWindow(options?.signal);
-      const afterFp =
-        afterWin && this.nativeUiAdapter.captureWindowFingerprint
-          ? await this.nativeUiAdapter.captureWindowFingerprint(afterWin, options?.signal)
-          : null;
+      const seen = await this.seeResult({ kind: "click", before: tree, beforeFp, target: matchedEl }, options);
 
       return {
         backend: this.nativeUiAdapter.backend,
@@ -1083,9 +1172,7 @@ export class NativeOsEngine {
         method,
         clicked: resolvedLabel,
         point: clickPoint,
-        verified: Boolean(afterWin),
-        screenChanged: beforeFp && afterFp ? beforeFp !== afterFp : undefined,
-        activeWindowAfter: afterWin ? { title: afterWin.title, appName: afterWin.appName } : null,
+        ...seen,
       };
     }
 
@@ -1108,18 +1195,19 @@ export class NativeOsEngine {
         );
       }
 
+      const before = await this.readMap(options);
+      const focused = before?.elements.find((el) => el.states.includes("focused") && (el.role === "text" || el.isPassword));
+      if (!elementId && !name && !role && focused && (focused.isPassword || focused.isSensitive)) {
+        throw new Error("Blocked (fail-closed): the cursor is in a password or sensitive field.");
+      }
+
       let matchedEl: NativeUiElement | undefined;
       let targetPoint: { x: number; y: number } | undefined;
       let resolutionSource: "at-spi" | "uia" | "ax" | "vision-fallback" | "focused-control" = "focused-control";
       let resolvedLabel = name || elementId || "focused control";
 
       if (elementId || name || role) {
-        const tree = await this.nativeUiAdapter.getElementTree({
-          windowId: active.id,
-          signal: options?.signal,
-        });
-        this.assertNotAborted(options);
-        matchedEl = findMatchingNativeElements(tree.elements, { elementId, name, role })[0];
+        matchedEl = this.chooseElement(before?.elements ?? [], { elementId, name, role });
         if (matchedEl) {
           if (matchedEl.isPassword || matchedEl.isSensitive) {
             throw new Error(
@@ -1193,11 +1281,7 @@ export class NativeOsEngine {
       });
 
       this.assertNotAborted(options);
-      const afterWin = await this.nativeUiAdapter.getActiveWindow(options?.signal);
-      const afterFp =
-        afterWin && this.nativeUiAdapter.captureWindowFingerprint
-          ? await this.nativeUiAdapter.captureWindowFingerprint(afterWin, options?.signal)
-          : null;
+      const seen = await this.seeResult({ kind: "type", before, beforeFp, target: matchedEl ?? focused, typed: text, replaced: clearFirst, entered: pressEnter }, options);
 
       return {
         backend: this.nativeUiAdapter.backend,
@@ -1205,9 +1289,7 @@ export class NativeOsEngine {
         target: resolvedLabel,
         typedLength: text.length,
         pressEnter,
-        verified: Boolean(afterWin),
-        screenChanged: beforeFp && afterFp ? beforeFp !== afterFp : undefined,
-        activeWindowAfter: afterWin ? { title: afterWin.title, appName: afterWin.appName } : null,
+        ...seen,
       };
     }
 
@@ -1226,6 +1308,7 @@ export class NativeOsEngine {
         y: Math.round(active.bounds.y + active.bounds.height / 2),
       };
 
+      const before = await this.readMap(options);
       const beforeFp = this.nativeUiAdapter.captureWindowFingerprint
         ? await this.nativeUiAdapter.captureWindowFingerprint(active, options?.signal)
         : null;
@@ -1239,20 +1322,14 @@ export class NativeOsEngine {
       );
 
       this.assertNotAborted(options);
-      const afterWin = await this.nativeUiAdapter.getActiveWindow(options?.signal);
-      const afterFp =
-        afterWin && this.nativeUiAdapter.captureWindowFingerprint
-          ? await this.nativeUiAdapter.captureWindowFingerprint(afterWin, options?.signal)
-          : null;
+      const seen = await this.seeResult({ kind: "other", before, beforeFp }, options);
 
       return {
         backend: this.nativeUiAdapter.backend,
         direction: dir,
         amount,
         point,
-        verified: Boolean(afterWin),
-        screenChanged: beforeFp && afterFp ? beforeFp !== afterFp : undefined,
-        activeWindowAfter: afterWin ? { title: afterWin.title, appName: afterWin.appName } : null,
+        ...seen,
       };
     }
 
@@ -1288,6 +1365,7 @@ export class NativeOsEngine {
         };
       }
 
+      const before = await this.readMap(options);
       const beforeFp = this.nativeUiAdapter.captureWindowFingerprint
         ? await this.nativeUiAdapter.captureWindowFingerprint(active, options?.signal)
         : null;
@@ -1296,18 +1374,12 @@ export class NativeOsEngine {
       await this.nativeUiAdapter.pressHotkey(keys, options?.signal);
 
       this.assertNotAborted(options);
-      const afterWin = await this.nativeUiAdapter.getActiveWindow(options?.signal);
-      const afterFp =
-        afterWin && this.nativeUiAdapter.captureWindowFingerprint
-          ? await this.nativeUiAdapter.captureWindowFingerprint(afterWin, options?.signal)
-          : null;
+      const seen = await this.seeResult({ kind: "other", before, beforeFp }, options);
 
       return {
         backend: this.nativeUiAdapter.backend,
         keys,
-        verified: Boolean(afterWin),
-        screenChanged: beforeFp && afterFp ? beforeFp !== afterFp : undefined,
-        activeWindowAfter: afterWin ? { title: afterWin.title, appName: afterWin.appName } : null,
+        ...seen,
       };
     }
 

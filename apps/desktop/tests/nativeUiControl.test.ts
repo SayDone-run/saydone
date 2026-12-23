@@ -175,6 +175,20 @@ describe("Unimplemented messenger/email/delete tools never fall through to visio
 describe("Linux native app control (AT-SPI, vision fallback, confirm guard, sensitive block, abort)", () => {
   it("inspects, clicks, types, scrolls, and presses hotkeys with post-action verification", async () => {
     const adapter = createMockLinuxAdapter();
+    const elements = structuredClone(sampleElements);
+    const tree = () => ({
+      window: sampleWindow,
+      elements: structuredClone(elements),
+      source: "at-spi" as const,
+      atSpiAvailable: true,
+      passwordFieldBounds: [sampleElements[3].bounds],
+    });
+    vi.mocked(adapter.getElementTree).mockImplementation(async () => tree());
+    vi.mocked(adapter.clickElement).mockImplementation(async () => {
+      elements.push({ ...sampleElements[1], id: "el_5", role: "label", name: "Draft saved", bounds: { x: 120, y: 400, width: 90, height: 20 } });
+      return { method: "xdotool" as const, point: { x: 180, y: 308 } };
+    });
+    vi.mocked(adapter.typeText).mockImplementation(async (text) => { elements[0].value = text; });
     const engine = new NativeOsEngine({ platform: "linux", nativeUiAdapter: adapter });
 
     const inspect = await engine.dispatch({ id: "n1", tool: "native_inspect", payload: { expectedWindow: "Note Pad" } });
@@ -197,9 +211,10 @@ describe("Linux native app control (AT-SPI, vision fallback, confirm guard, sens
       payload: { name: "Note Input", text: "Hello SayDone", expectedWindow: "Note Pad" },
     });
     expect(typed.status).toBe("executed");
+    expect(typed.output).toMatchObject({ verified: true, outcome: { result: "confirmed" } });
     expect(adapter.typeText).toHaveBeenCalledWith(
       "Hello SayDone",
-      expect.objectContaining({ element: sampleElements[0] }),
+      expect.objectContaining({ element: expect.objectContaining({ id: "el_1" }) }),
     );
 
     const scrolled = await engine.dispatch({
