@@ -37,6 +37,7 @@ if not KEY:
     sys.exit("The GEMINI_API_KEY secret is empty or missing.")
 os.makedirs(OUT, exist_ok=True)
 
+NEEDS = "xdotool xinput wmctrl xclip python3-gi gir1.2-atspi-2.0 poppler-utils libnotify-bin espeak-ng"
 GAVE_UP = re.compile(r"\b(can(?:no|')t|cannot|unable|not possible|impossible|not able|couldn't|could not|is not supported|does not exist)\b", re.I)
 
 
@@ -108,8 +109,21 @@ def start_saydone(guest):
     guest.put(APP, "/tmp/sd/app.tgz")
     unpacked = guest.sh("cd /tmp/sd && tar -xzf app.tgz && rm app.tgz && ls linux-unpacked | wc -l")
     notes["unpacked"] = clean(unpacked.get("output", "")).strip()[:40]
-    tools = guest.sh("for t in xdotool wmctrl xclip xprop google-chrome soffice pdftoppm tesseract; do command -v $t >/dev/null && echo -n \"$t \" || echo -n \"NO-$t \"; done")
+    # SayDone's Linux package asks the system for these programs (its "recommends" list), and apt puts them in
+    # when the package is installed. The test computer gets the same ones, as after an ordinary install.
+    began = time.time()
+    get = f"DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 install -y -q {NEEDS}"
+    guest.launch(
+        f"(echo '{guest.env.client_password}' | sudo -S -p '' bash -c \"{get} || (apt-get update -q; {get})\") > /tmp/sd/apt.log 2>&1; "
+        "echo '{\"ok\":true}' > /tmp/sd/apt.json"
+    )
+    guest.wait_json("/tmp/sd/apt.json", 420)
+    notes["aptSeconds"] = round(time.time() - began, 1)
+    tools = guest.sh("for t in xdotool xinput wmctrl xclip xprop pdftoppm espeak-ng notify-send google-chrome soffice; do command -v $t >/dev/null && echo -n \"$t \" || echo -n \"NO-$t \"; done")
     notes["tools"] = tools.get("output", "").strip()
+    if "NO-xdotool" in notes["tools"]:
+        log = guest.sh("tail -c 600 /tmp/sd/apt.log")
+        notes["aptLog"] = clean(log.get("output", ""))[-600:]
     guest.put(os.path.join(HERE, "guest.py"), "/tmp/sd/guest.py")
     guest.put_text(json.dumps({"provider": "gemini", "apiKey": KEY, "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai", "model": MODEL}), "/tmp/sd/conf.json")
     guest.launch(
@@ -159,6 +173,8 @@ def one_task(env, app, tid):
                 row["taskSeconds" if k == "seconds" else k] = result[k]
         if result.get("error"):
             row["appError"] = clean(result["error"])
+        tail = guest.sh("tail -c 2500 /tmp/sd/app.log")
+        row["appLog"] = clean(tail.get("output", ""))[-2500:]
         gave_up = bool(GAVE_UP.search(row["reply"][:400])) or not row["reply"]
         row["said"] = "FAIL" if gave_up else "DONE"
         obs, _, _, _ = env.step(row["said"])

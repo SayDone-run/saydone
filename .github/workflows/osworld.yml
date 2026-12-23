@@ -16,7 +16,6 @@ concurrency:
 
 env:
   OSWORLD_COMMIT: 61d031b59b60e8fa350181fbcb522d116552a789
-  SHARDS: "1"
 
 jobs:
   measure:
@@ -28,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0]
+        shard: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -73,8 +72,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OSW_APP_TGZ: ${{ runner.temp }}/saydone.tgz
           OSW_OUT: ${{ runner.temp }}/out
-          OSW_SHARD: ${{ matrix.shard }}/1
-          OSW_ONLY: "357ef137-7eeb-4c80-a3bb-0951f26a8aff,0810415c-bde4-4443-9047-d5f70165a697,5ea617a3-0e86-4ba6-aab2-dac9aa2e8d57"
+          OSW_SHARD: ${{ matrix.shard }}/4
         run: |
           cd /mnt/osw/OSWorld
           cp "$GITHUB_WORKSPACE/apps/desktop/scripts/osworld/run.py" "$GITHUB_WORKSPACE/apps/desktop/scripts/osworld/guest.py" "$RUNNER_TEMP/"
