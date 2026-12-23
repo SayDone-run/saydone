@@ -251,6 +251,9 @@ try {
     }
   }
   if (!w) throw new Error("the window did not open");
+  // Listening counts loudness about thirty times a second. A window the system slows down would mishear pauses.
+  const clock = JSON.parse(await w.run('new Promise((r) => { let n = 0; const i = setInterval(() => n++, 33); setTimeout(() => { clearInterval(i); r(JSON.stringify({ ticks: n, page: document.visibilityState })); }, 2000); })'));
+  note("the window's clock runs at full speed for listening", clock.ticks >= 40, JSON.stringify(clock));
   await w.send("Emulation.setFocusEmulationEnabled", { enabled: true }).catch(() => undefined);
   await w.evaluate(() => window.saydone.updateSettings({ provider: { provider: "lmstudio", model: "local-model", baseUrl: "http://127.0.0.1:1234/v1" } }));
   const say = async (text) => {

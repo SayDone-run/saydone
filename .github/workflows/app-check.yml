@@ -4,13 +4,13 @@ name: App check (Windows & macOS)
 on:
   workflow_dispatch:
   push:
-    branches: ["release-test/mac-test-app-check"]
+    branches: ["release-test/mac-test-app-check", "release-test/mac-test-app-check-before"]
 
 permissions:
   contents: read
 
 concurrency:
-  group: app-check
+  group: app-check-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
