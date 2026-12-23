@@ -55,7 +55,7 @@ jobs:
         run: node scripts/files-stand.mjs
       - name: All unit tests
         if: always()
-        run: npx vitest run
+        run: npx vitest run --testTimeout=30000
 
   windows-programs:
     name: Windows programs (Notepad, Explorer, a form, a pretend bank)

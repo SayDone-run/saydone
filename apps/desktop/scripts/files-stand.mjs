@@ -68,10 +68,12 @@ const run = async (tool, payload) => {
   if (asked) r = await engine.dispatch({ id: "t", tool, payload: r.proposedAction.payload }, { approvedByUser: true });
   return { ...r, asked, early: before };
 };
+// Nothing hidden may stay in the person's folder. What the system itself puts there does not count.
+const hidden = () => fs.readdirSync(folder).filter((x) => x.startsWith(".") && x !== ".DS_Store" && x !== ".localized");
 const down = (target, name, data, more = {}) => async () => {
   const r = await run("browser_download", { targets: [target], folder });
   const f = r.output?.saved?.[0];
-  return [r.status === "executed" && path.basename(f.path) === name && sha(fs.readFileSync(f.path)) === sha(data) && (!more.note || f.note) && !fs.readdirSync(folder).some((x) => x.startsWith(".")), r.error ?? f];
+  return [r.status === "executed" && path.basename(f.path) === name && sha(fs.readFileSync(f.path)) === sha(data) && (!more.note || f.note) && !hidden().length, r.error ?? { ...f, hidden: hidden() }];
 };
 const up = (payload, where, data) => async () => {
   const n = got.length;

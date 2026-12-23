@@ -354,6 +354,14 @@ try {
       }
       for (let i = 0; i < 400 && seen.length === before; i++) await sleep(250);
       const heard = seen.length > before ? seen.at(-1).said : await shown();
+      if (!(/telegram/i.test(heard) && /way back/i.test(heard))) {
+        // Tells a deaf microphone from a recognition that does not work on this computer.
+        const t = Date.now();
+        const alone = await import("../dist/main/voice/localWhisper.js")
+          .then((m) => m.transcribeLocally(m.wavToSamples(new Uint8Array(fs.readFileSync(speech))), "auto"))
+          .catch((e) => `error: ${e.message}`);
+        note("the offline recognition alone, given the same recording", /way back/i.test(alone), `${Date.now() - t} ms | ${alone}`);
+      }
       note("a spoken phrase is heard whole, to its last word", /telegram/i.test(heard) && /way back/i.test(heard), `${(endAt / 1000).toFixed(1)} s of listening | ${heard}`);
       await w.run("window.__mic = false");
       if (platform === "linux" && target) note("the program named first comes up while the person is still speaking", upAt !== null && upAt < endAt, `up at ${upAt === null ? "never" : (upAt / 1000).toFixed(1)} s, phrase ended at ${(endAt / 1000).toFixed(1)} s`);

@@ -68,6 +68,22 @@ function nameFrom(headers: Record<string, string>, url: string): string {
 }
 
 /** Moves a finished download to its place and never replaces a file that is there. */
+/**
+ * Removes the hidden folder a download waited in. The browser can still be finishing with it
+ * (on a Mac it puts its own notes there a moment later), so it is removed again shortly after.
+ */
+function sweep(temp: string): void {
+  const remove = () => {
+    try {
+      fs.rmSync(temp, { recursive: true, force: true });
+    } catch {
+      // Still in use: the next try takes it.
+    }
+  };
+  remove();
+  for (const later of [1500, 6000, 20_000]) setTimeout(remove, later).unref();
+}
+
 function keep(from: string, folder: string, name: string): SavedFile {
   const ext = path.extname(name);
   for (let i = 1; i < 500; i++) {
@@ -219,7 +235,7 @@ export async function downloadFile(
     // The person's own downloads go where they always did.
     await link.send("Browser.setDownloadBehavior", { behavior: "default" }).catch(() => undefined);
     await link.send("Network.disable").catch(() => undefined);
-    fs.rmSync(temp, { recursive: true, force: true });
+    sweep(temp);
   }
 }
 
