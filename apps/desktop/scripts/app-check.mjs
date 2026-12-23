@@ -219,11 +219,12 @@ async function fileWindows() {
     const picked = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, "utf8")) : null;
     return { open, asked: first.status === "needs_confirm", done, picked, ok: Boolean(picked) && picked.length === 1 && path.resolve(picked[0]) === path.resolve(expected) };
   };
-  const report = path.join(base, "мой отчёт.txt");
+  // One name in several scripts: Latin with marks, Cyrillic, Greek, Chinese, Japanese, Korean, Arabic, Hebrew, Hindi, Thai.
+  const report = path.join(base, "Größe отчёт αρχείο 报告 レポート 보고서 تقرير דוח रिपोर्ट รายงาน.txt");
   fs.writeFileSync(report, "отчёт");
   const opened = await one("open", { files: [report] }, report);
   note("the system's \"choose a file\" window gets the right file", opened.ok && opened.done.output?.verified === true, JSON.stringify({ open: opened.open, asked: opened.asked, picked: opened.picked, result: opened.done.error ?? opened.done.output }));
-  const copy = path.join(base, "копия отчёта.txt");
+  const copy = path.join(base, "copie née копія 副本 コピー 사본 نسخة.txt");
   const saved = await one("save", { saveAs: copy }, copy);
   note("the system's \"save as\" window saves under the right name", saved.ok && fs.existsSync(copy), JSON.stringify({ open: saved.open, picked: saved.picked, result: saved.done.error ?? saved.done.output }));
 }
@@ -232,6 +233,7 @@ const timer = setTimeout(() => { console.log("TIMEOUT"); stop(); process.exit(1)
 let w;
 try {
   if (!process.env.APP_CHECK_SKIP_FILE_WINDOWS) await fileWindows().catch((e) => note("answering the system's file window", false, e.message));
+  if (process.env.APP_CHECK_ONLY_FILE_WINDOWS) throw new Error("");
   const target = await otherWindow();
   const env = { ...process.env, ACCESSIBILITY_ENABLED: "1", ...(haveMail ? { NODE_EXTRA_CA_CERTS: process.env.APP_CHECK_CERT } : {}) };
   delete env.NODE_OPTIONS;
@@ -363,7 +365,7 @@ try {
     });
   } else note("tasks from mail", null, "no certificate given");
 } catch (e) {
-  note("the app runs to the end", false, e.message);
+  if (e.message) note("the app runs to the end", false, e.message);
 } finally {
   clearTimeout(timer);
   w?.ws.close();
