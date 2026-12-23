@@ -226,7 +226,10 @@ export async function downloadFile(
       await sleep(100);
       written = finished();
     }
-    if (written.length !== 1) throw new Error("The browser did not leave the downloaded file. Nothing was saved.");
+    if (written.length !== 1) {
+      const found = fs.readdirSync(temp).map((f) => plainFileName(f)).join(", ") || "nothing";
+      throw new Error(`The browser did not leave the downloaded file (it left: ${found.slice(0, 200)}). Nothing was saved.`);
+    }
     const told = answers.get(done.url);
     const name = plainFileName(written[0]);
     return keep(path.join(temp, written[0]), folder, !path.extname(name) && told ? nameFrom(told, done.url) : name);
