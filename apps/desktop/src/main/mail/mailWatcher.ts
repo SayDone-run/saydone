@@ -37,7 +37,12 @@ export class MailWatcher {
 
   public async check(): Promise<void> {
     const s = this.options.settings();
-    if (this.busy || !s?.enabled || !this.options.wanted()) return;
+    if (this.busy) return;
+    if (!s?.enabled || !this.options.wanted()) {
+      // Nothing waits for mail. When a task appears later, only letters from then on count.
+      if (this.position) this.forget();
+      return;
+    }
     const password = this.options.password();
     if (!password) return;
     this.busy = true;

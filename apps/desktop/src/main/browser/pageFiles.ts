@@ -127,18 +127,24 @@ export async function downloadFile(
   fs.mkdirSync(folder, { recursive: true });
   // Next to the final place, so that moving it there keeps the system's own marks on the file.
   const temp = fs.mkdtempSync(path.join(folder, ".saydone-"));
-  let started: { guid: string; name: string } | null = null;
+  let started: { guid: string; name: string; url: string } | null = null;
+  const answers = new Map<string, Record<string, string>>();
   let state = "";
   let lastNews = Date.now();
   const offs = [
     link.on("Browser.downloadWillBegin", (p) => {
-      started ??= { guid: String(p.guid), name: plainFileName(String(p.suggestedFilename ?? "")) };
+      started ??= { guid: String(p.guid), name: plainFileName(String(p.suggestedFilename ?? "")), url: String(p.url ?? "") };
       lastNews = Date.now();
     }),
     link.on("Browser.downloadProgress", (p) => {
       if (p.guid !== started?.guid) return;
       state = String(p.state);
       lastNews = Date.now();
+    }),
+    // The browser sometimes reports a file before it has read the name the site gave it.
+    link.on("Network.responseReceived", (p) => {
+      const response = p.response as { url?: string; headers?: Record<string, string> } | undefined;
+      if (response?.url && answers.size < 200) answers.set(response.url, response.headers ?? {});
     }),
   ];
   try {
@@ -161,13 +167,22 @@ export async function downloadFile(
       if (name) return keep(path.join(temp, "part"), folder, name);
     }
 
-    await link.send("Browser.setDownloadBehavior", { behavior: "allowAndName", downloadPath: temp, eventsEnabled: true });
+    await link.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: temp, eventsEnabled: true });
+    await link.send("Network.enable").catch(() => undefined);
     const before = await link.tabs();
     if (what.target !== undefined) await link.click(what.target);
     else {
       await link.evaluate(`(() => { const a = document.createElement('a'); a.href = ${JSON.stringify(url)}; a.download = ''; document.body.append(a); a.click(); a.remove(); })()`);
     }
     const clicked = Date.now();
+    let looked = clicked + 500;
+    const inNewTab = async () => {
+      for (const shown of (await link.tabs()).filter((t) => /^https?:/i.test(t) && !before.includes(t))) {
+        const name = await readAddress(link, shown, temp, signal).catch(() => null);
+        if (name) return keep(path.join(temp, "part"), folder, name);
+      }
+      return null;
+    };
     while (state !== "completed") {
       if (signal?.aborted) {
         if (started) await link.send("Browser.cancelDownload", { guid: (started as { guid: string }).guid }).catch(() => undefined);
@@ -175,22 +190,29 @@ export async function downloadFile(
       }
       if (state === "canceled") throw new Error("The browser stopped this download. Nothing was saved.");
       if (!started && Date.now() - clicked > (options.startMs ?? 12_000)) {
-        // Some sites show the file in a new tab instead of saving it.
-        for (const shown of (await link.tabs()).filter((t) => /^https?:/i.test(t) && !before.includes(t))) {
-          const name = await readAddress(link, shown, temp, signal).catch(() => null);
-          if (name) return keep(path.join(temp, "part"), folder, name);
-        }
         throw new Error("No download started. Take a new browser_snapshot: the page may ask something first, such as a format or a sign-in. Nothing was saved.");
+      }
+      // Some sites show the file in a new tab instead of saving it.
+      if (!started && Date.now() - looked > 1000) {
+        looked = Date.now();
+        const shown = await inNewTab();
+        if (shown) return shown;
       }
       if (started && Date.now() - lastNews > (options.stallMs ?? 60_000)) throw new Error("The download stopped moving. Nothing was saved.");
       await sleep(100);
     }
-    const done = started as unknown as { guid: string; name: string };
-    return keep(path.join(temp, done.guid), folder, done.name);
+    const done = started as unknown as { guid: string; name: string; url: string };
+    // The browser has saved it under the name it would give the person, which the first report does not always carry.
+    const written = fs.readdirSync(temp).filter((f) => f !== "part" && !f.endsWith(".crdownload"));
+    if (written.length !== 1) throw new Error("The browser did not leave the downloaded file. Nothing was saved.");
+    const told = answers.get(done.url);
+    const name = plainFileName(written[0]);
+    return keep(path.join(temp, written[0]), folder, !path.extname(name) && told ? nameFrom(told, done.url) : name);
   } finally {
     for (const off of offs) off();
     // The person's own downloads go where they always did.
     await link.send("Browser.setDownloadBehavior", { behavior: "default" }).catch(() => undefined);
+    await link.send("Network.disable").catch(() => undefined);
     fs.rmSync(temp, { recursive: true, force: true });
   }
 }
@@ -240,7 +262,8 @@ export async function attachFiles(
     if (hit) {
       const el = hit.el, label = el.closest('label');
       input = isFile(el) ? el : label && isFile(label.control) ? label.control : null;
-      for (let box = el, i = 0; !input && box && i < 4; box = box.parentElement, i++) {
+      // A hidden field usually sits right beside its button, never a whole page away.
+      for (let box = el, i = 0; !input && box && i < 3 && !/^(BODY|HTML|MAIN|FORM)$/.test(box.tagName); box = box.parentElement, i++) {
         const near = Array.from(box.querySelectorAll('input')).filter((n) => isFile(n) && !n.disabled);
         if (near.length > 1) break;
         if (near.length === 1) input = near[0];
@@ -282,8 +305,13 @@ export async function attachFiles(
     const off = link.on("Page.fileChooserOpened", (p) => (chooser = p as { backendNodeId?: number; mode?: string }));
     try {
       await link.send("Page.setInterceptFileChooserDialog", { enabled: true });
-      await link.click(what.target!);
-      for (let i = 0; i < 30 && !chooser; i++) await sleep(100);
+      // The press itself can stay unanswered until the window it opened is dealt with, so it is not waited for first.
+      let pressed = false;
+      let trouble: unknown;
+      const press = link.click(what.target!).then(() => (pressed = true), (err) => ((trouble = err), (pressed = true)));
+      for (let i = 0, after = 0; i < 100 && !chooser && after < 15; i++, after += pressed ? 1 : 0) await sleep(100);
+      if (trouble && !chooser) throw trouble;
+      void press;
       const opened = chooser as { backendNodeId?: number; mode?: string } | null;
       if (opened?.backendNodeId) {
         const { object } = await link.send<{ object: { objectId: string } }>("DOM.resolveNode", { backendNodeId: opened.backendNodeId });

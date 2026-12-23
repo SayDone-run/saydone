@@ -180,7 +180,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
         ) : activeTab === "recordings" ? (
           <RecordingsPanel />
         ) : activeTab === "schedules" ? (
-          <SchedulesPanel />
+          <SchedulesPanel settings={settings} onUpdate={onUpdate} onSettingsChanged={() => onUpdate({})} />
         ) : (
           <div className="sd-grid">
             <SurfaceCard

@@ -97,9 +97,9 @@ class ImapReader {
 export async function readNewMail(
   login: MailLogin,
   since: MailPosition | null,
-  options: { limit?: number; tls?: tls.ConnectionOptions } = {},
+  options: { limit?: number; connect?: () => tls.TLSSocket } = {},
 ): Promise<{ position: MailPosition; mails: NewMail[] }> {
-  const socket = tls.connect({ host: login.host, port: login.port, servername: login.host, ...options.tls });
+  const socket = options.connect?.() ?? tls.connect({ host: login.host, port: login.port, servername: login.host });
   const imap = new ImapReader(socket);
   try {
     if (!/^\* (?:OK|PREAUTH)/i.test((await imap.line()).text)) throw new Error("This is not a mail server.");

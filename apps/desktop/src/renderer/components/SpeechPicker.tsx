@@ -68,13 +68,16 @@ export const SpeechPicker: React.FC<SpeechPickerProps> = ({ settings, onUpdate }
         </select>
       </div>
 
-      <label className="sd-check">
+      <label className="profile-consent">
         <input
           type="checkbox"
           checked={settings.earlySteps !== false}
           onChange={() => onUpdate({ earlySteps: settings.earlySteps === false })}
         />
-        <span>Open programs while I am still speaking</span>
+        <span>
+          <strong>Open programs while I am still speaking</strong>
+          Only brings a program you name to the front. Nothing else starts early.
+        </span>
       </label>
 
       {chosen.map((service) => {

@@ -20,7 +20,7 @@ const got = [];
 const page = `<!doctype html><meta charset="utf-8"><title>Files</title><body style="font:16px sans-serif">
 <a id="pdf" href="/report.pdf">Отчёт PDF</a> <a id="named" href="/get?id=7">Скачать таблицу</a> <a id="big" href="/big.zip">Архив</a>
 <a id="other" href="http://127.0.0.1:PORT2/other.pdf">Чужой сайт</a> <a id="exe" href="/setup.exe">Программа</a>
-<button id="made" onclick="const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['готово']));a.download='итог.txt';a.click()">Создать файл</button>
+<button id="made" onclick="const a=document.createElement('a');a.href=window.URL.createObjectURL(new Blob(['готово']));a.download='итог.txt';a.click()">Создать файл</button>
 <button id="tab" onclick="window.open('/show.pdf')">Показать счёт</button>
 <a id="html" href="/page2" onclick="event.preventDefault();location='/get?id=8'">Страница загрузки</a>
 <video id="v" src="/film.mp4" width="60" height="40"></video> <button id="nothing">Ничего</button>
@@ -29,11 +29,11 @@ const page = `<!doctype html><meta charset="utf-8"><title>Files</title><body sty
 <section><div id="drop" style="width:200px;height:60px;border:1px dashed">Перетащите сюда видео</div><ul id="dropped"></ul></section>
 <p>-</p><form action="/send"><button id="send" type="submit">Отправить заявку</button></form>
 <script>
-const send = async (where, f) => { await fetch('/upload?where=' + where + '&name=' + encodeURIComponent(f.name), { method: 'POST', body: f }); };
-plain.onchange = () => send('plain', plain.files[0]);
-late.onclick = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = async () => { await send('late', i.files[0]); lateName.textContent = i.files[0].name; }; i.click(); };
+const post = async (where, f) => { await fetch('/upload?where=' + where + '&name=' + encodeURIComponent(f.name), { method: 'POST', body: f }); };
+plain.onchange = () => post('plain', plain.files[0]);
+late.onclick = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = async () => { await post('late', i.files[0]); lateName.textContent = i.files[0].name; }; i.click(); };
 drop.ondragover = (e) => e.preventDefault();
-drop.ondrop = async (e) => { e.preventDefault(); for (const f of e.dataTransfer.files) { await send('drop', f); dropped.innerHTML += '<li>' + f.name + '</li>'; } };
+drop.ondrop = async (e) => { e.preventDefault(); for (const f of e.dataTransfer.files) { await post('drop', f); dropped.innerHTML += '<li>' + f.name + '</li>'; } };
 </script>`;
 const serve = (req, res) => {
   const url = new URL(req.url, "http://x");
@@ -78,7 +78,7 @@ const up = (payload, where, data) => async () => {
   const r = await run("browser_attach", payload);
   await new Promise((s) => setTimeout(s, 200));
   const g = got.at(-1);
-  return [r.asked && r.early === n && r.status === "executed" && r.output.verified && got.length === n + 1 && g.where === where && sha(g.data) === sha(data), r.error ?? r.output];
+  return [r.asked && r.early === n && r.status === "executed" && r.output.verified && got.length === n + 1 && g.where === where && sha(g.data) === sha(data), r.error ?? { ...r.output, asked: r.asked, early: r.early, n, got: got.length, where: g?.where }];
 };
 const refuse = (tool, payload) => async () => {
   const n = got.length;
@@ -97,7 +97,7 @@ const tasks = [
   ["link that leads elsewhere", down("#html", "Таблица (2).xlsx", "row8")],
   ["video", down("#v", "film.mp4", "film")],
   ["several at once", async () => { const r = await run("browser_download", { targets: ["#pdf", "#named"], folder }); return [r.output?.saved?.length === 2, r.error ?? r.output]; }],
-  ["button that gives nothing", refuse("browser_download", { targets: ["#nothing"], folder })],
+  ["button that gives nothing", async () => { const r = await run("browser_download", { targets: ["#nothing"], folder }); return [r.status === "error" && /No download started/.test(r.error), r.error ?? r.output]; }],
   ["hidden folder", refuse("browser_download", { targets: ["#pdf"], folder: "~/.config/autostart" })],
   ["upload field", up({ files: [pdf], target: "#plain" }, "plain", fs.readFileSync(pdf))],
   ["only field, no target", up({ files: [pdf] }, "plain", fs.readFileSync(pdf))],
@@ -116,6 +116,7 @@ try {
   for (const [name, task] of chosen) {
     await browser.send("Page.navigate", { url: here });
     await new Promise((r) => setTimeout(r, 500));
+    if (process.env.SAYDONE_DEBUG) console.log(JSON.stringify((await browser.send("Runtime.evaluate", { expression: "[location.href, typeof post, typeof plain, String(plain && plain.onchange), document.scripts.length]", returnByValue: true })).result.value));
     const t = Date.now();
     const [ok, seen] = await task().catch((e) => [false, e.message]);
     if (ok) good++;

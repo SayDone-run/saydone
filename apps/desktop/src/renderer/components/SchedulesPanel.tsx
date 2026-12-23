@@ -1,16 +1,26 @@
 import React, { useEffect, useState } from "react";
 import { Clock, Pause, Play, Plus, ShieldCheck, Trash2 } from "lucide-react";
-import type { BrowserRecording, ScheduleSnapshot } from "../../shared/types";
+import type { AppSettings, BrowserRecording, ScheduleSnapshot } from "../../shared/types";
+import { MailTasks } from "./MailTasks";
 import { FeedbackBanner, PillButton, SurfaceCard } from "./ui";
 
-export const SchedulesPanel: React.FC = () => {
+interface SchedulesPanelProps {
+  settings: AppSettings;
+  onUpdate: (patch: Partial<AppSettings>) => void;
+  onSettingsChanged: () => void;
+}
+
+export const SchedulesPanel: React.FC<SchedulesPanelProps> = ({ settings, onUpdate, onSettingsChanged }) => {
+  const mailOn = Boolean(settings.mail?.enabled);
   const [snap, setSnap] = useState<ScheduleSnapshot>({ schedules: [], history: [] });
   const [recordings, setRecordings] = useState<BrowserRecording[]>([]);
   const [name, setName] = useState("");
   const [targetKind, setTargetKind] = useState<"command" | "recording">("command");
   const [command, setCommand] = useState("");
   const [recordingId, setRecordingId] = useState("");
-  const [triggerKind, setTriggerKind] = useState<"interval" | "daily">("interval");
+  const [triggerKind, setTriggerKind] = useState<"interval" | "daily" | "mail">("interval");
+  const [mailFrom, setMailFrom] = useState("");
+  const [mailSubject, setMailSubject] = useState("");
   const [intervalMinutes, setIntervalMinutes] = useState("15");
   const [timeOfDay, setTimeOfDay] = useState("09:00");
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -37,7 +47,9 @@ export const SchedulesPanel: React.FC = () => {
     const trigger =
       triggerKind === "interval"
         ? { kind: "interval" as const, intervalMs: Math.max(1, Number(intervalMinutes) || 15) * 60_000 }
-        : { kind: "daily" as const, timeOfDay };
+        : triggerKind === "mail"
+          ? { kind: "mail" as const, from: mailFrom.trim() || undefined, subject: mailSubject.trim() || undefined }
+          : { kind: "daily" as const, timeOfDay };
 
     const res = await window.saydone?.createSchedule?.({
       name: name.trim() || (targetKind === "command" ? command.trim().slice(0, 40) : "Scheduled replay"),
@@ -65,6 +77,7 @@ export const SchedulesPanel: React.FC = () => {
 
   return (
     <div className="sd-grid-2">
+      <MailTasks settings={settings} onUpdate={onUpdate} onChanged={onSettingsChanged} />
       <SurfaceCard
         title={<><Clock size={16} strokeWidth={1.6} /> New schedule</>}
         subtitle="Runs while SayDone is open. Missed runs are logged and skipped instead of piling up."
@@ -130,17 +143,27 @@ export const SchedulesPanel: React.FC = () => {
               id="sd-sched-trigger"
               className="sd-select"
               value={triggerKind}
-              onChange={(e) => setTriggerKind(e.target.value as "interval" | "daily")}
+              onChange={(e) => setTriggerKind(e.target.value as "interval" | "daily" | "mail")}
             >
               <option value="interval">Every N minutes</option>
               <option value="daily">Daily at time</option>
+              {mailOn && <option value="mail">When a letter arrives</option>}
             </select>
           </div>
           <div className="sd-field">
             <label htmlFor="sd-sched-val">
-              {triggerKind === "interval" ? "Minutes" : "Time of day"}
+              {triggerKind === "interval" ? "Minutes" : triggerKind === "mail" ? "Sender has (optional)" : "Time of day"}
             </label>
-            {triggerKind === "interval" ? (
+            {triggerKind === "mail" ? (
+              <input
+                id="sd-sched-val"
+                className="sd-input"
+                type="text"
+                placeholder="e.g. invoices@supplier.com"
+                value={mailFrom}
+                onChange={(e) => setMailFrom(e.target.value)}
+              />
+            ) : triggerKind === "interval" ? (
               <input
                 id="sd-sched-val"
                 className="sd-input"
@@ -160,6 +183,20 @@ export const SchedulesPanel: React.FC = () => {
             )}
           </div>
         </div>
+
+        {triggerKind === "mail" && (
+          <div className="sd-field">
+            <label htmlFor="sd-sched-subject">Subject has (optional)</label>
+            <input
+              id="sd-sched-subject"
+              className="sd-input"
+              type="text"
+              placeholder="e.g. invoice"
+              value={mailSubject}
+              onChange={(e) => setMailSubject(e.target.value)}
+            />
+          </div>
+        )}
 
         <div className="ext-form-actions">
           <PillButton variant="primary" onClick={() => void handleCreate()}>
@@ -191,7 +228,7 @@ export const SchedulesPanel: React.FC = () => {
                     <span className="sd-card-meta">{s.paused ? "Paused" : "Active"}</span>
                   </span>
                   <span className="sd-row-desc">
-                    {s.nextRunAt ? "Next: " + new Date(s.nextRunAt).toLocaleTimeString() : "Paused"}
+                    {s.paused ? "Paused" : s.trigger.kind === "mail" ? (mailOn ? "When a letter arrives" : "Waits: mail tasks are switched off") : s.nextRunAt ? "Next: " + new Date(s.nextRunAt).toLocaleTimeString() : "Paused"}
                     {s.lastStatus ? " · Last: " + s.lastStatus.replace("_", " ") : ""}
                   </span>
                 </div>

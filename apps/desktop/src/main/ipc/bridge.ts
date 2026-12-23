@@ -1,3 +1,4 @@
+import { execFile } from "node:child_process";
 import type { Rectangle } from "electron";
 import { clampRect, hudBounds, HUD_SIZE, settingsBounds, SETTINGS_MIN } from "../windowGeometry";
 import {
@@ -438,9 +439,12 @@ export class DesktopIpcBridge {
           this.mailWatcher.forget();
           this.mailQueue = [];
         }
+        // From the settings screen mail tasks can only be switched on and off; the mailbox itself is set when connecting.
+        const mail = this.settings.mail && patch.mail ? { ...this.settings.mail, enabled: Boolean(patch.mail.enabled) } : this.settings.mail;
         this.settings = {
           ...this.settings,
           ...patch,
+          ...(mail ? { mail } : {}),
           provider: nextProvider,
           guardrails: patch.guardrails
             ? { ...this.settings.guardrails, ...patch.guardrails }
@@ -564,9 +568,12 @@ export class DesktopIpcBridge {
       this.runRecordingReplay(id, params),
     );
     ipcMain.handle("saydone:schedules-get", () => this.scheduleManager.getSnapshot());
-    ipcMain.handle("saydone:schedules-create", (_e, input) =>
-      this.scheduleManager.createSchedule(input),
-    );
+    ipcMain.handle("saydone:schedules-create", (_e, input) => {
+      const made = this.scheduleManager.createSchedule(input);
+      // A mail task counts letters from this moment, not from the next look a minute later.
+      if (made.ok && made.schedule?.trigger.kind === "mail") void this.mailWatcher.check();
+      return made;
+    });
     ipcMain.handle("saydone:schedules-pause", (_e, id: string, paused: boolean) =>
       this.scheduleManager.setPaused(id, paused),
     );
@@ -605,7 +612,11 @@ export class DesktopIpcBridge {
     ipcMain.handle("saydone:point-start", () => this.startPointing());
     ipcMain.handle("saydone:point-clear", () => this.setPointed(null));
 
-    ipcMain.handle("saydone:mail-status", () => ({ hasPassword: this.mailSecrets.has("mail"), error: this.mailWatcher.lastError }));
+    ipcMain.handle("saydone:mail-status", async () => {
+      // Looking at the mail screen also looks into the mailbox, so a problem shows at once.
+      await this.mailWatcher.check().catch(() => undefined);
+      return { hasPassword: this.mailSecrets.has("mail"), error: this.mailWatcher.lastError };
+    });
     ipcMain.handle("saydone:mail-connect", async (_e, input: { host?: unknown; port?: unknown; user?: unknown; password?: unknown }) => {
       const host = String(input?.host ?? "").trim();
       const user = String(input?.user ?? "").trim();
@@ -912,19 +923,34 @@ export class DesktopIpcBridge {
     return this.pipeline.setPointed(thing ? pointedLabel(thing) : null);
   }
 
+  /** Where the pointer is, in the real pixels that other programs report their places in. */
+  private async cursor(): Promise<{ x: number; y: number; scale: number }> {
+    const dip = screen.getCursorScreenPoint();
+    const scale = process.platform === "darwin" ? 1 : screen.getDisplayNearestPoint(dip).scaleFactor || 1;
+    if (process.platform === "linux") {
+      // On Linux the app only learns of the pointer while it is over its own windows, so the system is asked.
+      const out = await new Promise<string>((resolve) =>
+        execFile("xdotool", ["getmouselocation", "--shell"], { timeout: 1500 }, (err, stdout) => resolve(err ? "" : String(stdout))),
+      );
+      const x = /^X=(-?\d+)/m.exec(out)?.[1];
+      const y = /^Y=(-?\d+)/m.exec(out)?.[1];
+      if (x && y) return { x: Number(x), y: Number(y), scale };
+    }
+    if (process.platform === "win32") return { ...screen.dipToScreenPoint(dip), scale };
+    return { x: Math.round(dip.x * scale), y: Math.round(dip.y * scale), scale };
+  }
+
   /** Remembers what is under the pointer now. The next words are about it. */
   public async pointHere(): Promise<boolean> {
-    const dip = screen.getCursorScreenPoint();
-    const real = process.platform === "darwin" ? dip : screen.dipToScreenPoint(dip);
     try {
-      const thing = await thingAt(this.nativeUi, real, process.pid);
+      const at = await this.cursor();
+      const thing = await thingAt(this.nativeUi, at, process.pid);
       this.setPointed(thing, "");
       if (thing.bounds && this.settings.followActiveTarget) {
-        const a = process.platform === "darwin" ? thing.bounds : screen.screenToDipPoint(thing.bounds);
-        const scale = real.x && dip.x ? screen.getDisplayNearestPoint(dip).scaleFactor : 1;
-        const by = process.platform === "darwin" ? 1 : scale;
+        const b = thing.bounds;
+        const corner = process.platform === "win32" ? screen.screenToDipPoint({ x: b.x, y: b.y }) : { x: b.x / at.scale, y: b.y / at.scale };
         this.overlayManager?.highlight({
-          x: a.x, y: a.y, width: thing.bounds.width / by, height: thing.bounds.height / by,
+          x: corner.x, y: corner.y, width: b.width / at.scale, height: b.height / at.scale,
           actionLabel: pointedLabel(thing), state: "listening",
         });
       }
@@ -935,30 +961,38 @@ export class DesktopIpcBridge {
     }
   }
 
-  /** From the button: the thing the pointer rests on outside SayDone's own window. */
+  /** From the button: the person moves the pointer away to a thing and holds it still there. */
   private startPointing(): VoiceSessionSnapshot {
-    const win = this.getWindow();
     const started = Date.now();
-    let last = screen.getCursorScreenPoint();
+    let from: { x: number; y: number } | null = null;
+    let last = { x: 0, y: 0 };
     let still = Date.now();
+    let away = false;
+    let looking = false;
     this.setPointed(null, "Move the pointer to something and hold it still");
     // The program behind comes to the front again, so that the right window is read.
-    win?.blur();
-    this.pointTimer = setInterval(() => {
-      const p = screen.getCursorScreenPoint();
-      const own = win && !win.isDestroyed() ? win.getBounds() : null;
-      const onOwn = own && p.x >= own.x && p.y >= own.y && p.x < own.x + own.width && p.y < own.y + own.height;
-      if (Math.abs(p.x - last.x) + Math.abs(p.y - last.y) > 6 || onOwn) {
+    this.getWindow()?.blur();
+    const timer = setInterval(async () => {
+      if (looking) return;
+      looking = true;
+      const p = await this.cursor().catch(() => null);
+      looking = false;
+      if (this.pointTimer !== timer || !p) return;
+      from ??= p;
+      if (Math.abs(p.x - last.x) + Math.abs(p.y - last.y) > 6) {
         last = p;
         still = Date.now();
       }
+      // SayDone's own window is see-through and larger than its panel, so only leaving the button counts.
+      away ||= Math.hypot(p.x - from.x, p.y - from.y) > 48 * p.scale;
       if (Date.now() - started > 20_000) this.setPointed(null, "");
-      else if (Date.now() - still > 800) {
-        if (this.pointTimer) clearInterval(this.pointTimer);
+      else if (away && Date.now() - still > 800) {
+        clearInterval(timer);
         this.pointTimer = null;
         void this.pointHere();
       }
-    }, 120);
+    }, 150);
+    this.pointTimer = timer;
     return this.pipeline.getSnapshot();
   }
 
@@ -1216,6 +1250,8 @@ export class DesktopIpcBridge {
     this.fromMail = Boolean(mail);
     this.engine.setAskAlways(this.fromMail);
     this.turnSteps = [];
+    // What was answered to the previous request must not stand beside a new question.
+    this.pipeline.setAssistantReply("");
     const epoch = this.emergencyStopCtrl.getEpoch();
     this.activeCommandEpoch = epoch;
     if (this.dryRunCtrl.isEnabled()) {

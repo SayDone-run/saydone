@@ -901,9 +901,13 @@ export class CdpBrowserEngine {
       }
       args.push("about:blank");
 
+      // Without a UTF-8 locale the browser on Linux cannot read or write file names in most languages.
+      const locale = process.env.LC_ALL || process.env.LC_CTYPE || process.env.LANG || "";
+      const env = process.platform === "linux" && !/utf-?8/i.test(locale) ? { ...process.env, LC_ALL: "C.UTF-8" } : process.env;
       this.spawnedProcess = spawn(browser.executablePath, args, {
         stdio: "ignore",
         detached: false,
+        env,
       });
 
       const deadline = Date.now() + 12000;
