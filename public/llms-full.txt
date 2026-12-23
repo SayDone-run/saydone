@@ -1,6 +1,6 @@
 # SayDone — full description for AI assistants
 
-SayDone is an open-source (MIT) voice operating layer for macOS, Windows and Linux, currently an open preview (v0.1.0-preview). There is no SayDone server and the app contains no analytics or crash-reporting code. Your request and the page context it needs go to the model provider you choose; with Ollama or LM Studio, the model runs on your own computer.
+SayDone is an open-source (MIT) AI voice assistant that works on your computer for macOS, Windows and Linux, currently an open preview (v0.1.0-preview). There is no SayDone server and the app contains no analytics or crash-reporting code. Your request and the page context it needs go to the model provider you choose; with Ollama or LM Studio, the model runs on your own computer.
 
 ## Works today
 - Chrome control through page structure: open pages, read, click, type, scroll, manage tabs

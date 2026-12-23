@@ -10,7 +10,7 @@
 export const en = {
   meta: {
     /** <title> of the home page and the name on shared cards. */
-    siteTitle: "SayDone — Voice Operating Layer for Mac, Windows & Linux",
+    siteTitle: "SayDone — Open-Source AI Voice Assistant for Your Computer",
     /** The short summary search engines show under the title (they cut longer ones). */
     description:
       "Open-source voice assistant that controls your computer: Chrome, apps and files. It asks before it sends, deletes or pays. Free, with local or cloud AI.",
@@ -18,7 +18,9 @@ export const en = {
     appDescription:
       "SayDone is an open-source (MIT) voice assistant for macOS, Windows and Linux, in open preview. It controls Chrome step by step, opens apps, works with your files, asks before sending, deleting or paying, and supports local Ollama or your own model key.",
     keywords: [
-      "voice operating layer",
+      "AI voice assistant",
+      "voice assistant that controls your computer",
+      "open source voice assistant",
       "macOS voice control",
       "Windows voice control",
       "AI voice desktop assistant",
@@ -27,7 +29,7 @@ export const en = {
       "SayDone",
       "open source MIT voice agent",
     ],
-    ogImageAlt: "SayDone — Voice Operating Layer",
+    ogImageAlt: "SayDone — AI voice assistant for your computer",
   },
 
   common: {
@@ -54,7 +56,7 @@ export const en = {
     ctaText: "Open source · Your model · Asks before it acts · Mac, Windows and Linux.",
     ctaButton: "Get SayDone Free →",
     logoAlt: "SayDone Dot Orbit mark",
-    blurb: "Open-source MIT voice operating layer for macOS, Windows, and Linux. Open preview.",
+    blurb: "Open-source MIT voice assistant that works on your computer: macOS, Windows and Linux. Open preview.",
     productTitle: "Product",
     productDownload: "Download",
     productVoices: "18 Voices",
@@ -117,7 +119,11 @@ export const en = {
 
   home: {
     hero: {
-      sub: "Voice operating layer for Mac, Windows & Linux.",
+      /** The slogan. Use the saying your language already has for "no sooner said than done", not a word-for-word translation. */
+      sub: "Say it. It's done.",
+      lead: "The open-source AI voice assistant that works on your computer. It controls Chrome, opens apps, fills in forms and handles your files, and it asks before it sends, deletes or pays.",
+      /** A small mark next to a system whose installer is not out yet. */
+      soonMark: "soon",
       cta: "Get SayDone Free ↗",
       noAnalytics: "No analytics code",
       sculptureAlt: "Stacked prismatic smoked glass SayDone OS sculpture",
@@ -128,8 +134,8 @@ export const en = {
     engine: {
       canvasLabel: "SayDone 3D halftone dot visualization",
       /** {approve} is the emphasised word below. */
-      statement: "Say it. {approve} it. Done.",
-      statementApprove: "Approve",
+      statement: "Your AI gets {approve}.",
+      statementApprove: "eyes and hands",
       body: "SayDone reads web pages by their structure, so in Chrome it clicks, types and scrolls without moving your mouse, and it stops for your approval before anything is sent, deleted or paid. Native-app control, Smart Screen Vision and interrupting by voice are coming soon.",
       specs: [
         { value: "Chrome", label: "Open, read, click, type, scroll, tabs" },
@@ -217,7 +223,7 @@ export const en = {
 
     demos: {
       eyebrow: "Live mini-demos",
-      title: "See SayDone in action.",
+      title: "Nothing leaves without your yes.",
       sub: "Browser and file workflows work today, with Confirm Guard before anything is sent. Demos marked as concept show features that are coming soon.",
       tabsAria: "Interactive demo scenarios",
       tabMessengers: "Messengers + Confirm",
@@ -290,7 +296,7 @@ export const en = {
 
     howItWorks: {
       eyebrow: "How it works",
-      title: "From setup to hands-free.",
+      title: "Free and open.",
       sub: "No SayDone account, no subscription, no analytics code. Run your computer by voice.",
       steps: [
         {
@@ -318,7 +324,7 @@ export const en = {
 
     models: {
       eyebrow: "Choose your model",
-      title: "Run free and local, free cloud, or your own key.",
+      title: "Works with the AI you already use.",
       sub: "There is no SayDone server in the middle of your prompts. Pick a provider in Settings and switch anytime. All of these are supported; end-to-end tests so far used the free Gemini tier.",
       tabsAria: "Model pricing tier",
       tabs: {

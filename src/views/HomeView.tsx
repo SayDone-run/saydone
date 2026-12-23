@@ -45,6 +45,7 @@ export function HomeView({ locale, dict }: ViewProps) {
         <div className="wrap hero-top">
           <h1 className="hero-title">SayDone</h1>
           <p className="hero-sub">{t.hero.sub}</p>
+          <p className="hero-lead">{t.hero.lead}</p>
           <div className="hero-actions">
             <Link href={to("download")} className="btn-white">
               {t.hero.cta}
@@ -61,7 +62,7 @@ export function HomeView({ locale, dict }: ViewProps) {
           </div>
           <div style={{ marginTop: "16px" }}>
             <span className="meta-quiet hero-meta" style={{ flexWrap: "wrap", justifyContent: "center", gap: "10px 16px" }}>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", whiteSpace: "nowrap" }}><AppleIcon size={13} /> macOS</span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", whiteSpace: "nowrap" }}><AppleIcon size={13} /> macOS <span className="hero-soon">{t.hero.soonMark}</span></span>
               <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", whiteSpace: "nowrap" }}><WindowsIcon size={12} /> Windows</span>
               <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", whiteSpace: "nowrap" }}>Linux</span>
               <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", whiteSpace: "nowrap" }}><ShieldIcon size={13} /> {t.hero.noAnalytics}</span>

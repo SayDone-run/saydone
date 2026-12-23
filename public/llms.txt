@@ -1,6 +1,6 @@
 # SayDone
 
-> SayDone is an open-source (MIT) voice operating layer for macOS, Windows and Linux, in open preview (v0.1). It controls Chrome step by step through the page structure, opens apps, works with local files, answers out loud, and asks before anything is sent, deleted or paid. Installers for Windows and Linux are on the download page, macOS is coming soon; the source code is on GitHub.
+> SayDone is an open-source (MIT) AI voice assistant that works on your computer for macOS, Windows and Linux, in open preview (v0.1). It controls Chrome step by step through the page structure, opens apps, works with local files, answers out loud, and asks before anything is sent, deleted or paid. Installers for Windows and Linux are on the download page, macOS is coming soon; the source code is on GitHub.
 
 ## Works today
 - Chrome control through page structure: open pages, read, click, type, scroll, manage tabs
