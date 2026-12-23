@@ -53,7 +53,7 @@ const CONTENT_RULES: Array<{ category: SensitiveDocCategory; re: RegExp; reason:
 
 export function isLocalProvider(provider?: string, baseUrl?: string): boolean {
   const p = (provider ?? "").toLowerCase();
-  if (p === "ollama" || p === "lmstudio") return true;
+  if (p === "ollama" || p === "lmstudio" || p === "qvac") return true;
   if (baseUrl && /^https?:\/\/(127\.0\.0\.1|localhost|::1)(:\d+)?/i.test(baseUrl)) {
     return true;
   }

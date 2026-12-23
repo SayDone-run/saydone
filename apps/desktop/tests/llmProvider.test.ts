@@ -11,6 +11,9 @@ import {
   streamCompletion,
 } from "../src/main/llm/provider";
 import { NativeOsEngine } from "../src/main/os/engine";
+import { isLocalProvider } from "../src/main/business/privacyGuard";
+import { getProviderPreset } from "../src/shared/providers";
+import { PROVIDER_SETUP, QVAC_CONFIG } from "../src/shared/providerSetup";
 
 describe("Unified LLM Provider (Ollama + BYOK) & Tool Loop", () => {
   it("waits for a model on this computer and gives it room for every tool", () => {
@@ -194,6 +197,33 @@ describe("Unified LLM Provider (Ollama + BYOK) & Tool Loop", () => {
     expect(req.headers.Authorization).toBeUndefined();
     expect(req.body.model).toBe("qwen2.5-7b-instruct");
     expect(req.body.stream).toBe(true);
+  });
+
+  it("talks to QVAC on this computer without a key, and treats it as a local model", () => {
+    const config = { provider: "qvac" as const, model: "saydone", hasStoredKey: false };
+    const req = buildProviderRequest({
+      config,
+      toneMode: "direct",
+      messages: [{ role: "user", content: "Open Downloads" }],
+    });
+    expect(req.url).toBe("http://127.0.0.1:11435/v1/chat/completions");
+    expect(req.headers.Authorization).toBeUndefined();
+    expect(req.body.model).toBe("saydone");
+    expect(req.body.stream).toBe(true);
+    expect(isLocalModel(config)).toBe(true);
+    expect(isLocalProvider("qvac")).toBe(true);
+    const preset = getProviderPreset("qvac");
+    expect(preset.isLocal).toBe(true);
+    expect(preset.requiresKey).toBe(false);
+    // The install card gives QVAC the same model name the preset asks for, with tool calls on
+    const written = JSON.parse(QVAC_CONFIG).serve.models[preset.defaultModel];
+    expect(written.config.tools).toBe(true);
+    expect(written.config.ctxSize).toBeGreaterThanOrEqual(8192);
+    for (const id of ["ollama", "lmstudio", "qvac"] as const) {
+      const setup = PROVIDER_SETUP[id]!;
+      expect(setup.gives.length).toBeGreaterThan(0);
+      expect(setup.steps.length).toBeGreaterThan(1);
+    }
   });
 
   it("builds Groq Free, Gemini Free, and GitHub Models OpenAI-compatible requests", () => {

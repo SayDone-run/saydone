@@ -390,6 +390,7 @@ export const DEFAULT_OS_TOOLS: ToolDefinition[] = [
 const DEFAULT_ENDPOINTS: Record<ProviderId, string> = {
   ollama: "http://127.0.0.1:11434/api/chat",
   lmstudio: "http://127.0.0.1:1234/v1/chat/completions",
+  qvac: "http://127.0.0.1:11435/v1/chat/completions",
   groq: "https://api.groq.com/openai/v1/chat/completions",
   gemini: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
   openrouter: "https://openrouter.ai/api/v1/chat/completions",
@@ -757,6 +758,7 @@ export function buildProviderRequest(options: LlmRequestOptions): PreparedHttpRe
 
   const keyOptional =
     config.provider === "lmstudio" ||
+    config.provider === "qvac" ||
     (config.provider === "custom" && (isLocalUrl(url) || !apiKey));
   if (!apiKey && !keyOptional) {
     throw new Error(`${config.provider.toUpperCase()} API key is required (BYOK).`);
@@ -846,7 +848,7 @@ const localFetch = ((url: string, init: { headers: Record<string, string>; body:
 /** True when the model runs on this computer, so waiting is normal and costs nothing. */
 export function isLocalModel(config: { provider: string; baseUrl?: string }): boolean {
   if (config.baseUrl) return /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::|\/|$)/i.test(config.baseUrl.trim());
-  return config.provider === "ollama" || config.provider === "lmstudio";
+  return config.provider === "ollama" || config.provider === "lmstudio" || config.provider === "qvac";
 }
 
 export async function* streamCompletion(

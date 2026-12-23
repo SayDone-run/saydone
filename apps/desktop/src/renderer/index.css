@@ -1626,3 +1626,99 @@ code {
     grid-column: auto;
   }
 }
+
+/* ── Install card of a local AI: what it is, what you get, the steps ── */
+.setup-card {
+  border-radius: var(--radius-item);
+  background: var(--bg-pill-dark);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.setup-card summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 14px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--ink-primary);
+  font-size: 13px;
+}
+
+.setup-card summary::-webkit-details-marker {
+  display: none;
+}
+
+.setup-card summary::after {
+  content: "Show";
+  margin-left: auto;
+  color: var(--ink-tertiary);
+  font-size: 12px;
+}
+
+.setup-card[open] summary::after {
+  content: "Hide";
+}
+
+.setup-body {
+  padding: 2px 14px 14px;
+  display: grid;
+  gap: 6px;
+  max-width: 72ch;
+}
+
+.setup-about {
+  margin: 0;
+  color: var(--ink-primary);
+}
+
+.setup-label {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--ink-tertiary);
+}
+
+.setup-text {
+  margin: 0;
+}
+
+.setup-gives,
+.setup-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.setup-steps {
+  gap: 9px;
+}
+
+.setup-copy {
+  margin-top: 5px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.setup-copy pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.32);
+  color: var(--ink-primary);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.setup-copy .choice-pill {
+  flex-shrink: 0;
+}
