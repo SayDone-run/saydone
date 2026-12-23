@@ -1,0 +1,56 @@
+name: App check (Windows & macOS)
+
+# Runs the real app window with a pretend AI and a pretend mail server. Nothing is released from here.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["release-test/mac-test-app-check"]
+
+permissions:
+  contents: read
+
+jobs:
+  app-check:
+    name: App check on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: apps/desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Install and build
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm run build
+      - name: Certificate for the pretend mail server
+        run: |
+          export MSYS_NO_PATHCONV=1
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout "$RUNNER_TEMP/k.pem" -out "$RUNNER_TEMP/c.pem" -days 2 -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost" \
+            || openssl req -x509 -newkey rsa:2048 -nodes -keyout "$RUNNER_TEMP/k.pem" -out "$RUNNER_TEMP/c.pem" -days 2 -subj "/CN=localhost"
+      - name: The app itself (skills, repeat warning, pointing, mail tasks, file windows)
+        run: node scripts/app-check.mjs
+        env:
+          APP_CHECK_KEY: ${{ runner.temp }}/k.pem
+          APP_CHECK_CERT: ${{ runner.temp }}/c.pem
+          APP_CHECK_SECONDS: "900"
+      - name: Downloading and attaching files in a real browser
+        if: always()
+        run: node scripts/files-stand.mjs
+      - name: Windows programs (Notepad, Explorer, a form, a pretend bank)
+        if: always() && runner.os == 'Windows'
+        run: node scripts/windows-native-e2e.mjs
+      - name: All unit tests
+        if: always()
+        run: npx vitest run

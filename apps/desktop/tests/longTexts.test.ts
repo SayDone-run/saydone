@@ -78,6 +78,13 @@ describe("Long texts", () => {
     expect(saved).toEqual([text]);
     expect(pastedText(`${text}\nСохрани это в файл`)).toBe(text);
     expect(pastedText("Открой: файл")).toBeNull();
+    expect(pastedText(`Сохрани это в файл\n${text}`)).toBe(text);
+    expect(pastedText(`${text}\n\nсохрани в файл, пожалуйста.`)).toBe(text);
+    // Nothing tells the request from the text here, so no line is cut off.
+    expect(pastedText(text)).toBeNull();
+    const story = Array.from({ length: 4 }, (_, i) => `Абзац ${i}. ${"Длинная история про поездку. ".repeat(14).trim()}`).join("\n\n");
+    expect(pastedText(`Переведи на английский: ${story}`)).toBe(story);
+    expect(pastedText(`${story}\n\nПереведи это на английский`)).toBe(story);
   });
 
   it("finds the rare line a question is about", () => {

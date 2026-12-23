@@ -1645,14 +1645,28 @@ async function runAgentLoop(options: {
 
 const PASTED = "{{PASTED_TEXT}}";
 
-/** The text a person gave together with a short request before or after it. */
+/**
+ * The text a person gave together with a short request before or after it.
+ * Null when it is not clear which line is the request: then nothing is cut, so no line of the text can get lost.
+ */
 export function pastedText(message: string): string | null {
-  const parts = message.trim().split(/\n\s*\n|\n/);
   const text = message.trim();
+  const parts = text.split(/\n\s*\n|\n/);
+  const first = parts[0];
+  const last = parts[parts.length - 1];
+  const afterFirst = text.slice(first.length);
+  const beforeLast = text.slice(0, -last.length);
+  const firstFits = parts.length > 1 && first.length < 300;
+  const lastFits = parts.length > 1 && last.length < 300;
+  // A request stands apart from the text: by a colon, by an empty line, or by not being a finished sentence.
+  const gapAfterFirst = /^\n\s*\n/.test(afterFirst);
+  const gapBeforeLast = /\n\s*\n$/.test(beforeLast);
+  const finished = (line: string) => /[.!?…»”"')]$/.test(line.trim());
   let found: string | null = null;
-  if (parts.length > 1 && parts[0].length < 300) found = text.slice(parts[0].length);
-  else if (parts.length > 1 && parts[parts.length - 1].length < 300) found = text.slice(0, -parts[parts.length - 1].length);
-  else if (/^[^:]{1,200}:\s/.test(text)) found = text.slice(text.indexOf(":") + 1);
+  if (firstFits && (!lastFits || first.trim().endsWith(":") || (gapAfterFirst && !gapBeforeLast))) found = afterFirst;
+  else if (lastFits && (!firstFits || (gapBeforeLast && !gapAfterFirst))) found = beforeLast;
+  else if (firstFits && lastFits && finished(first) !== finished(last)) found = finished(first) ? beforeLast : afterFirst;
+  else if (!firstFits && !lastFits && /^[^:\n]{1,200}:\s/.test(text)) found = text.slice(text.indexOf(":") + 1);
   return found && found.trim().length > 600 ? found.trim() : null;
 }
 
