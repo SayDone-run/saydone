@@ -345,7 +345,7 @@ const DEFAULT_ENDPOINTS: Record<ProviderId, string> = {
   "github-models": "https://models.inference.ai.azure.com/chat/completions",
   openai: "https://api.openai.com/v1/chat/completions",
   anthropic: "https://api.anthropic.com/v1/messages",
-  xai: "https://api.x.ai/v1/chat/completions",
+  xai: "https://api.grok.com/v1/chat/completions",
   custom: "http://127.0.0.1:8080/v1/chat/completions",
 };
 

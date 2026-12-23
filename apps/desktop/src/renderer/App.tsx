@@ -97,7 +97,7 @@ export const App: React.FC = () => {
           ...DEFAULT_SETTINGS,
           provider: {
             provider: "xai",
-            model: "grok-3-mini",
+            model: "grok-4.3",
             hasStoredKey: true,
           },
           voiceSlug: "nova",

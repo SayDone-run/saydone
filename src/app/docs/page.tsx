@@ -35,7 +35,7 @@ const PROVIDERS = [
   "github        models.inference.ai.azure.com          gpt-4o-mini",
   "openai        api.openai.com/v1                      gpt-4o",
   "anthropic     api.anthropic.com/v1                   claude-sonnet-4-5",
-  "xai           api.x.ai/v1                            grok-3",
+  "xai           api.grok.com/v1                          grok-4.7",
   "custom        any OpenAI-compatible URL",
 ].join("\n");
 

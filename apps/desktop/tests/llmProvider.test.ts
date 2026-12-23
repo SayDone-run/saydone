@@ -75,14 +75,14 @@ describe("Unified LLM Provider (Ollama + BYOK) & Tool Loop", () => {
     const req = buildProviderRequest({
       config: {
         provider: "xai",
-        model: "grok-3-mini",
+        model: "grok-4.3",
         hasStoredKey: true,
       },
       apiKey: "xai-test-key",
       toneMode: "unfiltered",
       messages: [{ role: "user", content: "Summarize inbox" }],
     });
-    expect(req.url).toBe("https://api.x.ai/v1/chat/completions");
+    expect(req.url).toBe("https://api.grok.com/v1/chat/completions");
     expect(req.headers.Authorization).toBe("Bearer xai-test-key");
     const msgs = req.body.messages as Array<{ role: string; content: string }>;
     expect(msgs[0].role).toBe("system");
@@ -161,7 +161,7 @@ describe("Unified LLM Provider (Ollama + BYOK) & Tool Loop", () => {
     const engine = new NativeOsEngine({ platform: "linux" });
     const turn = await runAgentTurn({
       llm: {
-        config: { provider: "xai", model: "grok-3-mini", hasStoredKey: true },
+        config: { provider: "xai", model: "grok-4.3", hasStoredKey: true },
         apiKey: "xai-key",
         toneMode: "direct",
         messages: [{ role: "user", content: "Text Alex on Telegram" }],
@@ -337,7 +337,7 @@ describe("Unified LLM Provider (Ollama + BYOK) & Tool Loop", () => {
     const engine = new NativeOsEngine({ platform: "linux" });
     const loopRes = await runAgentTurn({
       llm: {
-        config: { provider: "xai", model: "grok-3-mini", hasStoredKey: true },
+        config: { provider: "xai", model: "grok-4.3", hasStoredKey: true },
         apiKey: "k",
         toneMode: "direct",
         messages: [{ role: "user", content: "Loop test" }],
@@ -353,7 +353,7 @@ describe("Unified LLM Provider (Ollama + BYOK) & Tool Loop", () => {
     let stepIdx = 0;
     const maxStepRes = await runAgentTurn({
       llm: {
-        config: { provider: "xai", model: "grok-3-mini", hasStoredKey: true },
+        config: { provider: "xai", model: "grok-4.3", hasStoredKey: true },
         apiKey: "k",
         toneMode: "direct",
         messages: [{ role: "user", content: "Max steps test" }],
