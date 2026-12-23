@@ -203,7 +203,13 @@ export async function downloadFile(
     }
     const done = started as unknown as { guid: string; name: string; url: string };
     // The browser has saved it under the name it would give the person, which the first report does not always carry.
-    const written = fs.readdirSync(temp).filter((f) => f !== "part" && !f.endsWith(".crdownload"));
+    // On Windows the browser can say "done" a moment before the file gets its final name.
+    const finished = () => fs.readdirSync(temp).filter((f) => f !== "part" && !f.endsWith(".crdownload"));
+    let written = finished();
+    for (let i = 0; i < 40 && written.length !== 1 && !signal?.aborted; i++) {
+      await sleep(100);
+      written = finished();
+    }
     if (written.length !== 1) throw new Error("The browser did not leave the downloaded file. Nothing was saved.");
     const told = answers.get(done.url);
     const name = plainFileName(written[0]);

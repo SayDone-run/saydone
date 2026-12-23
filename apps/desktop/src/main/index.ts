@@ -49,6 +49,9 @@ function createHudWindow(): BrowserWindow {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // Listening measures loudness thirty times a second. A window the system counts as hidden or covered
+      // gets one tick a second instead, and then pauses and the end of a phrase are misheard.
+      backgroundThrottling: false,
     },
   });
 

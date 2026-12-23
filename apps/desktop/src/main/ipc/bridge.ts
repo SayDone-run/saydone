@@ -44,6 +44,7 @@ import {
 } from "../control/emergencyStop";
 import { TargetOverlayManager } from "../overlay/targetOverlayManager";
 import { ActionJournal, type JournaledAction } from "../control/actionJournal";
+import { EarlyHearing } from "../voice/earlyHearing";
 import { earlyApp } from "../control/earlyStep";
 import { readNewMail, type NewMail } from "../mail/imap";
 import { MailWatcher } from "../mail/mailWatcher";
@@ -140,7 +141,15 @@ export class DesktopIpcBridge {
   private pendingResume: AgentResumeState | null = null;
   private pendingReplay: ReplayPauseState | null = null;
   /** Transcription started at a pause, before it is known that the person has finished. */
-  private earlyTranscript: { id: number; text: Promise<string>; abort: AbortController } | null = null;
+  private readonly early = new EarlyHearing(
+    // Without a key the computer does the work: going through a long recording at every pause would only delay it.
+    (clip, signal) =>
+      clip.audioBase64.length > 1_300_000 && this.speechService("listen") === "computer"
+        ? null
+        : this.transcribe(clip.audioBase64, clip.mimeType, signal),
+    (id, words) => this.takeEarlyStep(id, words),
+    () => this.pipeline.getSnapshot().state === "listening",
+  );
   /** Grows with every recording, so a late transcript of an older one is dropped. */
   private recordingId = 0;
   /** The confirmation on screen when the current recording began: only it can be answered. */
@@ -597,16 +606,12 @@ export class DesktopIpcBridge {
 
     ipcMain.handle(
       "saydone:transcribe-early",
-      (_e, id: number, audioBase64: string, mimeType: string) => {
-        this.earlyTranscript?.abort.abort();
-        this.earlyTranscript = null;
-        // Without a key the computer does the work: going through a long recording at every pause would only delay it.
-        if (audioBase64.length > 1_300_000 && this.speechService("listen") === "computer") return;
-        const abort = new AbortController();
-        const text = this.transcribe(audioBase64, mimeType, abort.signal);
-        this.earlyTranscript = { id, text, abort };
-        text.then((words) => this.takeEarlyStep(id, words)).catch(() => {});
-      },
+      (_e, id: number, audioBase64: string, mimeType: string) =>
+        this.early.push(
+          this.recordingId,
+          { id, audioBase64, mimeType },
+          this.earlyStepFor !== this.recordingId && this.settings.earlySteps !== false,
+        ),
     );
 
     ipcMain.handle("saydone:point-start", () => this.startPointing());
@@ -829,8 +834,7 @@ export class DesktopIpcBridge {
     const isCurrent = () =>
       recordingId === this.recordingId && this.emergencyStopCtrl.isEpochCurrent(epoch);
 
-    const early = this.earlyTranscript;
-    this.earlyTranscript = null;
+    const early = this.early.take();
     this.pipeline.setState("thinking");
     let transcript = "";
     try {
@@ -907,7 +911,7 @@ export class DesktopIpcBridge {
   private async takeEarlyStep(id: number, words: string): Promise<void> {
     if (this.settings.earlySteps === false || this.dryRunCtrl.isEnabled()) return;
     const recording = this.recordingId;
-    if (this.earlyTranscript?.id !== id || this.earlyStepFor === recording || this.recordingConfirmId) return;
+    if (this.early.id !== id || this.earlyStepFor === recording || this.recordingConfirmId) return;
     if (this.pipeline.getSnapshot().state !== "listening") return;
     const app = earlyApp(words, process.platform);
     if (!app) return;

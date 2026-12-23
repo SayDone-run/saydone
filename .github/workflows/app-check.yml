@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [windows-latest, macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     defaults:
@@ -38,6 +38,7 @@ jobs:
           npm ci --no-audit --no-fund
           npm run typecheck
           npm run build
+          npm run speech-model
       - name: Certificate for the pretend mail server
         run: |
           export MSYS_NO_PATHCONV=1

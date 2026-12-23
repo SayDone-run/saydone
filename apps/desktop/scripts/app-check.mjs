@@ -1,6 +1,7 @@
 // App check: runs the real SayDone window with a pretend AI and a pretend mail server, on Windows, Mac and Linux.
 // Checks teaching a skill, the warning before a repeat, pointing at a thing, the pointing keys, tasks from mail
-// and answering the system's own "choose a file" and "save as" windows.
+// answering the system's own "choose a file" and "save as" windows, and listening to a spoken phrase
+// (a recording stands in for the microphone; needs the offline speech model: npm run speech-model).
 // Run after `npm run build`:  node scripts/app-check.mjs
 // For the mail part give a certificate for "localhost": APP_CHECK_KEY and APP_CHECK_CERT (PEM files).
 import { execFileSync, spawn } from "node:child_process";
@@ -36,6 +37,7 @@ http.createServer((req, res) => {
     const last = asked.messages.at(-1);
     const said = String([...asked.messages].reverse().find((m) => m.role === "user")?.content ?? "");
     seen.push({
+      said: said.slice(-300),
       pointing: (all.match(/\[THE USER IS POINTING[^]*?\[END\]/) ?? [""])[0],
       skills: /Skills the user has taught[^\n]*\n- как сохранить отчёт/.test(all),
       letter: (all.match(/\[NEW LETTER[^]*?\[END OF THE LETTER\]/) ?? [""])[0],
@@ -186,6 +188,8 @@ class Page {
     await this.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
   }
 }
+const speech = path.join(app, "tests/fixtures/open-telegram.wav");
+const canListen = fs.existsSync(speech) && fs.existsSync(path.join(app, "speech-model/whisper-small/onnx/encoder_model_quantized.onnx"));
 const targets = (port) => fetch(`http://127.0.0.1:${port}/json/list`).then((r) => r.json()).catch(() => []);
 const electron = require("electron");
 
@@ -238,7 +242,8 @@ try {
   const env = { ...process.env, ACCESSIBILITY_ENABLED: "1", ...(haveMail ? { NODE_EXTRA_CA_CERTS: process.env.APP_CHECK_CERT } : {}) };
   delete env.NODE_OPTIONS;
   delete env.ELECTRON_RUN_AS_NODE;
-  started.push(spawn(electron, ["--remote-debugging-port=19334", "--inspect=19335", ...(platform === "linux" ? ["--no-sandbox"] : []), `--user-data-dir=${path.join(base, "data")}`, app], {
+  const micFlags = canListen ? ["--use-fake-device-for-media-stream", `--use-file-for-fake-audio-capture=${speech}%noloop`] : [];
+  started.push(spawn(electron, ["--remote-debugging-port=19334", "--inspect=19335", ...micFlags, ...(platform === "linux" ? ["--no-sandbox"] : []), `--user-data-dir=${path.join(base, "data")}`, app], {
     env, stdio: "ignore", detached: platform !== "win32",
   }));
   for (let i = 0; i < 160 && !w; i++) {
@@ -255,6 +260,8 @@ try {
   const clock = JSON.parse(await w.run('new Promise((r) => { let n = 0; const i = setInterval(() => n++, 33); setTimeout(() => { clearInterval(i); r(JSON.stringify({ ticks: n, page: document.visibilityState })); }, 2000); })'));
   note("the window's clock runs at full speed for listening", clock.ticks >= 40, JSON.stringify(clock));
   await w.send("Emulation.setFocusEmulationEnabled", { enabled: true }).catch(() => undefined);
+  // The recording stands in for the microphone only in the listening step. Everywhere else the app is as on a computer without one.
+  await w.run('(() => { const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = (c) => (window.__mic ? real(c) : Promise.reject(new DOMException("no microphone", "NotFoundError"))); })()');
   await w.evaluate(() => window.saydone.updateSettings({ provider: { provider: "lmstudio", model: "local-model", baseUrl: "http://127.0.0.1:1234/v1" } }));
   const say = async (text) => {
     if (!(await w.has(".hud-type"))) await w.click('[aria-label="Type instead of speaking"]');
@@ -325,6 +332,34 @@ try {
     });
   } else note("pointing at another program's window", null, platform === "darwin" ? "needs the person's permission on a Mac" : "no window found");
 
+  if (canListen) {
+    await step("listening", async () => {
+      const frontNow = () => { try { return execFileSync("xdotool", ["getactivewindow", "getwindowname"], { stdio: ["ignore", "pipe", "ignore"] }).toString(); } catch { return ""; } };
+      // A question left on screen would take the phrase for its answer.
+      for (let i = 0; i < 3 && (await w.has(".confirm-target")); i++) {
+        await say("нет");
+        await sleep(1500);
+      }
+      const before = seen.length;
+      await w.run("window.__mic = true");
+      await w.click('[aria-label="Start listening"]');
+      const t0 = Date.now();
+      let upAt = null;
+      let endAt = null;
+      for (let i = 0; i < 600 && endAt === null; i++) {
+        await sleep(150);
+        const listening = await w.evaluate(() => document.querySelector(".hud-pill").className.includes("is-listening")).catch(() => true);
+        if (upAt === null && platform === "linux" && target && /Telegram/.test(frontNow())) upAt = Date.now() - t0;
+        if (i > 12 && !listening) endAt = Date.now() - t0;
+      }
+      for (let i = 0; i < 400 && seen.length === before; i++) await sleep(250);
+      const heard = seen.length > before ? seen.at(-1).said : await shown();
+      note("a spoken phrase is heard whole, to its last word", /telegram/i.test(heard) && /way back/i.test(heard), `${(endAt / 1000).toFixed(1)} s of listening | ${heard}`);
+      await w.run("window.__mic = false");
+      if (platform === "linux" && target) note("the program named first comes up while the person is still speaking", upAt !== null && upAt < endAt, `up at ${upAt === null ? "never" : (upAt / 1000).toFixed(1)} s, phrase ended at ${(endAt / 1000).toFixed(1)} s`);
+    });
+  } else note("listening to a spoken phrase", null, "no recording or no offline speech model");
+
   if (haveMail) {
     await step("mail", async () => {
       const settings = () => w.evaluate(() => window.saydone.getSettings());
@@ -367,6 +402,7 @@ try {
       note("the mailbox was only read", mailCommands.every((c) => /^(LOGIN|EXAMINE INBOX|UID SEARCH UID \S+|UID FETCH \d+ \(BODY\.PEEK\[\]<0\.\d+>\))$/.test(c)), [...new Set(mailCommands.map((c) => c.split(" ").slice(0, 2).join(" ")))].join(", "));
     });
   } else note("tasks from mail", null, "no certificate given");
+
 } catch (e) {
   if (e.message) note("the app runs to the end", false, e.message);
 } finally {
