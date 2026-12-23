@@ -10,6 +10,13 @@
   --hairline-soft: rgba(255, 255, 255, 0.06);
   --silver: linear-gradient(125deg, #FFFFFF 0%, #D2D8E2 38%, #636975 72%, #E6EAF0 100%);
   --chrome-dark: linear-gradient(115deg, #090A0D 0%, #4E5460 36%, #9AA3B4 62%, #1D2028 100%);
+  /* System fonts behind the site's own font. It has Latin, Cyrillic and Greek letters only, so every other
+     script (Arabic, Chinese, Japanese, Korean, Devanagari) is drawn with the fonts named here. */
+  --font-system: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", "Noto Sans",
+    "PingFang SC", "Hiragino Sans", "Microsoft YaHei", "Yu Gothic", "Malgun Gothic", "Noto Sans CJK SC",
+    "Noto Sans Arabic", "Noto Sans Devanagari", sans-serif;
+  /* Behind the serif accent font, which has Latin letters only. */
+  --font-serif-system: Georgia, "Times New Roman", "Noto Serif", serif;
 }
 
 * {
@@ -22,7 +29,7 @@ html,
 body {
   background: var(--black);
   color: var(--ink);
-  font-family: var(--font-display), -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  font-family: var(--font-display), var(--font-system);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
@@ -243,7 +250,8 @@ a {
   transform: translateX(-50%);
   z-index: 8;
   height: 54px;
-  padding: 0 8px 0 20px;
+  padding-block: 0;
+  padding-inline: 20px 8px;
   border-radius: 999px;
   background: rgba(12, 13, 16, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -329,7 +337,7 @@ a {
 }
 
 .editorial-statement em {
-  font-family: var(--font-serif), Georgia, serif;
+  font-family: var(--font-serif), var(--font-serif-system);
   font-style: italic;
   font-weight: 400;
   font-size: 56px;
@@ -366,7 +374,7 @@ a {
 .spec-label {
   font-size: 13.5px;
   color: var(--ink-2);
-  text-align: right;
+  text-align: end;
 }
 
 /* ── ACT 3: REAL SMOKED FROSTED GLASS BENTO ────────────────────────────── */
@@ -941,7 +949,7 @@ a.slab:hover {
 }
 
 .tone-quote {
-  font-family: var(--font-serif), Georgia, serif;
+  font-family: var(--font-serif), var(--font-serif-system);
   font-style: italic;
   font-size: 28px;
   line-height: 1.3;
@@ -1023,7 +1031,8 @@ a.slab:hover {
   .voice-strip {
     width: calc(100% - 8px);
     height: 48px;
-    padding: 0 6px 0 14px;
+    padding-block: 0;
+    padding-inline: 14px 6px;
     gap: 10px;
   }
   .voice-cmd {
@@ -1126,7 +1135,7 @@ a.slab:hover {
 .orbit-title { font-size: clamp(34px, 4.2vw, 56px); line-height: 1.12; letter-spacing: -0.02em; margin: 0 0 16px; padding-bottom: 0.08em; color: var(--ink); }
 .orbit-sub { color: var(--ink-2); font-size: 17px; line-height: 1.55; margin: 0 0 32px; max-width: 520px; }
 .orbit-states { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.orbit-state { width: 100%; display: flex; align-items: flex-start; gap: 14px; text-align: left; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--hairline-soft); background: rgba(255,255,255,0.015); color: var(--ink); cursor: pointer; font: inherit; transition: border-color .25s, background .25s; }
+.orbit-state { width: 100%; display: flex; align-items: flex-start; gap: 14px; text-align: start; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--hairline-soft); background: rgba(255,255,255,0.015); color: var(--ink); cursor: pointer; font: inherit; transition: border-color .25s, background .25s; }
 .orbit-state:hover { border-color: var(--hairline); }
 .orbit-state.is-active { border-color: rgba(255,255,255,0.22); background: rgba(255,255,255,0.05); }
 .orbit-state:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
@@ -1402,7 +1411,7 @@ a.slab:hover {
 }
 
 .dm-app-badge {
-  margin-left: auto;
+  margin-inline-start: auto;
   font-family: inherit;
   font-size: 10px;
   color: #D7DBE2;
@@ -1640,7 +1649,7 @@ a.slab:hover {
 }
 
 .dc-file-chip {
-  margin-left: auto;
+  margin-inline-start: auto;
   font-family: inherit;
   font-size: 10.5px;
   color: var(--ink-2);
@@ -2012,8 +2021,8 @@ a.slab:hover {
 
 
 /* Compact signature Orbit Core (live demos) */
-.mini-orbit { width: 34px; height: 34px; flex: 0 0 34px; display: inline-block; margin: -8px -4px -8px -8px; }
-.mini-orbit-sm { width: 26px; height: 26px; flex: 0 0 26px; margin: -6px -2px -6px -6px; }
+.mini-orbit { width: 34px; height: 34px; flex: 0 0 34px; display: inline-block; margin-block: -8px; margin-inline: -8px -4px; }
+.mini-orbit-sm { width: 26px; height: 26px; flex: 0 0 26px; margin-block: -6px; margin-inline: -6px -2px; }
 
 /* monochrome shimmer polish */
 .demo-stage, .dc-finder, .dc-browser, .dd-route-card { border-color: transparent !important; background: linear-gradient(#08080A,#08080A) padding-box, linear-gradient(135deg, rgba(255,255,255,0.22), rgba(255,255,255,0.05) 50%, rgba(255,255,255,0.16)) border-box !important; }
@@ -2032,7 +2041,7 @@ a.slab:hover {
 .hfaq-icon::before,.hfaq-icon::after{content:"";position:absolute;left:0;top:6.5px;width:14px;height:1px;background:linear-gradient(90deg,#d8d8de,#fff,#a9a9b2)}
 .hfaq-icon::after{transform:rotate(90deg)}
 .hfaq-item[open] .hfaq-icon{transform:rotate(45deg)}
-.hfaq-item p{margin:0 0 20px;padding-right:30px;font-size:15px;line-height:1.65;color:rgba(255,255,255,.66)}
+.hfaq-item p{margin:0 0 20px;padding-inline-end:30px;font-size:15px;line-height:1.65;color:rgba(255,255,255,.66)}
 .hfaq-more{display:inline-block;margin-top:24px;font-size:14px;color:#fff;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.3);padding-bottom:2px}
 .hfaq-more:hover{border-color:#fff}
 /* Footer tiles */
@@ -2048,10 +2057,10 @@ a.slab:hover {
 
 .sec-table-wrap{margin-top:28px;overflow-x:auto}
 .sec-table{width:100%;border-collapse:collapse;border:1px solid rgba(255,255,255,.14);background:#0A0A0D;font-size:14px;line-height:1.6;color:rgba(255,255,255,.75)}
-.sec-table th{text-align:left;color:#fff;font-weight:500;padding:14px 18px;border-bottom:1px solid rgba(255,255,255,.14)}
+.sec-table th{text-align:start;color:#fff;font-weight:500;padding:14px 18px;border-bottom:1px solid rgba(255,255,255,.14)}
 .sec-table td{vertical-align:top;padding:14px 18px;width:50%}
-.sec-table td+td,.sec-table th+th{border-left:1px solid rgba(255,255,255,.14)}
-.sec-table ul{margin:0;padding-left:18px}.sec-table p{margin:0 0 8px}
+.sec-table td+td,.sec-table th+th{border-inline-start:1px solid rgba(255,255,255,.14)}
+.sec-table ul{margin:0;padding-inline-start:18px}.sec-table p{margin:0 0 8px}
 @media (max-width:640px){.sec-table,.sec-table tbody,.sec-table tr,.sec-table td{display:block;width:auto}.sec-table thead{display:none}.sec-table td+td{border-left:0;border-top:1px solid rgba(255,255,255,.14)}}
 .meta-quiet.hero-meta{font-family:inherit;font-size:13.5px;font-weight:400;letter-spacing:-0.015em;text-transform:none;color:var(--ink-2)}
 /* sans metadata strips (match hero subtitle) */
@@ -2101,7 +2110,7 @@ a.slab:hover {
   margin-top: 20px;
 }
 .mp-card {
-  text-align: left;
+  text-align: start;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -2372,7 +2381,7 @@ a.slab:hover {
 .vpill-play:focus-visible,.vpill-lang button:focus-visible{outline:2px solid #F5F6F8;outline-offset:2px}
 /* One language choice for every voice preview. */
 .vlang{display:flex;align-items:center;gap:12px;margin:0 0 20px;color:#9297A1;font-size:14px}
-.vlang select{appearance:none;-webkit-appearance:none;min-width:220px;max-width:100%;height:44px;padding:0 44px 0 18px;border:0;border-radius:999px;color:#F5F6F8;font:inherit;font-size:15px;cursor:pointer;background:rgba(190,196,210,.12) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%23F5F6F8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 18px center}
+.vlang select{appearance:none;-webkit-appearance:none;min-width:220px;max-width:100%;height:44px;padding-block:0;padding-inline:18px 44px;border:0;border-radius:999px;color:#F5F6F8;font:inherit;font-size:15px;cursor:pointer;background:rgba(190,196,210,.12) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%23F5F6F8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 18px center}
 .vlang select:hover{background-color:rgba(190,196,210,.2)}
 .vlang select:focus-visible{outline:2px solid #F5F6F8;outline-offset:2px}
 .vlang option{color:#0A0B0E;background:#F5F6F8}
@@ -2447,7 +2456,7 @@ a.slab:hover{box-shadow:inset 0 0 0 1px rgba(255,255,255,.32),inset 0 1px 0 rgba
 .grid-2::before,.grid-3::before,.faq-list::before{content:"";position:absolute;z-index:-1;inset:-50px -22px;pointer-events:none;background:radial-gradient(ellipse 44% 230px at 74% 210px,rgba(244,142,100,.7),rgba(190,88,50,.32) 48%,transparent 75%),radial-gradient(ellipse 44% 210px at 20% 640px,rgba(150,166,190,.62),rgba(84,98,122,.3) 50%,transparent 76%),radial-gradient(ellipse 28% 140px at 84% 760px,rgba(98,140,222,.5),transparent 74%);background-size:100% 960px;background-repeat:repeat-y;-webkit-mask-image:linear-gradient(transparent,#000 80px,#000 calc(100% - 80px),transparent);mask-image:linear-gradient(transparent,#000 80px,#000 calc(100% - 80px),transparent)}
 @media (min-width:961px){.grid-2::before,.grid-3::before,.faq-list::before{inset:-50px -60px;background-image:radial-gradient(ellipse 36% 230px at 71% 210px,rgba(244,142,100,.7),rgba(190,88,50,.32) 48%,transparent 75%),radial-gradient(ellipse 32% 220px at 26% 600px,rgba(150,166,190,.62),rgba(84,98,122,.3) 50%,transparent 76%),radial-gradient(ellipse 22% 150px at 82% 760px,rgba(98,140,222,.5),transparent 74%)}}
 @media (max-width:640px){.panel,.hiw-card,.tone-preview,.slab,.faq-item{padding:28px 26px;border-radius:28px}.panel::before,.hiw-card::before,.tone-preview::before,.slab::before,.faq-item::before{inset:7px;border-radius:22px}.faq-item{gap:14px}}
-.install-steps{margin:0;padding-left:20px;display:grid;gap:10px}
+.install-steps{margin:0;padding-inline-start:20px;display:grid;gap:10px}
 .install-steps code{color:var(--ink);overflow-wrap:anywhere}
 /* A few accent blocks carry copper and blue smoke; all the others stay grey. */
 .vpill:nth-child(6n+2)::before,.grid-2>.panel:nth-child(4n+2)::before,.grid-3>.panel:nth-child(3n+1)::before,.bento-slabs>.slab:nth-child(2)::before,.hiw-card:nth-child(4)::before,.faq-item:nth-child(7n+2)::before{background:radial-gradient(ellipse 62% 190px at 28% -20px,rgba(222,124,76,.55),transparent 74%),radial-gradient(ellipse 48% 170px at 92% -10px,rgba(84,126,220,.48),transparent 74%),#09090b}
@@ -2463,3 +2472,71 @@ a.slab:hover,.demo-card:hover{border:0;box-shadow:none;background:rgba(190,196,2
 .code-block{border:0;box-shadow:none}
 .vpill-badge,.vpill.playing .vpill-badge{border:0}
 .vpill-badge::after{box-shadow:inset 0 0 7px rgba(160,190,245,.4)}
+
+/* ── LANGUAGES ─────────────────────────────────────────────────────────── */
+/* The list on the Docs page that used to carry its spacing inline. */
+.panel-body.feature-list{margin:0;padding-inline-start:18px}
+
+/* Language menu in the header: a <details> list of plain links, so it works without scripts. */
+.nav-links .nav-lang{position:relative}
+.lang-switch summary{list-style:none;display:inline-flex;align-items:center;gap:7px;height:33px;padding:0 13px;border-radius:999px;color:var(--ink);font-size:13px;letter-spacing:-0.01em;cursor:pointer;user-select:none;white-space:nowrap;background:rgba(190,196,210,.12);backdrop-filter:blur(7px) brightness(1.3);-webkit-backdrop-filter:blur(7px) brightness(1.3);transition:background .18s ease}
+.lang-switch summary::-webkit-details-marker{display:none}
+.lang-switch summary:hover,.lang-switch[open] summary{background:rgba(190,196,210,.2)}
+.lang-switch summary:focus-visible{outline:2px solid #F5F6F8;outline-offset:2px}
+.lang-switch-menu{position:absolute;z-index:40;top:calc(100% + 10px);inset-inline-end:0;width:min(340px,calc(100vw - 44px));padding:10px;border-radius:20px;background:rgba(12,13,17,.94);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),inset 0 1px 0 rgba(255,255,255,.2),0 24px 60px rgba(0,0,0,.6);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
+.lang-switch-menu ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px}
+.nav-links .lang-switch-menu a{display:block;padding:9px 12px;border-radius:12px;color:var(--ink-2);font-size:14px;letter-spacing:0;line-height:1.3;text-align:start}
+.nav-links .lang-switch-menu a:hover,.nav-links .lang-switch-menu a:focus-visible{color:var(--ink);background:rgba(190,196,210,.14)}
+.nav-links .lang-switch-menu a:focus-visible,.foot-lang-list a:focus-visible{outline:2px solid #F5F6F8;outline-offset:-2px}
+.nav-links .lang-switch-menu a[aria-current]{color:var(--ink);background:rgba(190,196,210,.1)}
+@media (max-width:640px){
+  /* On a phone the menu shows the globe only: the row has no room for a language name. */
+  .lang-switch summary{padding:0 10px}
+  .lang-switch-current{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  /* The phone rule that hides the Docs and Security links must not hide languages in the menu. */
+  .nav-links .lang-switch-menu li:nth-child(n){display:block}
+}
+@media (max-width:480px){
+  /* The row is too narrow for everything (it ran off the screen below 400px even before the language
+     menu): the GitHub button gives way. GitHub stays in the footer of every page. */
+  .nav-links .nav-github-item{display:none}
+}
+@media (max-width:350px){
+  .nav-row{gap:12px}
+  .nav-links{gap:10px}
+  .logo{gap:8px}
+}
+
+/* The same links as a plain list in the footer. */
+.foot-langs{padding:28px 0;border-top:1px solid rgba(255,255,255,.08)}
+.foot-lang-list{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:10px 22px}
+.foot-lang-list a{color:var(--ink-2);text-decoration:none;font-size:14px;letter-spacing:0;transition:color .18s ease}
+.foot-lang-list a:hover,.foot-lang-list a[aria-current]{color:var(--ink)}
+
+/* Code, commands, addresses and model names read left to right in every language. */
+code,kbd,samp,pre{direction:ltr;unicode-bidi:isolate}
+[dir="rtl"] pre{text-align:left}
+[dir="rtl"] .mp-break,[dir="rtl"] .mp-meta-sub{direction:ltr;unicode-bidi:isolate;text-align:right}
+[dir="rtl"] .vlang select{background-position:left 18px center}
+
+/* Scripts that the site's own font does not have: name their system fonts first, so that Chinese,
+   Japanese and Korean each get their own letter shapes. */
+html:lang(zh){--font-system:system-ui,-apple-system,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC","Segoe UI",sans-serif}
+html:lang(ja){--font-system:system-ui,-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo","Noto Sans CJK JP","Noto Sans JP","Segoe UI",sans-serif}
+html:lang(ko){--font-system:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans CJK KR","Noto Sans KR","Segoe UI",sans-serif}
+html:lang(hi){--font-system:system-ui,-apple-system,"Kohinoor Devanagari","Nirmala UI","Noto Sans Devanagari","Segoe UI",sans-serif}
+html:lang(ar){--font-system:"Segoe UI","SF Arabic","Geeza Pro","Noto Sans Arabic","Noto Naskh Arabic",Tahoma,system-ui,sans-serif}
+/* Arabic: the stand-in for the site's font while it loads is Arial, which would draw the Arabic text
+   itself. Name the site's font directly, so Arabic letters go to the fonts above. */
+html:lang(ar),html:lang(ar) body{font-family:"Inter Tight",var(--font-system)}
+/* These scripts have no italic and no matching serif: the accent words keep the text font and stay upright. */
+html:is(:lang(ar),:lang(zh),:lang(ja),:lang(ko),:lang(hi)) :is(.editorial-statement em,.tone-quote){font-family:inherit;font-style:normal}
+/* Joined and square scripts need untouched letter spacing and more room between lines.
+   The Latin brand words keep the spacing they were designed with. */
+html:is(:lang(ar),:lang(zh),:lang(ja),:lang(ko),:lang(hi)) *:not(.hero-title,.plat-word,.domain-text,.logo,.logo *){letter-spacing:0!important}
+html:is(:lang(ar),:lang(hi)) :is(h1,h2,h3):not(.hero-title){line-height:1.35}
+html:is(:lang(zh),:lang(ja),:lang(ko)) :is(h1,h2,h3):not(.hero-title){line-height:1.25}
+/* The closing card is drawn around a streak of light on its left side: the address stays over the
+   streak in every language, and only the text beside it follows the reading direction. */
+[dir="rtl"] .prism-card{direction:ltr}
+[dir="rtl"] .prism-right{direction:rtl}

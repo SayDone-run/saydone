@@ -1,46 +1,50 @@
 "use client";
 
 import { useState } from "react";
-import { TONE_MODES, VOICE_LANG_NOTE } from "@/data/voices";
-import { VoicePills } from "./VoicePills";
+import { TONE_IDS, type CosmicVoice, type ToneId } from "@/data/voices";
+import type { Dict } from "@/i18n/en";
+import { fmt } from "@/i18n/format";
+import { VoicePills, type VoicePillsText } from "./VoicePills";
 
-export function VoiceGallery() {
-  const [toneId, setToneId] = useState<(typeof TONE_MODES)[number]["id"]>("direct");
-  const activeTone = TONE_MODES.find((t) => t.id === toneId) ?? TONE_MODES[1];
+/** The texts this gallery needs: a part of `voices` in the dictionary, handed over by the page. */
+export type VoiceGalleryText = VoicePillsText & Pick<Dict["voices"], "note" | "tone">;
+
+export function VoiceGallery({ voices, t }: { voices: CosmicVoice[]; t: VoiceGalleryText }) {
+  const [toneId, setToneId] = useState<ToneId>("direct");
+  const tone = t.tone;
+  const activeTone = tone.modes[toneId];
 
   return (
     <div>
       <p className="meta-quiet" style={{ margin: "0 0 20px" }}>
-        {VOICE_LANG_NOTE}
+        {t.note}
       </p>
 
-      <VoicePills />
+      <VoicePills voices={voices} t={t} />
 
       <section style={{ marginTop: "72px" }}>
-        <span className="eyebrow">Character and tone control</span>
-        <h2 className="section-h2">Switch character without switching models.</h2>
-        <p className="section-sub">
-          Every reply can be Polite, Direct, or Unfiltered. Your own voice clone is coming soon.
-        </p>
+        <span className="eyebrow">{tone.eyebrow}</span>
+        <h2 className="section-h2">{tone.title}</h2>
+        <p className="section-sub">{tone.sub}</p>
 
-        <div className="pill-group" role="tablist" aria-label="Tone mode selector">
-          {TONE_MODES.map((t) => (
+        <div className="pill-group" role="tablist" aria-label={tone.selectorAria}>
+          {TONE_IDS.map((id) => (
             <button
-              key={t.id}
+              key={id}
               type="button"
               role="tab"
-              aria-selected={toneId === t.id}
-              className={toneId === t.id ? "pill-btn active" : "pill-btn"}
-              onClick={() => setToneId(t.id)}
+              aria-selected={toneId === id}
+              className={toneId === id ? "pill-btn active" : "pill-btn"}
+              onClick={() => setToneId(id)}
             >
-              {t.label}
+              {tone.modes[id].label}
             </button>
           ))}
         </div>
 
         <div className="tone-preview">
-          <div className="meta-quiet">{activeTone.label} mode: {activeTone.summary}</div>
-          <p className="tone-quote">&ldquo;{activeTone.example}&rdquo;</p>
+          <div className="meta-quiet">{fmt(tone.modeLine, { label: activeTone.label, summary: activeTone.summary })}</div>
+          <p className="tone-quote">{fmt(tone.quote, { text: activeTone.example })}</p>
         </div>
       </section>
     </div>

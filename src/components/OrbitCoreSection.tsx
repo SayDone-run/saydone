@@ -1,27 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { OrbitCoreCanvas, ORBIT_STATUS_COLORS, type OrbitState } from "./OrbitCoreCanvas";
+import type { Dict } from "@/i18n/en";
+import { fmt } from "@/i18n/format";
+import { OrbitCoreCanvas, type OrbitState } from "./OrbitCoreCanvas";
 
 type StateKey = OrbitState;
 
-const STATES: { key: StateKey; name: string; color: string; desc: string }[] = [
-  { key: "idle", name: "Idle", color: ORBIT_STATUS_COLORS.idle, desc: "Ready when you speak." },
-  { key: "listening", name: "Listening", color: ORBIT_STATUS_COLORS.listening, desc: "Hearing you live." },
-  { key: "thinking", name: "Thinking", color: ORBIT_STATUS_COLORS.thinking, desc: "Planning the next step." },
-  { key: "executing", name: "Executing", color: ORBIT_STATUS_COLORS.executing, desc: "Working in your apps." },
-  { key: "confirm", name: "Confirm · Done", color: ORBIT_STATUS_COLORS.confirm, desc: "Asks for your OK first." },
-  { key: "blocked", name: "Blocked", color: ORBIT_STATUS_COLORS.blocked, desc: "Stops and tells you why." },
-];
+const STATE_KEYS: StateKey[] = ["idle", "listening", "thinking", "executing", "confirm", "blocked"];
 
-export function OrbitCoreSection() {
+/** `t` is the `home.orbit` part of the dictionary, handed over by the page. */
+export function OrbitCoreSection({ t }: { t: Dict["home"]["orbit"] }) {
   const [active, setActive] = useState<StateKey>("idle");
   const [auto, setAuto] = useState(true);
+  const STATES = STATE_KEYS.map((key) => ({ key, name: t.states[key].name, desc: t.states[key].desc }));
 
   useEffect(() => {
     if (!auto) return;
     const id = window.setInterval(() => {
-      setActive((s) => STATES[(STATES.findIndex((x) => x.key === s) + 1) % STATES.length].key);
+      setActive((s) => STATE_KEYS[(STATE_KEYS.indexOf(s) + 1) % STATE_KEYS.length]);
     }, 4500);
     return () => window.clearInterval(id);
   }, [auto]);
@@ -31,16 +28,16 @@ export function OrbitCoreSection() {
     <section id="companion" className="orbit-band" aria-labelledby="orbit-title">
       <div className="wrap orbit-grid">
         <div className="orbit-stage">
-          <OrbitCoreCanvas state={active} className="orbit-canvas" label={"Orbit Core companion: " + cur.name} />
+          <OrbitCoreCanvas state={active} className="orbit-canvas" label={fmt(t.canvasLabel, { state: cur.name })} />
           <div className="orbit-status" aria-live="polite">
             <span className="orbit-status-word">{cur.name}</span>
-            {auto && <span className="orbit-auto">· auto preview</span>}
+            {auto && <span className="orbit-auto">{t.autoPreview}</span>}
           </div>
         </div>
         <div className="orbit-copy">
-          <p className="orbit-kicker">Orbit Core, your live companion</p>
-          <h2 id="orbit-title" className="orbit-title">Always know what SayDone is doing.</h2>
-          <p className="orbit-sub">One quiet sphere of platinum micro-dots with subtle under-glass metallic glints that reflect every step — listening, thinking, acting, or waiting for your OK.</p>
+          <p className="orbit-kicker">{t.kicker}</p>
+          <h2 id="orbit-title" className="orbit-title">{t.title}</h2>
+          <p className="orbit-sub">{t.sub}</p>
           <ul className="orbit-states">
             {STATES.map((s) => (
               <li key={s.key}>

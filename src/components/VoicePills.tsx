@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { COSMIC_VOICES, VOICE_LANGS, voiceSample, type CosmicVoice, type VoiceLang } from "@/data/voices";
+import { VOICE_LANGS, voiceSample, type CosmicVoice, type VoiceLang } from "@/data/voices";
+import type { Dict } from "@/i18n/en";
+import { fmt } from "@/i18n/format";
+
+/** The texts the voice list needs: a part of `voices` in the dictionary, handed over by the page. */
+export type VoicePillsText = Pick<
+  Dict["voices"],
+  "previewLanguage" | "previewLanguageAria" | "listAria" | "previewLanguages" | "playAria" | "pauseAria" | "bestFor"
+>;
 
 const WAVE = [0.35, 0.6, 0.85, 0.5, 0.95, 0.4, 0.7, 1, 0.55, 0.8, 0.3, 0.65, 0.9, 0.45, 0.75, 0.5, 0.85, 0.35, 0.6, 0.4];
 
@@ -37,7 +45,7 @@ function PauseGlyph() {
   );
 }
 
-export function VoicePills({ voices = COSMIC_VOICES, describe = true }: { voices?: CosmicVoice[]; describe?: boolean }) {
+export function VoicePills({ voices, t, describe = true }: { voices: CosmicVoice[]; t: VoicePillsText; describe?: boolean }) {
   const [playing, setPlaying] = useState<string | null>(null);
   const [lang, setLang] = useState<VoiceLang>("en");
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -75,21 +83,21 @@ export function VoicePills({ voices = COSMIC_VOICES, describe = true }: { voices
     if (speaking) play(speaking, next);
   }
 
-  const langName = VOICE_LANGS.find((l) => l.code === lang)?.name ?? "English";
+  const langName = t.previewLanguages[lang];
 
   return (
     <>
       <label className="vlang">
-        <span>Preview language</span>
-        <select value={lang} onChange={(e) => chooseLang(e.target.value as VoiceLang)} aria-label="Language of the voice previews">
-          {VOICE_LANGS.map((l) => (
-            <option key={l.code} value={l.code}>
-              {l.name}
+        <span>{t.previewLanguage}</span>
+        <select value={lang} onChange={(e) => chooseLang(e.target.value as VoiceLang)} aria-label={t.previewLanguageAria}>
+          {VOICE_LANGS.map((code) => (
+            <option key={code} value={code}>
+              {t.previewLanguages[code]}
             </option>
           ))}
         </select>
       </label>
-    <ul className="vpill-grid" aria-label="SayDone voice previews">
+    <ul className="vpill-grid" aria-label={t.listAria}>
       {voices.map((voice) => {
         const isPlaying = playing === voice.slug;
         return (
@@ -104,14 +112,14 @@ export function VoicePills({ voices = COSMIC_VOICES, describe = true }: { voices
                   <span key={i} style={{ height: Math.round(4 + h * 14) + "px", animationDelay: -((i * 137) % 900) + "ms" }} />
                 ))}
               </div>
-              {describe ? <p className="vpill-desc">Best for {voice.role.toLowerCase()}</p> : null}
+              {describe ? <p className="vpill-desc">{t.bestFor[voice.slug]}</p> : null}
             </div>
             <button
               type="button"
               className="vpill-play"
               onClick={() => toggle(voice)}
               aria-pressed={isPlaying}
-              aria-label={(isPlaying ? "Pause " : "Play ") + voice.name + " sample in " + langName}
+              aria-label={fmt(isPlaying ? t.pauseAria : t.playAria, { name: voice.name, language: langName })}
             >
               {isPlaying ? <PauseGlyph /> : <PlayGlyph />}
             </button>

@@ -1,20 +1,24 @@
 /* eslint-disable @next/next/no-img-element */
 import { Soon } from "./Soon";
 import type { FeatureId } from "@/data/features";
+import type { Dict } from "@/i18n/en";
 
-export function TierGlassBand() {
-  const tiers: [string, string, FeatureId | null][] = [
-    ["01", "Accessibility · UI Automation", "nativeAppControl"],
-    ["02", "Background browser control", null],
-    ["03", "Local shell", null],
-    ["04", "Smart Vision fallback", "screenVision"],
-  ];
+/** The four layers, in the order of `home.tiers.items` in the dictionary: the feature each one waits for. */
+const TIER_FEATURES: (FeatureId | null)[] = ["nativeAppControl", null, null, "screenVision"];
+
+export function TierGlassBand({ dict }: { dict: Dict }) {
+  const t = dict.home.tiers;
+  const tiers = t.items.map((text, i): [string, string, FeatureId | null] => [
+    String(i + 1).padStart(2, "0"),
+    text,
+    TIER_FEATURES[i] ?? null,
+  ]);
   return (
-    <section className="glass-art-band" aria-label="4-Tier Native OS Layer">
+    <section className="glass-art-band" aria-label={t.aria}>
       <div className="wrap glass-art-grid reverse">
         <figure className="glass-art-figure">
           <div className="glass-trace-wrap">
-          <img src="/images/saydone-4tier-glass-stack.webp" alt="Four stacked layers of optical glass" width={1280} height={720} loading="lazy" decoding="async" />
+          <img src="/images/saydone-4tier-glass-stack.webp" alt={t.imageAlt} width={1280} height={720} loading="lazy" decoding="async" />
           <svg className="glass-traces" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
             <defs><filter id="gtGlow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
             <g filter="url(#gtGlow)">
@@ -39,11 +43,11 @@ export function TierGlassBand() {
           </div>
         </figure>
         <div className="glass-art-copy">
-          <span className="glass-art-kicker">Four-tier native OS layer</span>
-          <h2 className="glass-art-title">Four layers. One voice.</h2>
+          <span className="glass-art-kicker">{t.kicker}</span>
+          <h2 className="glass-art-title">{t.title}</h2>
           <ol className="glass-art-tiers">
             {tiers.map(([n, t, f]) => (
-              <li key={n}><span>{n}</span>{t}{f && <Soon id={f} />}</li>
+              <li key={n}><span>{n}</span>{t}{f && <Soon id={f} label={dict.common.soon} />}</li>
             ))}
           </ol>
         </div>

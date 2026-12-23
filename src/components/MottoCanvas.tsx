@@ -77,7 +77,7 @@ function buildDots(): Dot[] {
   return dots;
 }
 
-export function MottoCanvas() {
+export function MottoCanvas({ label }: { label: string }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -176,7 +176,7 @@ export function MottoCanvas() {
       width={LW}
       height={LH}
       className="motto-canvas"
-      aria-label="SayDone 3D halftone dot visualization"
+      aria-label={label}
     />
   );
 }

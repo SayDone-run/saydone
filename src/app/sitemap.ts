@@ -1,29 +1,27 @@
 import type { MetadataRoute } from "next";
 export const dynamic = "force-static";
-import { SITE } from "@/data/site";
-import { USE_CASES } from "@/data/use-cases";
+import { CORE_PAGES } from "@/data/site";
+import { USE_CASE_SLUGS } from "@/data/use-cases";
+import { LOCALES, absoluteUrl } from "@/i18n/config";
+import { languageUrls } from "@/lib/pageMeta";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
-  const coreRoutes = [
-    { path: "", priority: 1.0 },
-    { path: "/download", priority: 0.9 },
-    { path: "/voices", priority: 0.9 },
-    { path: "/docs", priority: 0.85 },
-    { path: "/security", priority: 0.85 },
-    { path: "/faq", priority: 0.8 },
-    { path: "/changelog", priority: 0.7 },
+  const pages = [
+    ...CORE_PAGES,
+    ...USE_CASE_SLUGS.map((slug) => ({ path: `use-cases/${slug}`, priority: 0.85 })),
   ];
-  const useCaseRoutes = Object.keys(USE_CASES).map((slug) => ({
-    path: `/use-cases/${slug}`,
-    priority: 0.85,
-  }));
 
-  return [...coreRoutes, ...useCaseRoutes].map((route) => ({
-    // Addresses end with a slash, as the pages themselves are served: without it every entry was a redirect.
-    url: `${SITE.url}${route.path}/`,
-    lastModified: now,
-    changeFrequency: "weekly",
-    priority: route.priority,
-  }));
+  // One entry per page per language; each lists the same page in every language (hreflang).
+  // Addresses end with a slash, as the pages themselves are served: without it every entry was a redirect.
+  return pages.flatMap((page) => {
+    const languages = languageUrls(page.path);
+    return LOCALES.map((l) => ({
+      url: absoluteUrl(l.code, page.path),
+      lastModified: now,
+      changeFrequency: "weekly" as const,
+      priority: page.priority,
+      alternates: { languages },
+    }));
+  });
 }

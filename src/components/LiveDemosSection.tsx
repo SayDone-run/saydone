@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { SOON_TEXT } from "@/data/features";
+import type { Dict } from "@/i18n/en";
 import { OrbitCoreCanvas } from "./OrbitCoreCanvas";
 
 type DemoId = "messengers" | "computer" | "drive";
@@ -12,32 +12,32 @@ interface DemoTab {
   label: string;
 }
 
-const DEMO_TABS: DemoTab[] = [
-  { id: "messengers", num: "01", label: "Messengers + Confirm" },
-  { id: "computer", num: "02", label: "Browser & Files" },
-  { id: "drive", num: "03", label: "Android + Drive Mode" },
-];
-
-export function LiveDemosSection() {
+/** `t` is the `home.demos` part of the dictionary, handed over by the page. */
+export function LiveDemosSection({ t }: { t: Dict["home"]["demos"] }) {
   const [active, setActive] = useState<DemoId>("messengers");
+  const tabs: DemoTab[] = [
+    { id: "messengers", num: "01", label: t.tabMessengers },
+    { id: "computer", num: "02", label: t.tabComputer },
+    { id: "drive", num: "03", label: t.tabDrive },
+  ];
+  const m = t.messengers;
+  const c = t.computer;
+  const d = t.drive;
 
   return (
     <section id="demos" className="demos-band" aria-labelledby="demos-heading">
       <div className="wrap">
         <div className="demos-head">
           <div>
-            <span className="eyebrow">Live mini-demos</span>
+            <span className="eyebrow">{t.eyebrow}</span>
             <h2 id="demos-heading" className="demos-title">
-              See SayDone in action.
+              {t.title}
             </h2>
-            <p className="demos-sub">
-              Browser and file workflows work today, with Confirm Guard before anything
-              is sent. Demos marked as concept show features that are coming soon.
-            </p>
+            <p className="demos-sub">{t.sub}</p>
           </div>
 
-          <div className="demos-tabs" role="tablist" aria-label="Interactive demo scenarios">
-            {DEMO_TABS.map((tab) => {
+          <div className="demos-tabs" role="tablist" aria-label={t.tabsAria}>
+            {tabs.map((tab) => {
               const isActive = active === tab.id;
               return (
                 <button
@@ -72,21 +72,21 @@ export function LiveDemosSection() {
                   <i />
                   <i />
                 </span>
-                <span className="dm-quote">&ldquo;Tell Alex: on my way, 10 mins&rdquo;</span>
+                <span className="dm-quote">{m.quote}</span>
               </div>
 
               {/* Telegram draft bubble */}
               <div className="dm-chat-box">
                 <div className="dm-chat-head">
-                  <span className="dm-avatar">A</span>
-                  <span className="dm-chat-name">Alex</span>
+                  <span className="dm-avatar">{Array.from(m.contactName)[0]}</span>
+                  <span className="dm-chat-name">{m.contactName}</span>
                   <span className="dm-app-badge">Telegram</span>
                 </div>
                 <div className="dm-bubble">
-                  <span>On my way, 10 mins</span>
+                  <span>{m.message}</span>
                   <span className="dm-status">
-                    <span className="dm-draft-pill">Draft · waiting</span>
-                    <span className="dm-sent-pill">Sent ✓</span>
+                    <span className="dm-draft-pill">{m.draft}</span>
+                    <span className="dm-sent-pill">{m.sent}</span>
                   </span>
                 </div>
               </div>
@@ -95,28 +95,25 @@ export function LiveDemosSection() {
               <div className="dm-confirm-card">
                 <div className="dm-confirm-top">
                   <OrbitCoreCanvas state="confirm" compact className="mini-orbit" />
-                  <span className="dm-confirm-label">Confirm · Send reply?</span>
+                  <span className="dm-confirm-label">{m.confirmLabel}</span>
                 </div>
                 <div className="dm-confirm-actions">
                   <span className="dm-btn-approve">
-                    <span>Approve</span>
+                    <span>{m.approve}</span>
                     <span className="dm-tap-ring" />
                   </span>
-                  <span className="dm-btn-cancel">Cancel</span>
+                  <span className="dm-btn-cancel">{m.cancel}</span>
                 </div>
               </div>
             </div>
 
             <div className="demo-body">
-              <div className="demo-kicker">Messengers with confirmation · Concept demo, {SOON_TEXT.toLowerCase()}</div>
-              <h3 className="demo-card-title">Drafts fast. Waits for your nod.</h3>
-              <p className="demo-card-desc">
-                Planned: voice drafts your Telegram, WhatsApp or Slack reply, locks to the
-                verified chat header and pauses on Confirm before anything sends.
-              </p>
+              <div className="demo-kicker">{m.kicker}</div>
+              <h3 className="demo-card-title">{m.title}</h3>
+              <p className="demo-card-desc">{m.desc}</p>
               <div className="demo-pills">
-                <span className="demo-pill">Chat-Header Lock</span>
-                <span className="demo-pill">Confirm</span>
+                <span className="demo-pill">{m.pillLock}</span>
+                <span className="demo-pill">{m.pillConfirm}</span>
               </div>
             </div>
           </article>
@@ -135,24 +132,24 @@ export function LiveDemosSection() {
                   <span />
                 </div>
                 <div className="dc-tab-chips">
-                  <span className="dc-tab">Docs</span>
-                  <span className="dc-tab">Mail</span>
-                  <span className="dc-tab">Cal</span>
+                  <span className="dc-tab">{c.tabDocs}</span>
+                  <span className="dc-tab">{c.tabMail}</span>
+                  <span className="dc-tab">{c.tabCalendar}</span>
                 </div>
                 <div className="dc-tab-counter">
-                  <span className="dc-count-old">47 tabs</span>
+                  <span className="dc-count-old">{c.tabsBefore}</span>
                   <span className="dc-count-arrow">→</span>
-                  <span className="dc-count-new">3 pinned</span>
+                  <span className="dc-count-new">{c.tabsAfter}</span>
                 </div>
               </div>
 
               {/* Finder / Explorer folder sort */}
               <div className="dc-finder">
                 <div className="dc-finder-head">
-                  <span className="dc-path">Downloads/</span>
+                  <span className="dc-path">{c.folderDownloads}</span>
                   <span className="dc-api-pill">
                     <OrbitCoreCanvas state="executing" compact className="mini-orbit mini-orbit-sm" />
-                    Native OS API · 0.4s
+                    {c.apiPill}
                   </span>
                 </div>
 
@@ -166,7 +163,7 @@ export function LiveDemosSection() {
                         strokeLinejoin="round"
                       />
                     </svg>
-                    <span className="dc-folder-name">Invoices/</span>
+                    <span className="dc-folder-name">{c.folderInvoices}</span>
                     <span className="dc-file-chip dc-chip-1">Q4.pdf</span>
                   </div>
 
@@ -179,7 +176,7 @@ export function LiveDemosSection() {
                         strokeLinejoin="round"
                       />
                     </svg>
-                    <span className="dc-folder-name">Decks/</span>
+                    <span className="dc-folder-name">{c.folderDecks}</span>
                     <span className="dc-file-chip dc-chip-2">pitch.pdf</span>
                   </div>
 
@@ -192,7 +189,7 @@ export function LiveDemosSection() {
                         strokeLinejoin="round"
                       />
                     </svg>
-                    <span className="dc-folder-name">Contracts/</span>
+                    <span className="dc-folder-name">{c.folderContracts}</span>
                     <span className="dc-file-chip dc-chip-3">nda.docx</span>
                   </div>
                 </div>
@@ -200,15 +197,12 @@ export function LiveDemosSection() {
             </div>
 
             <div className="demo-body">
-              <div className="demo-kicker">Your whole computer</div>
-              <h3 className="demo-card-title">Browsers, folders &amp; every app.</h3>
-              <p className="demo-card-desc">
-                Groups your open Chrome tabs and sorts a messy Downloads folder into
-                clean folders, without moving your mouse.
-              </p>
+              <div className="demo-kicker">{c.kicker}</div>
+              <h3 className="demo-card-title">{c.title}</h3>
+              <p className="demo-card-desc">{c.desc}</p>
               <div className="demo-pills">
-                <span className="demo-pill">Browser CDP</span>
-                <span className="demo-pill">Local files</span>
+                <span className="demo-pill">{c.pillBrowser}</span>
+                <span className="demo-pill">{c.pillFiles}</span>
               </div>
             </div>
           </article>
@@ -228,19 +222,17 @@ export function LiveDemosSection() {
                   <i />
                   <i />
                 </span>
-                <span className="dd-prompt">
-                  &ldquo;Find an open pharmacy on the way to the airport&rdquo;
-                </span>
+                <span className="dd-prompt">{d.prompt}</span>
               </div>
 
               {/* Route card */}
               <div className="dd-route-card">
                 <div className="dd-route-top">
                   <div>
-                    <div className="dd-place">24h Central Pharmacy</div>
-                    <div className="dd-meta">Open now · +4 min detour · 1.8 km</div>
+                    <div className="dd-place">{d.place}</div>
+                    <div className="dd-meta">{d.placeMeta}</div>
                   </div>
-                  <span className="dd-live-tag">Route Ready</span>
+                  <span className="dd-live-tag">{d.routeReady}</span>
                 </div>
 
                 <svg
@@ -277,15 +269,12 @@ export function LiveDemosSection() {
             </div>
 
             <div className="demo-body">
-              <div className="demo-kicker">Android and Drive Mode · Concept demo, {SOON_TEXT.toLowerCase()}</div>
-              <h3 className="demo-card-title">Hands-free in your pocket &amp; car.</h3>
-              <p className="demo-card-desc">
-                Planned for Android: speak through your car mic for place search and
-                route handoff to Google Maps, Waze, or your Tesla screen.
-              </p>
+              <div className="demo-kicker">{d.kicker}</div>
+              <h3 className="demo-card-title">{d.title}</h3>
+              <p className="demo-card-desc">{d.desc}</p>
               <div className="demo-pills">
-                <span className="demo-pill">Android</span>
-                <span className="demo-pill">Drive Mode</span>
+                <span className="demo-pill">{d.pillAndroid}</span>
+                <span className="demo-pill">{d.pillDrive}</span>
               </div>
             </div>
           </article>
