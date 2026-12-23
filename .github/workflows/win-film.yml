@@ -60,6 +60,11 @@ jobs:
           # LibreOffice opens without its first-run windows
           $office = "$env:APPDATA\LibreOffice\4\user"; New-Item -ItemType Directory -Force $office | Out-Null
           Copy-Item apps/desktop/scripts/libreoffice-quiet.xcu "$office\registrymodifications.xcu"
+          # A filming machine without questions of its own: no "choose an app" window, no first-run page, no "know your location" bubble
+          foreach ($set in @(@("HKLM:\SOFTWARE\Policies\Microsoft\Windows\Explorer","NoNewAppAlert",1), @("HKLM:\SOFTWARE\Policies\Microsoft\Edge","HideFirstRunExperience",1), @("HKLM:\SOFTWARE\Policies\Google\Chrome","DefaultGeolocationSetting",2))) {
+            New-Item -Path $set[0] -Force | Out-Null
+            New-ItemProperty -Path $set[0] -Name $set[1] -Value $set[2] -PropertyType DWord -Force | Out-Null
+          }
           Get-Process SystemProperties* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { "window: $($_.ProcessName) | $($_.MainWindowTitle)" }
           node apps/desktop/scripts/film/take.mjs

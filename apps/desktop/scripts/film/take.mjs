@@ -4,7 +4,7 @@ import fs from "node:fs";
 import http from "node:http";
 import https from "node:https";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -115,21 +115,36 @@ const FINAL = /book|appointment|reserv|sign[ -]?up|regist|create (an |your )?acc
 const careful = (what) => !FINAL.test(what);
 const mail = "saydonerun@gmail.com";
 
-await scene("barbers", "Find a barbershop near 200 Broadway, New York", { after: 3000 });
-await scene("book", "Open the website of the first one and go to its online booking. Choose a haircut on Friday at 15:00 if it lets you, and stop before the final confirmation.", { answer: careful, after: 4000 });
-await scene("tires", "Find a tire shop in New York that is open now", { after: 3000 });
-await scene("route", "Show me the route to the first one from Times Square", { after: 4000 });
-await scene("signup", `Open https://www.openstreetmap.org/user/new and fill in the sign-up form: email ${mail}, display name SayDone. I will type the password myself. Do not press the sign-up button.`, { answer: careful, after: 5000 });
-await scene("receipt", "Write a loan receipt in Word, Receipt.docx: Mark Ozols borrowed 2,000 euros from Anna Berg on 23 December 2026 and will return it by 1 March 2027, with places for both signatures. Open it.", { after: 5000 });
-await scene("pdf", "Make a PDF from Receipt.docx and open the PDF", { after: 5000 });
-await scene("table", "Make an Excel table Expenses.xlsx of my monthly expenses: rent 900, food 420, transport 85, internet 30, with a total row, and open it", { after: 5000 });
-await scene("hotels", "Find hotels in Rome for this weekend and tell me three good ones with prices", { after: 4000 });
-await scene("delete", "Delete the file Receipt.docx", { answer: false, after: 3000 });
-
-// Scouting, not for the film: which real sign-up pages open without a human check from this machine.
-for (const [name, url] of [["archive", "https://archive.org/account/signup"], ["todoist", "https://app.todoist.com/auth/signup"], ["unsplash", "https://unsplash.com/join"], ["hn", "https://news.ycombinator.com/login"]]) {
-  await scene("scout-" + name, `Open ${url} . Tell me which fields its sign-up form has and whether the page asks to confirm that I am a human. Do not type, click or submit anything.`, { answer: false, after: 2500 });
+/** Moves the real pointer smoothly to a place on the screen, as a hand would. */
+function moveTo(x, y) {
+  spawnSync("powershell", ["-NoProfile", "-Command", `Add-Type -AssemblyName System.Windows.Forms; $p=[System.Windows.Forms.Cursor]::Position; for($i=1;$i -le 30;$i++){ [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point([int]($p.X+(${x}-$p.X)*$i/30),[int]($p.Y+(${y}-$p.Y)*$i/30)); Start-Sleep -Milliseconds 18 }`]);
 }
+/** Points at a place, as Ctrl+Alt+Space does, and then says the words about it. */
+async function pointAndSay(name, x, y, text, opts) {
+  if (only && !only.includes(name)) return;
+  moveTo(x, y);
+  await sleep(900);
+  const seen = await call("/point-here", {}).catch((e) => ({ error: String(e) }));
+  console.log(`${name}: pointed ${JSON.stringify(seen.found ?? seen.error)} ${JSON.stringify(seen.session?.pointed ?? null)}`.slice(0, 300));
+  await sleep(1200);
+  await say(name, text, opts);
+}
+
+// One story: the car is made ready for winter, the old wheels are sold, then a haircut and a trip.
+await scene("tires", "Find winter tires for an Audi A8 on Google Shopping. Then make an Excel table Tires.xlsx with the three best options: model, size, price, shop. Open it.", { answer: careful, after: 4000 });
+await pointAndSay("point", 110, 248, "Is this one good on ice?", { after: 4000 });
+await scene("shop", "Find a tire shop near Times Square, New York that is open now", { after: 3000 });
+await scene("route", "Show me the route to the first one from Times Square", { after: 4000 });
+await scene("contract", "Write a sale contract in Word, Contract.docx: Anna Berg sells Mark Ozols a set of four used summer wheels for an Audi A8 for 800 euros, dated 23 December 2026 in Riga. Make it a full contract of about one and a half pages with numbered sections: subject, price and payment, handover, condition of the goods, liability, final provisions, and places for both signatures. Open it.", { after: 6000 });
+await scene("edit", "In Contract.docx change the price to 900 euros and add a clause that 50% is paid in advance", { after: 5000 });
+await scene("pdf", "Make a PDF from Contract.docx and open the PDF", { after: 6000 });
+await scene("barbers", "Find a barbershop near 200 Broadway, New York", { after: 3000 });
+await scene("book", "Open the Fresha booking page of Chaps & Co, choose the NoMad shop and a haircut for Friday afternoon. Stop before the final confirmation.", { answer: careful, after: 4000 });
+await scene("hotels", "Find hotels in Rome for this weekend and tell me three good ones with prices", { after: 4000 });
+await scene("delete", "Delete the file Contract.docx", { answer: false, after: 3000 });
+
+// Scouting, not for the film: a real sign-up form filled up to the password, nothing sent.
+await scene("scout-signup", `Open https://app.todoist.com/auth/signup and type ${mail} into the email field. I will type the password myself. Do not press any button.`, { answer: careful, after: 4000 });
 log.booked = booked;
 log.hits = hits;
 save();
