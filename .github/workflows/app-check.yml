@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: app-check
+  cancel-in-progress: true
+
 jobs:
   app-check:
     name: App check on ${{ matrix.os }}
@@ -48,9 +52,27 @@ jobs:
       - name: Downloading and attaching files in a real browser
         if: always()
         run: node scripts/files-stand.mjs
-      - name: Windows programs (Notepad, Explorer, a form, a pretend bank)
-        if: always() && runner.os == 'Windows'
-        run: node scripts/windows-native-e2e.mjs
       - name: All unit tests
         if: always()
         run: npx vitest run
+
+  windows-programs:
+    name: Windows programs (Notepad, Explorer, a form, a pretend bank)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Install and build
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Windows programs
+        run: node scripts/windows-native-e2e.mjs
