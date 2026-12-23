@@ -1917,9 +1917,14 @@ export class NativeOsEngine {
       if (tool === "browser_navigate") {
         const opened = await seen(browser.navigate(String(input.payload.url ?? "")));
         // Windows may keep the browser behind the window that was in front; then SayDone brings it forward itself.
-        if (process.platform === "win32" && !(await browser.isInFront())) {
+        // The browser's own word is not enough here: it can believe it is in front while Windows shows another window.
+        if (process.platform === "win32") {
           const title = opened.title.trim();
-          await this.nativeUiAdapter.focusWindow(title.length >= 4 ? title : "Google Chrome", signal).catch(() => null);
+          const needle = title.length >= 4 ? title : "Google Chrome";
+          const front = await this.nativeUiAdapter.getActiveWindow(signal).catch(() => null);
+          if (!front || front.pid === process.pid || !`${front.title} ${front.appName}`.toLowerCase().includes(needle.toLowerCase())) {
+            await this.nativeUiAdapter.focusWindow(needle, signal).catch(() => null);
+          }
         }
         return opened;
       }
