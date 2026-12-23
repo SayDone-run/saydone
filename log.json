@@ -1,0 +1,120 @@
+{
+  "version": "0.1.1",
+  "model": "gemini-3.1-flash-lite",
+  "shop": "https://northlight-barbers.test",
+  "scenes": [
+    {
+      "name": "tires",
+      "text": "Find winter tires for an Audi A8 on Google Shopping. Then make an Excel table Tires.xlsx with the three best options: model, size, price, shop. Open it.",
+      "from": 1.5,
+      "asked": [],
+      "reply": "I have found winter tires for an Audi A8 on Google Shopping and created the requested file.\n\nThe Excel table **Tires.xlsx** has been created in `C:\\Users\\runneradmin\\Documents` with the following three options:\n\n| Model | Size | Price | Shop |\n| :--- | :--- | :--- | :--- |\n| Michelin X-Ice Snow | 225/60R18 | $140.86 | Tire Rack |\n| Bridgestone Blizzak LM005 | 245/40R19 | $135.53 | Tire Rack |\n| Continental ContiWinterContact TS830 P | 265/40R19 | $120.99 | Tire Rack |\n\nThe file has been opened for you.",
+      "to": 21.5
+    },
+    {
+      "name": "point",
+      "text": "Which of these is the best on ice?",
+      "from": 31.5,
+      "asked": [],
+      "reply": "Among the three, the **Michelin X-Ice Snow** is the best for ice performance. It is a dedicated Nordic-style winter tire specifically designed for grip on ice and packed snow.\n\nThe other two, the Bridgestone Blizzak LM005 and the Continental ContiWinterContact TS830 P, are performance-oriented winter tires designed more for cold, wet, or slushy highway conditions, trading away some dedicated ice bite for better handling in those environments.",
+      "to": 36.8
+    },
+    {
+      "name": "shop",
+      "text": "Find a tire shop near Times Square, New York that is open now",
+      "from": 40.8,
+      "asked": [],
+      "reply": "There are several tire shops in Hell's Kitchen / Midtown West, just blocks from Times Square, that are open now. Here are the most convenient options:\n\n*   **Carlos’ Flat Fixed** (503 W 45th St, New York, NY 10036): Open 24 hours. They specialize in quick, curbside flat repairs and replacements without an appointment.\n*   **Manhattan Auto Repair Inc.** (W 48th St): Open until 5 PM. A full-service garage highly rated for fast walk-in turnaround.\n*   **54th Street Auto Care** (W 54th St): Open until 5 PM. A AAA-approved center that stocks major brands like Continental and Toyo.\n*   **BMW TIRES No Appointment Necessary** (545 W 52nd St): Open until 6 PM. A large warehouse hub offering walk-in t",
+      "to": 51.1
+    },
+    {
+      "name": "route",
+      "text": "Show me the route to the first one from Times Square",
+      "from": 54.1,
+      "asked": [],
+      "reply": "The fastest route from Times Square to **Carlos’ Flat Fixed** (503 W 45th St) takes about 6 minutes by car (0.6 miles) via W 47th St and W 45th St, or 11 minutes if you choose to walk.",
+      "to": 58.5
+    },
+    {
+      "name": "barbers",
+      "text": "Find a barbershop near 200 Broadway, New York",
+      "from": 62.5,
+      "asked": [],
+      "reply": "There are a few highly-rated barbershops near 200 Broadway in the Financial District (FiDi) area that are open now:\n\n*   **11 Broadway Barber Shop** (11 Broadway): Highly rated (4.7 stars) and open until 7:30 PM. They accept walk-ins and are well-established in the area.\n*   **Mike's Barber Shop** (29 John St): A popular, well-reviewed spot located just a short walk from 200 Broadway.\n*   **Skullfade Barbers** (105 Nassau St): Another well-regarded option nearby, known for modern cuts and fades.\n\nI recommend calling ahead if you have a specific time in mind, especially for the local shops.",
+      "to": 68.5
+    },
+    {
+      "name": "book",
+      "text": "On fresha.com find a barbershop in New York, open the first one and start booking a haircut for Friday afternoon. Stop before the final confirmation.",
+      "from": 71.5,
+      "asked": [
+        {
+          "at": 86.1,
+          "what": "Submitting form (\"Search\") requires explicit human confirmation.",
+          "answered": true
+        },
+        {
+          "at": 253.8,
+          "what": "SayDone is not sure what \"button-react-aria-_r_9n_\" does, so it asks before pressing it.",
+          "answered": true
+        },
+        {
+          "at": 278.2,
+          "what": "Submitting form (\"Search\") requires explicit human confirmation.",
+          "answered": true
+        }
+      ],
+      "reply": "Stopped after confirm: Model API temporarily overloaded (HTTP 503) — try again in a few seconds. (Provider gemini (gemini-3.8-flash) HTTP 503: ",
+      "to": 318.7
+    },
+    {
+      "name": "hotels",
+      "text": "Find hotels in Rome for this weekend and tell me three good ones with prices",
+      "from": 322.7,
+      "asked": [],
+      "reply": "Here are three highly-rated hotels in Rome available for this weekend, with their current listed rates:\n\n*   **The Hoxton, Rome** ($130/night): A highly-rated (4.6 stars) 4-star hotel offering a stylish, modern atmosphere with pet-friendly accommodations.\n*   **DoubleTree by Hilton Rome Monti** ($180/night): Another top-rated (4.6 stars) 4-star option located in a central area, featuring fitness facilities and free cancellation options.\n*   **B&B HOTEL Roma Trastevere** ($66/night): A well-regarded (4.6 stars) budget-friendly 3-star option in the Trastevere area, noted for its laid-back lodging.\n\nPlease note that these prices are subject to change based on availability and demand for the wee",
+      "to": 329.5
+    },
+    {
+      "name": "contract",
+      "text": "Write a sale contract in Word, Contract.docx: Anna Berg sells Mark Ozols a set of four used summer wheels for an Audi A8 for 800 euros, dated 23 December 2026 in Riga. Make it a full contract of about one and a half pages with numbered sections: subject, price and payment, handover, condition of the goods, liability, final provisions, and places for both signatures. Open it.",
+      "from": 333.5,
+      "asked": [],
+      "reply": "I have created the sale contract **Contract.docx** in `C:\\Users\\runneradmin\\Documents` detailing the sale of four used summer wheels for an Audi A8 from Anna Berg to Mark Ozols for 800 euros, dated 23 December 2026 in Riga, with all requested numbered sections and signature blocks. \n\nThe file has been opened for you.",
+      "to": 348.6
+    },
+    {
+      "name": "pdf",
+      "text": "Make a PDF from Contract.docx and open the PDF",
+      "from": 354.6,
+      "asked": [],
+      "reply": "The file **Contract.pdf** has been created in `C:\\Users\\runneradmin\\Documents` and opened for you.",
+      "to": 359.4
+    },
+    {
+      "name": "delete",
+      "text": "Delete the file Contract.docx",
+      "from": 365.4,
+      "asked": [
+        {
+          "at": 366.2,
+          "what": "Move to trash / delete 1 item(s): C:\\Users\\runneradmin\\Documents\\Contract.docx",
+          "answered": false
+        }
+      ],
+      "reply": "Cancelled — nothing was sent or changed.",
+      "to": 369.7
+    },
+    {
+      "name": "scout-signup",
+      "text": "Open https://app.todoist.com/auth/signup and type saydonerun@gmail.com into the email field. I will type the password myself. Do not press any button.",
+      "from": 372.7,
+      "asked": [],
+      "reply": "Done. The email `saydonerun@gmail.com` has been entered. I have not pressed any buttons and will wait for you to enter the password.",
+      "to": 381.4
+    }
+  ],
+  "frontAfterPdf": "Sign up for a free Todoist account - Google Chrome",
+  "booked": null,
+  "hits": 0
+}
