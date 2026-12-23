@@ -162,6 +162,9 @@ public static class SayDoneWin32 {
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
   [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+  [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern int GetSystemMetrics(int nIndex);
@@ -630,7 +633,16 @@ Write-Output (ConvertTo-Json -InputObject @($items) -Compress)
 ${psPrelude(false)}
 $h = [IntPtr]::new([Int64]${match.id})
 if ([SayDoneWin32]::IsIconic($h)) { [SayDoneWin32]::ShowWindow($h, 9) | Out-Null }
+# Windows lets only the program in front hand the front to another window, so this joins its input for a moment.
+$front = [SayDoneWin32]::GetForegroundWindow()
+$frontPid = [uint32]0
+$frontThread = if ($front -ne [IntPtr]::Zero) { [SayDoneWin32]::GetWindowThreadProcessId($front, [ref]$frontPid) } else { 0 }
+$me = [SayDoneWin32]::GetCurrentThreadId()
+$joined = $false
+if ($frontThread -ne 0 -and $frontThread -ne $me -and $front -ne $h) { $joined = [SayDoneWin32]::AttachThreadInput($me, $frontThread, $true) }
+[SayDoneWin32]::BringWindowToTop($h) | Out-Null
 [SayDoneWin32]::SetForegroundWindow($h) | Out-Null
+if ($joined) { [SayDoneWin32]::AttachThreadInput($me, $frontThread, $false) | Out-Null }
 Start-Sleep -Milliseconds 120
 Write-Output 'OK'
 `;

@@ -1915,7 +1915,13 @@ export class NativeOsEngine {
         return check ? { ...result, humanCheck: humanCheckNote(check) } : result;
       };
       if (tool === "browser_navigate") {
-        return seen(browser.navigate(String(input.payload.url ?? "")));
+        const opened = await seen(browser.navigate(String(input.payload.url ?? "")));
+        // Windows may keep the browser behind the window that was in front; then SayDone brings it forward itself.
+        if (process.platform === "win32" && !(await browser.isInFront())) {
+          const title = opened.title.trim();
+          await this.nativeUiAdapter.focusWindow(title.length >= 4 ? title : "Google Chrome", signal).catch(() => null);
+        }
+        return opened;
       }
       if (tool === "browser_snapshot") {
         return seen(browser.snapshot());
