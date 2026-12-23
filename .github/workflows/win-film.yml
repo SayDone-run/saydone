@@ -37,9 +37,12 @@ jobs:
           # The largest screen this Windows accepts
           foreach ($s in @(2560,1440), @(1920,1200), @(1920,1080), @(1680,1050), @(1600,900), @(1440,900), @(1280,720)) {
             try { Set-DisplayResolution -Width $s[0] -Height $s[1] -Force -ErrorAction Stop } catch { "$($s -join 'x'): $_" | Add-Content "$out\log.txt" }
-            if ("$(Get-DisplayResolution)" -match "$($s[0])x$($s[1])") { break }
+            Start-Sleep 2
+            # The answer comes with empty characters between the digits
+            $now = "$(Get-DisplayResolution)" -replace "[^0-9x]", ""
+            "asked $($s -join 'x'), got $now" | Add-Content "$out\log.txt"
+            if ($now -eq "$($s[0])x$($s[1])") { break }
           }
-          "$(Get-DisplayResolution)" | Add-Content "$out\log.txt"
           ./apps/desktop/scripts/film/windows-desk.ps1 *>&1 | Tee-Object -Append "$out\log.txt"
       - name: Pictures
         run: |
