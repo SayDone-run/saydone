@@ -816,7 +816,12 @@ export class CdpBrowserEngine {
     this.userDataDir =
       options?.userDataDir ?? path.join(os.tmpdir(), `saydone-cdp-profile-${this.port}`);
     this.actionDelayMs = options?.actionDelayMs ?? 360;
-    this.windowBounds = options?.windowBounds ?? { x: 0, y: 0, width: 1280, height: 720 };
+    // SAYDONE_BROWSER_WINDOW="x,y,width,height" places the browser window, for tests and filming.
+    const asked = (process.env.SAYDONE_BROWSER_WINDOW ?? "").split(",").map(Number);
+    const fromEnv = asked.length === 4 && asked.every(Number.isFinite) && asked[2] >= 400 && asked[3] >= 300
+      ? { x: asked[0], y: asked[1], width: asked[2], height: asked[3] }
+      : undefined;
+    this.windowBounds = options?.windowBounds ?? fromEnv ?? { x: 0, y: 0, width: 1280, height: 720 };
     this.onTargetHighlight = options?.onTargetHighlight;
     this.onTargetClear = options?.onTargetClear;
     this.getDisplayScale = options?.getDisplayScale;
