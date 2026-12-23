@@ -112,7 +112,8 @@ const scene = (name, ...rest) => (!only || only.includes(name) ? say(name, ...re
 await sleep(1500);
 // In a draft take nothing final is ever sent: a search may go, a booking or a sign-up may not.
 const FINAL = /book|appointment|reserv|sign[ -]?up|regist|create (an |your )?account|join|checkout|pay|order|purchase|confirm/i;
-const careful = (what) => !FINAL.test(what);
+// The card says "... requires explicit human confirmation" for every form, so only what stands before that is judged.
+const careful = (what) => !FINAL.test(String(what).replace(/requires .*$/i, "").replace(/may (close|delete).*$/i, ""));
 const mail = "saydonerun@gmail.com";
 
 /** Moves the real pointer smoothly to a place on the screen, as a hand would. */
@@ -132,11 +133,10 @@ async function pointAndSay(name, x, y, text, opts) {
 
 // One story: the car is made ready for winter, the old wheels are sold, then a haircut and a trip.
 await scene("tires", "Find winter tires for an Audi A8 on Google Shopping. Then make an Excel table Tires.xlsx with the three best options: model, size, price, shop. Open it.", { answer: careful, after: 4000 });
-await pointAndSay("point", 110, 248, "Is this one good on ice?", { after: 4000 });
+await pointAndSay("point", 110, 248, "Which of these is the best on ice?", { after: 4000 });
 await scene("shop", "Find a tire shop near Times Square, New York that is open now", { after: 3000 });
 await scene("route", "Show me the route to the first one from Times Square", { after: 4000 });
 await scene("contract", "Write a sale contract in Word, Contract.docx: Anna Berg sells Mark Ozols a set of four used summer wheels for an Audi A8 for 800 euros, dated 23 December 2026 in Riga. Make it a full contract of about one and a half pages with numbered sections: subject, price and payment, handover, condition of the goods, liability, final provisions, and places for both signatures. Open it.", { after: 6000 });
-await scene("edit", "In Contract.docx change the price to 900 euros and add a clause that 50% is paid in advance", { after: 5000 });
 await scene("pdf", "Make a PDF from Contract.docx and open the PDF", { after: 6000 });
 await scene("barbers", "Find a barbershop near 200 Broadway, New York", { after: 3000 });
 await scene("book", "Open the Fresha booking page of Chaps & Co, choose the NoMad shop and a haircut for Friday afternoon. Stop before the final confirmation.", { answer: careful, after: 4000 });
