@@ -1,0 +1,91 @@
+name: OSWorld Check
+
+# Measures SayDone on OSWorld, the public test of computer agents (github.com/xlang-ai/OSWorld, Apache 2.0).
+# The test's code is fetched here at run time and never becomes part of SayDone.
+# The person's own Gemini key comes from the repository's secrets. Results go to a results branch.
+on:
+  push:
+    branches: ["release-test/mac-test-osworld"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: osworld
+  cancel-in-progress: true
+
+env:
+  OSWORLD_COMMIT: 61d031b59b60e8fa350181fbcb522d116552a789
+  SHARDS: "1"
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Build SayDone for Linux
+        working-directory: apps/desktop
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          mkdir -p speech-model && touch speech-model/.none
+          npx electron-builder --linux dir --config electron-builder.yml --publish never | tail -3
+          cd release
+          bin=$(find linux-unpacked -maxdepth 1 -type f -perm -u+x ! -name "*.so*" ! -name "chrome*" ! -name "*.bin" -printf "%f\n" | head -1)
+          echo "program: $bin"
+          tar -czf "$RUNNER_TEMP/saydone.tgz" linux-unpacked
+          ls -la "$RUNNER_TEMP/saydone.tgz"
+          echo "OSW_APP_BIN=$bin" >> "$GITHUB_ENV"
+      - name: Room and virtual machines
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          ls -la /dev/kvm
+          sudo mkdir -p /mnt/osw && sudo chown "$USER" /mnt/osw
+          df -h / /mnt | cat
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch the test
+        run: |
+          cd /mnt/osw
+          git init -q OSWorld && cd OSWorld
+          git fetch -q --depth 1 https://github.com/xlang-ai/OSWorld.git "$OSWORLD_COMMIT"
+          git checkout -q FETCH_HEAD
+          pip install -q -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu 2>&1 | tail -3
+          docker pull -q happysixd/osworld-docker
+      - name: Measure
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OSW_APP_TGZ: ${{ runner.temp }}/saydone.tgz
+          OSW_OUT: ${{ runner.temp }}/out
+          OSW_SHARD: ${{ matrix.shard }}/1
+          OSW_ONLY: "357ef137-7eeb-4c80-a3bb-0951f26a8aff,0810415c-bde4-4443-9047-d5f70165a697,5ea617a3-0e86-4ba6-aab2-dac9aa2e8d57"
+        run: |
+          cd /mnt/osw/OSWorld
+          cp "$GITHUB_WORKSPACE/apps/desktop/scripts/osworld/run.py" "$GITHUB_WORKSPACE/apps/desktop/scripts/osworld/guest.py" "$RUNNER_TEMP/"
+          PYTHONPATH=. xvfb-run -a python "$RUNNER_TEMP/run.py" 2>&1 | grep -v "Waiting for the guest" | tail -n 400
+      - name: Store the result
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/out" && cd "$RUNNER_TEMP/out"
+          git init -q .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "OSWorld trial for ${{ github.sha }}" --allow-empty
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/test-results/osworld-${{ matrix.shard }}"
