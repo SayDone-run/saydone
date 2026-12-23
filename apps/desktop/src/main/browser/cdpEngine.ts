@@ -1106,6 +1106,8 @@ export class CdpBrowserEngine {
 
     await this.connectOrLaunch();
     this.lastSnapshot = [];
+    // The person asked for a page, so the browser comes in front of whatever window was there.
+    await this.send("Page.bringToFront").catch(() => undefined);
     const loaded = this.waitForEvent("Page.loadEventFired", 15000).catch(() => ({}));
     await this.send("Page.navigate", { url: normalized });
     await loaded;
