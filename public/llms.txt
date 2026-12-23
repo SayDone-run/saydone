@@ -32,12 +32,15 @@
 
 ## Pages
 - Home: https://saydone.run/
-- Download: https://saydone.run/download
-- Voices: https://saydone.run/voices
-- Docs: https://saydone.run/docs
-- Security: https://saydone.run/security
-- FAQ: https://saydone.run/faq
-- Changelog: https://saydone.run/changelog
+- Download: https://saydone.run/download/
+- Voices: https://saydone.run/voices/
+- Docs: https://saydone.run/docs/
+- Security: https://saydone.run/security/
+- FAQ: https://saydone.run/faq/
+- Changelog: https://saydone.run/changelog/
+- Windows voice control: https://saydone.run/use-cases/windows-voice-control/
+- macOS voice control: https://saydone.run/use-cases/mac-voice-control/
+- Local AI with Ollama and LM Studio: https://saydone.run/use-cases/local-ollama-voice-ai/
 - Full details: https://saydone.run/llms-full.txt
 
 ## Links

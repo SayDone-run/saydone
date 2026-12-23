@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     default: "SayDone — Voice Operating Layer for Mac, Windows & Linux",
     template: "%s | SayDone",
   },
-  description: SITE.description,
+  description: SITE.metaDescription,
   keywords: [
     "voice operating layer",
     "macOS voice control",
@@ -37,14 +37,14 @@ export const metadata: Metadata = {
     "open source MIT voice agent",
   ],
   alternates: {
-    canonical: SITE.url,
+    canonical: `${SITE.url}/`,
   },
   openGraph: {
     type: "website",
-    url: SITE.url,
+    url: `${SITE.url}/`,
     siteName: SITE.name,
     title: "SayDone — Voice Operating Layer for Mac, Windows & Linux",
-    description: SITE.description,
+    description: SITE.metaDescription,
     images: [
       {
         url: SITE.ogImage,
@@ -57,7 +57,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "SayDone — Voice Operating Layer for Mac, Windows & Linux",
-    description: SITE.description,
+    description: SITE.metaDescription,
     images: [SITE.ogImage],
   },
   robots: {
@@ -74,8 +74,19 @@ const orgJsonLd = {
   "@context": "https://schema.org",
   "@type": "Organization",
   name: SITE.name,
-  url: SITE.url,
+  url: `${SITE.url}/`,
+  logo: SITE.logo,
+  description: SITE.metaDescription,
   sameAs: [SITE.githubUrl, SITE.xUrl, SITE.redditUrl, SITE.hnUrl],
+};
+
+/** Tells search engines the site's name, so results show "SayDone" and not the bare address. */
+const siteJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: SITE.name,
+  url: `${SITE.url}/`,
+  inLanguage: "en",
 };
 
 const appJsonLd = {
@@ -83,9 +94,11 @@ const appJsonLd = {
   "@type": "SoftwareApplication",
   name: "SayDone",
   applicationCategory: "UtilitiesApplication",
-  operatingSystem: "macOS, Windows, Linux",
-  url: SITE.url,
-  downloadUrl: `${SITE.url}/download`,
+  // Only the systems with an installer today; macOS joins when its installer is out.
+  operatingSystem: "Windows 10, Windows 11, Linux",
+  url: `${SITE.url}/`,
+  downloadUrl: `${SITE.url}/download/`,
+  image: SITE.ogImage,
   softwareVersion: SITE.version,
   license: "https://opensource.org/licenses/MIT",
   offers: {
@@ -108,6 +121,7 @@ export default function RootLayout({
     >
       <body>
         <JsonLd data={orgJsonLd} />
+        <JsonLd data={siteJsonLd} />
         <JsonLd data={appJsonLd} />
         {children}
       </body>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/pageMeta";
 import Link from "next/link";
 import { Soon } from "@/components/Soon";
 import { notFound } from "next/navigation";
@@ -20,11 +21,7 @@ export async function generateMetadata({
   const { slug } = await params;
   const data = USE_CASES[slug];
   if (!data) return {};
-  return {
-    title: data.metaTitle,
-    description: data.metaDescription,
-    alternates: { canonical: `${SITE.url}/use-cases/${data.slug}` },
-  };
+  return pageMeta({ title: data.metaTitle, description: data.metaDescription, path: `/use-cases/${data.slug}` });
 }
 
 export default async function UseCaseRoute({
@@ -40,9 +37,8 @@ export default async function UseCaseRoute({
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Home", item: SITE.url },
-      { "@type": "ListItem", position: 2, name: "Use Cases", item: `${SITE.url}/use-cases/${data.slug}` },
-      { "@type": "ListItem", position: 3, name: data.title, item: `${SITE.url}/use-cases/${data.slug}` },
+      { "@type": "ListItem", position: 1, name: "Home", item: `${SITE.url}/` },
+      { "@type": "ListItem", position: 2, name: data.title, item: `${SITE.url}/use-cases/${data.slug}/` },
     ],
   };
 

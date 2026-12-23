@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/pageMeta";
 import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -6,12 +7,12 @@ import { VoiceGallery } from "@/components/VoiceGallery";
 import { SITE } from "@/data/site";
 import { VOICE_LANGS } from "@/data/voices";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "18 AI Voices with Emotion & Whisper",
   description:
-    `Listen to 18 AI-generated SayDone voices in ${VOICE_LANGS.length} languages: Mira, Stella, Kira, Aurora, Elara, Selena, Diana, Carina, Leo, Max, Rigel, Orpheus, Sirius, Altair, Draco, Regulus, Antares and Perseus. In English and Russian each one speaks normally, with emotion and in a whisper.`,
-  alternates: { canonical: `${SITE.url}/voices` },
-};
+    `Listen to 18 AI-generated SayDone voices in ${VOICE_LANGS.length} languages. In English and Russian each preview goes from a normal tone to strong emotion, then to a quiet voice or whisper.`,
+  path: "/voices",
+});
 
 export default function VoicesPage() {
   return (

@@ -54,12 +54,12 @@ SayDone is an open-source (MIT) voice operating layer for macOS, Windows and Lin
 
 ## Pages
 - Home: https://saydone.run/
-- Download: https://saydone.run/download
-- Voices: https://saydone.run/voices
-- Docs: https://saydone.run/docs
-- Security: https://saydone.run/security
-- FAQ: https://saydone.run/faq
-- Changelog: https://saydone.run/changelog
+- Download: https://saydone.run/download/
+- Voices: https://saydone.run/voices/
+- Docs: https://saydone.run/docs/
+- Security: https://saydone.run/security/
+- FAQ: https://saydone.run/faq/
+- Changelog: https://saydone.run/changelog/
 
 ## Community
 - GitHub: https://github.com/SayDone-run/saydone

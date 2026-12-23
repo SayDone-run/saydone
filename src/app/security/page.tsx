@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/pageMeta";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SITE } from "@/data/site";
 import { GitHubIcon, ShieldIcon } from "@/components/Icons";
 
-export const metadata: Metadata = {
-  title: "Security & Privacy — Confirm Guard & Sensitive-Site Blocking",
+export const metadata: Metadata = pageMeta({
+  title: "Security & Privacy: Confirm Guard, Site Blocking",
   description:
-    "How SayDone protects your computer: confirmation before send, delete or pay, blocking of banking, wallet, payment, password and 2FA pages, a separate browser profile, no analytics code, and MIT open-source code.",
-  alternates: { canonical: `${SITE.url}/security` },
-};
+    "How SayDone keeps you safe: it asks before sending, deleting or paying, blocks banking, payment and password pages, and uses a separate browser profile.",
+  path: "/security",
+});
 
 export default function SecurityPage() {
   return (
