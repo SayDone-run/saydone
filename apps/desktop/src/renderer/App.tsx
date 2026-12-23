@@ -158,6 +158,8 @@ export const App: React.FC = () => {
     });
   }, []);
 
+  useEffect(() => window.saydone?.onBeginVoice?.(() => beginListening("startListening")), [beginListening]);
+
   useEffect(() => {
     const confirmId = session.listenForConfirm;
     const listen = () => {
@@ -366,9 +368,11 @@ export const App: React.FC = () => {
         onBargeIn={handleBargeIn}
         onEmergencyStop={handleEmergencyStop}
         onToggleSettings={() => setSettingsOpen((v) => !v)}
+        onPoint={() => void window.saydone?.startPointing?.().then(setSession)}
+        onUnpoint={() => void window.saydone?.clearPointed?.().then(setSession)}
         onType={(text) => {
           voiceClientRef.current?.stopPlayback();
-          void window.saydone?.submitCommand?.(text).then(setSession);
+          void window.saydone?.submitTextCommand(text).then(setSession);
         }}
       />
 

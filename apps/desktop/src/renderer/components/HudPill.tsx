@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Keyboard, Mic, SlidersHorizontal, Square } from "lucide-react";
+import { Crosshair, Keyboard, Mic, SlidersHorizontal, Square, X } from "lucide-react";
 import type { OrbitState, VoiceSessionSnapshot } from "../../shared/types";
 import { OrbitCoreCanvas } from "./OrbitCoreCanvas";
 
@@ -46,6 +46,8 @@ interface HudPillProps {
   onEmergencyStop?: () => void;
   onToggleSettings: () => void;
   onType?: (text: string) => void;
+  onPoint?: () => void;
+  onUnpoint?: () => void;
 }
 
 export const HudPill: React.FC<HudPillProps> = ({
@@ -57,6 +59,8 @@ export const HudPill: React.FC<HudPillProps> = ({
   onEmergencyStop,
   onToggleSettings,
   onType,
+  onPoint,
+  onUnpoint,
 }) => {
   const [typing, setTyping] = useState(false);
   const [draft, setDraft] = useState("");
@@ -104,6 +108,15 @@ export const HudPill: React.FC<HudPillProps> = ({
         ) : (
           <div className="hud-transcript"><LitWords text={session.transcript || "What should I do?"} /></div>
         )}
+        {session.pointed && (
+          <span className="hud-pointed">
+            <Crosshair size={12} strokeWidth={2} aria-hidden="true" />
+            <span>{session.pointed}</span>
+            <button type="button" onClick={onUnpoint} title="Forget it" aria-label="Forget what I pointed at">
+              <X size={12} strokeWidth={2} />
+            </button>
+          </span>
+        )}
         <div className={state === "done" && !settingsOpen ? "hud-sub is-answer" : "hud-sub"}>
           <span className={isListening || isWorking ? "hud-state is-live" : "hud-state"} aria-live="polite">
             {STATE_LABEL[state]}
@@ -121,6 +134,17 @@ export const HudPill: React.FC<HudPillProps> = ({
       )}
 
       <div className="hud-actions">
+        {onPoint && !isListening && !isWorking && (
+          <button
+            type="button"
+            className={session.pointed ? "hud-btn is-on" : "hud-btn"}
+            onClick={onPoint}
+            title="Point at something (Ctrl+Alt+Space)"
+            aria-label="Point at something"
+          >
+            <Crosshair size={18} strokeWidth={1.7} />
+          </button>
+        )}
         {onType && (
           <button
             type="button"

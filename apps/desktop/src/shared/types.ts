@@ -84,6 +84,13 @@ export interface PermissionSnapshot {
   hotkey: string;
 }
 
+export interface MailSettings {
+  enabled: boolean;
+  host: string;
+  port: number;
+  user: string;
+}
+
 export interface AppSettings {
   provider: ProviderConfig;
   voiceSlug: string;
@@ -91,6 +98,10 @@ export interface AppSettings {
   /** "same": aloud to a spoken command, in writing to a typed one. */
   answers?: "same" | "voice" | "text";
   speech?: { listen: SpeechServiceId; speak: SpeechServiceId };
+  /** Bring up a program the user asks to open before the whole sentence is said. Unset means on. */
+  earlySteps?: boolean;
+  /** Start tasks from new mail. Off until the user switches it on. */
+  mail?: MailSettings;
   language: string;
   toneMode: ToneMode;
   hotkey: string;
@@ -148,6 +159,8 @@ export interface ProposedAction {
   risk: RiskLevel;
   requiresConfirm: boolean;
   reason?: string;
+  /** The same was done or started before: when, and whether it is known to have worked. */
+  earlier?: { state: "unclear" | "done"; at: number };
 }
 
 export interface ConfirmRequest {
@@ -167,6 +180,8 @@ export interface VoiceSessionSnapshot {
   ttsAudioBase64?: string | null;
   /** Set when the app should listen for a spoken answer to this confirmation. */
   listenForConfirm?: string | null;
+  /** What the user points at; the next words are about it. */
+  pointed?: string | null;
 }
 
 export type EmergencyStopSource = "double_esc" | "button" | "instant_command" | "api";
@@ -205,7 +220,8 @@ export interface InstantCommandResult {
   dryRun: boolean;
 }
 
-export type MemoryCategory = "preference" | "recent_task" | "app_note" | "person";
+/** "skill": how to do something the user has taught, step by step. */
+export type MemoryCategory = "preference" | "recent_task" | "app_note" | "person" | "skill";
 
 export interface MemoryEntry {
   id: string;
@@ -275,7 +291,9 @@ export type ScheduleTarget =
 export type ScheduleTrigger =
   | { kind: "interval"; intervalMs: number }
   | { kind: "once"; runAt: number }
-  | { kind: "daily"; timeOfDay: string };
+  | { kind: "daily"; timeOfDay: string }
+  /** Runs when a letter arrives whose sender and subject hold these words. */
+  | { kind: "mail"; from?: string; subject?: string };
 
 export type ScheduleRunStatus =
   | "completed"
@@ -396,11 +414,18 @@ export interface SayDoneBridge {
   }): Promise<{ ok: boolean; schedule?: ScheduleItem; error?: string }>;
   setSchedulePaused?(id: string, paused: boolean): Promise<{ ok: boolean; schedule?: ScheduleItem; error?: string }>;
   deleteSchedule?(id: string): Promise<{ ok: boolean; deleted: boolean }>;
+  /** Waits until the pointer rests on something outside SayDone, and remembers it for the next words. */
+  startPointing?(): Promise<VoiceSessionSnapshot>;
+  clearPointed?(): Promise<VoiceSessionSnapshot>;
+  /** The pointing keys were pressed: listen now. */
+  onBeginVoice?(listener: () => void): () => void;
+  getMailStatus?(): Promise<{ hasPassword: boolean; error: string | null }>;
+  /** Signs in once to check the details, and only then keeps them. */
+  connectMail?(input: Omit<MailSettings, "enabled"> & { password: string }): Promise<{ ok: boolean; error?: string }>;
+  forgetMail?(): Promise<{ ok: boolean }>;
   submitTextCommand(text: string): Promise<VoiceSessionSnapshot>;
   /** Transcribes a recording that may turn out to be complete. Never acts on it. */
   transcribeEarly(id: number, audioBase64: string, mimeType: string): Promise<void>;
-  /** A typed command, or a typed answer to the question on screen. */
-  submitCommand?(text: string): Promise<VoiceSessionSnapshot>;
   submitAudio(audioBase64: string, mimeType: string, earlyId?: number): Promise<VoiceSessionSnapshot>;
   updateWaveform(levels: number[]): Promise<void>;
   resolveConfirm(id: string, approved: boolean): Promise<VoiceSessionSnapshot>;

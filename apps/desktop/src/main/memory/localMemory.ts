@@ -141,14 +141,14 @@ export class LocalMemoryStore {
     }
 
     const title = input.title.trim().slice(0, 120);
-    const content = input.content.trim().slice(0, 500);
+    const content = input.content.trim().slice(0, input.category === "skill" ? 3000 : 500);
     if (!content) {
       return { ok: false, error: "Memory content cannot be empty." };
     }
 
     // Preferences and per-app notes must be explicitly user-approved
     if (
-      (input.category === "preference" || input.category === "app_note") &&
+      (input.category === "preference" || input.category === "app_note" || input.category === "skill") &&
       input.userApproved === false
     ) {
       return {
@@ -208,6 +208,20 @@ export class LocalMemoryStore {
     this.addEntry({ category: "person", title: who, content: chat, appName: app, userApproved: true });
   }
 
+  /** Keeps how to do something. Teaching it again under the same name replaces the old way. */
+  public saveSkill(name: string, steps: string): { ok: boolean; error?: string } {
+    const old = this.entries.filter((e) => e.category === "skill" && plainName(e.title) === plainName(name)).map((e) => e.id);
+    const res = this.addEntry({ category: "skill", title: name, content: steps, userApproved: true });
+    if (res.ok) for (const id of old) this.deleteEntry(id);
+    return res;
+  }
+
+  public findSkill(name: string): { name: string; steps: string } | undefined {
+    if (!this.enabled) return undefined;
+    const e = this.entries.find((x) => x.category === "skill" && plainName(x.title) === plainName(name));
+    return e && { name: e.title, steps: e.content };
+  }
+
   public updateEntry(
     id: string,
     patch: { title?: string; content?: string; appName?: string },
@@ -216,7 +230,7 @@ export class LocalMemoryStore {
     if (idx === -1) return { ok: false, error: "Memory entry not found." };
 
     const nextTitle = (patch.title ?? this.entries[idx].title).trim().slice(0, 120);
-    const nextContent = (patch.content ?? this.entries[idx].content).trim().slice(0, 500);
+    const nextContent = (patch.content ?? this.entries[idx].content).trim().slice(0, this.entries[idx].category === "skill" ? 3000 : 500);
     if (!nextContent) return { ok: false, error: "Memory content cannot be empty." };
 
     const check = checkSensitiveMemoryContent(`${nextTitle} ${nextContent}`);
@@ -283,6 +297,11 @@ export class LocalMemoryStore {
       for (const p of people) {
         lines.push(`- ${sanitizeForPromptData(p.title)}: ${sanitizeForPromptData(p.appName ?? "")}, chat "${sanitizeForPromptData(p.content)}"`);
       }
+    }
+    const skills = this.entries.filter((e) => e.category === "skill").slice(0, 40);
+    if (skills.length > 0) {
+      lines.push("Skills the user has taught (when a request fits one, call skill_use with its name first and follow its steps):");
+      for (const s of skills) lines.push(`- ${sanitizeForPromptData(s.title)}: ${sanitizeForPromptData(s.content).slice(0, 100)}`);
     }
     if (recent.length > 0) {
       lines.push("Finished earlier (only to know what \"that file\" means; never copy numbers or repeat these tasks):");

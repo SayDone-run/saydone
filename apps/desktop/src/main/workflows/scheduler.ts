@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import type { NewMail } from "../mail/imap";
 import type {
   ScheduleItem,
   ScheduleRunRecord,
@@ -16,6 +17,7 @@ export interface ScheduleExecutionOutcome {
 
 export type ScheduleExecutor = (
   item: ScheduleItem,
+  mail?: NewMail,
 ) => Promise<ScheduleExecutionOutcome>;
 
 export function computeNextRunAt(
@@ -119,7 +121,10 @@ export class ScheduleManager {
 
     const nowMs = this.now();
     const nextRunAt = input.paused ? null : computeNextRunAt(input.trigger, nowMs);
-    if (!input.paused && nextRunAt === null) {
+    if (input.trigger.kind === "mail" && input.target.kind !== "command") {
+      return { ok: false, error: "New mail can only start a command, not a recording." };
+    }
+    if (!input.paused && nextRunAt === null && input.trigger.kind !== "mail") {
       return { ok: false, error: "Schedule time must be in the future or a valid HH:MM / interval." };
     }
 
@@ -233,9 +238,29 @@ export class ScheduleManager {
     return this.executeSchedule(item, this.now());
   }
 
+  public hasMailTask(): boolean {
+    return this.schedules.some((s) => !s.paused && s.trigger.kind === "mail");
+  }
+
+  /** Every active task whose sender and subject fit the letter. */
+  public tasksFor(mail: NewMail): ScheduleItem[] {
+    const has = (text: string, words?: string) => !words?.trim() || text.toLowerCase().includes(words.trim().toLowerCase());
+    return this.schedules.filter(
+      (s) => !s.paused && s.trigger.kind === "mail" && has(mail.from, s.trigger.from) && has(mail.subject, s.trigger.subject),
+    );
+  }
+
+  public async runForMail(id: string, mail: NewMail): Promise<ScheduleRunRecord | null> {
+    const item = this.schedules.find((s) => s.id === id);
+    // Paused or deleted while the letter was waiting its turn.
+    if (!item || item.paused || this.runningIds.has(id)) return null;
+    return this.executeSchedule(item, this.now(), mail);
+  }
+
   private async executeSchedule(
     item: ScheduleItem,
     scheduledFor: number,
+    mail?: NewMail,
   ): Promise<ScheduleRunRecord> {
     this.runningIds.add(item.id);
     const startedAt = this.now();
@@ -259,7 +284,7 @@ export class ScheduleManager {
 
     let outcome: ScheduleExecutionOutcome;
     try {
-      outcome = await this.executor(item);
+      outcome = await this.executor(item, mail);
     } catch (err) {
       outcome = {
         status: "error",

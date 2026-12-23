@@ -33,6 +33,7 @@ export class VoicePipeline extends EventEmitter {
   private pendingConfirm: ConfirmRequest | null = null;
   private ttsAudioBase64: string | null = null;
   private listenForConfirm: string | null = null;
+  private pointed: string | null = null;
   private activeAbortController: AbortController | null = null;
 
   public getSnapshot(): VoiceSessionSnapshot {
@@ -46,6 +47,7 @@ export class VoicePipeline extends EventEmitter {
       pendingConfirm: this.pendingConfirm,
       ttsAudioBase64: this.ttsAudioBase64,
       listenForConfirm: this.listenForConfirm,
+      pointed: this.pointed,
     };
   }
 
@@ -104,6 +106,12 @@ export class VoicePipeline extends EventEmitter {
 
   public isTurnAborted(): boolean {
     return this.activeAbortController?.signal.aborted ?? false;
+  }
+
+  public setPointed(label: string | null): VoiceSessionSnapshot {
+    this.pointed = label;
+    this.emitUpdate();
+    return this.getSnapshot();
   }
 
   public setTranscript(text: string): void {

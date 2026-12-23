@@ -52,6 +52,17 @@ export const ConfirmCard: React.FC<ConfirmCardProps> = ({
         <span className="confirm-risk-text">{riskLabel}</span>
       </div>
 
+      {action.earlier && (
+        <div className="sd-alert" role="alert">
+          <ShieldAlert size={15} strokeWidth={1.6} />
+          <span>
+            {action.earlier.state === "done"
+              ? `This was already done at ${new Date(action.earlier.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Approve only to do it again.`
+              : `This broke off on ${new Date(action.earlier.at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} and may have gone through. Check before you approve.`}
+          </span>
+        </div>
+      )}
+
       {entries.length > 0 && (
       <div className="confirm-payload">
         {entries.map(([key, value]) => (

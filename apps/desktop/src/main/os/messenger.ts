@@ -163,6 +163,15 @@ export async function openChat(hands: MessengerHands, app: string, chat: string)
   throw new Error(`SayDone could not make sure that the chat "${chat}" is open. Nothing was sent.`);
 }
 
+/** Whether the open conversation already shows this text. */
+export async function chatShows(hands: MessengerHands, text: string): Promise<boolean> {
+  const window = await hands.front();
+  const { elements } = await hands.adapter.getElementTree({ windowId: window.id, maxNodes: 1500 });
+  const wanted = plainName(text);
+  const composer = composerField(elements);
+  return Boolean(wanted && composer) && elements.some((el) => !isEntry(el) && el.bounds.x + el.bounds.width / 2 >= composer!.bounds.x - 90 && plainName(el.name).includes(wanted));
+}
+
 /** Puts the text and files into the open chat and sends them. Checks the name once more right before. */
 export async function sendToOpenChat(
   hands: MessengerHands,

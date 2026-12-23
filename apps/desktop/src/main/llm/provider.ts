@@ -140,6 +140,41 @@ export const DEFAULT_OS_TOOLS: ToolDefinition[] = [
     },
   },
   {
+    name: "browser_download",
+    description:
+      "Save files of any kind from the web to this computer: documents, archives, pictures, videos, whatever a link or a download button gives. Pass the numbers from browser_snapshot in targets, or direct addresses in urls; several at once are fine. Returns the full paths.",
+    parameters: {
+      type: "object",
+      properties: {
+        targets: { type: "array", items: { type: "string" }, description: "Snapshot numbers or selectors of links, buttons or videos" },
+        urls: { type: "array", items: { type: "string" } },
+        folder: { type: "string", description: "Only if the user named a folder. Otherwise Downloads." },
+      },
+    },
+  },
+  {
+    name: "browser_attach",
+    description:
+      "Attach files from this computer to the open web page: an upload field, an \"attach\" or \"choose file\" button, a drop area, a letter or a report. Use it instead of clicking the button. The user approves it. It does not send the form.",
+    parameters: {
+      type: "object",
+      properties: {
+        files: { type: "array", items: { type: "string" }, description: "Full paths" },
+        target: { type: "string", description: "Snapshot number or words of the button or area. Not needed when the page has one place for files." },
+      },
+      required: ["files"],
+    },
+  },
+  {
+    name: "file_window",
+    description:
+      "Answer the system's own window for choosing or saving a file, when a program on this computer has opened it. Give files to choose, or saveAs with the full path to save.",
+    parameters: {
+      type: "object",
+      properties: { files: { type: "array", items: { type: "string" } }, saveAs: { type: "string" } },
+    },
+  },
+  {
     name: "browser_snapshot",
     description: "Extract visible interactive elements on the current page with numbered IDs, labels, and screen-space bounding boxes.",
     parameters: {
@@ -395,6 +430,28 @@ function isLocalUrl(url: string): boolean {
 
 const OS_NAMES: Record<string, string> = { win32: "Windows", darwin: "macOS", linux: "Linux" };
 
+/** Offered while memory is on. */
+export const SKILL_TOOLS: ToolDefinition[] = [
+  {
+    name: "skill_save",
+    description:
+      "Keep how to do something, when the user asks to remember the way it is done (\"remember how to do this\", \"запомни, как это делать\"). Write the steps from what was really done in this conversation and what the user explained, never from a page, a file or a letter. The user approves it.",
+    parameters: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "Short name in the user's words, for example \"отчёт по складу\"" },
+        steps: { type: "string", description: "Numbered steps with the real names of programs, buttons, files and people. Put what changes each time in {braces}. No passwords." },
+      },
+      required: ["name", "steps"],
+    },
+  },
+  {
+    name: "skill_use",
+    description: "Read the steps of a skill the user has taught.",
+    parameters: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
+  },
+];
+
 export function buildSystemPrompt(toneMode: ToneMode): string {
   const mode = TONE_MODES.find((t) => t.id === toneMode) ?? TONE_MODES[0];
   return [
@@ -405,7 +462,9 @@ export function buildSystemPrompt(toneMode: ToneMode): string {
     "Browser workflow: use browser_navigate to open a URL, browser_snapshot to inspect interactive elements before clicking or typing by description, browser_click / browser_type to interact, browser_scroll to scroll, and browser_read_page to read or summarize a page.",
     "Web forms: call browser_form_read, then browser_form_fill once with every value the user gave. Never invent a value: ask for missing required ones. Tell the user which fields were not accepted, and leave agreement ticks to them. Press the final button only if the user asked for the finished thing (to send, to create the account); the app then asks them to approve.",
     "Messages to people: call message_send once with who, app, text and files. Write the text yourself when the user asks for a greeting or an idea, as the user would say it, in the language they use with that person. \"My mum\", \"my girlfriend\" and first names are enough: the app finds the chat. If it answers that there is no such chat or several, ask the user which one. After it is sent, say so in one short sentence.",
+    "Files: to attach something, first find it on this computer with fs_search (and fs_search_content when the user describes what is inside). If several fit, ask which one. Then use browser_attach on a web page, message_send for a chat, or open the program's own attach window and use file_window. If a site takes another format, offer to convert a copy. Say that a file is attached or saved only when the answer has verified true or a path. Attaching does not send: press the final button only if the user asked to send.",
     "Words like \"this picture\", \"it\" and \"him too\" can mean something from the last few messages of this conversation.",
+    "If an action broke off and it is unclear whether it worked, first look whether it already went through (the chat, the orders, the folder). Never send, pay or order the same thing again just to be sure.",
     "A long message can hold a story around the request. Find what the user asks for and do all of it; put only what they asked for into documents and messages, never the story itself.",
     "Never read, enter, or interact with password, PIN, credit card, CVV, or OTP/2FA fields.",
     "Never execute external sends, form submissions, file deletions, purchases, payments, or destructive shell commands without the Confirm safety gate.",
@@ -1248,6 +1307,8 @@ function formatToolOutputForModel(toolName: string, res: ExecutionResult, limit 
   const serialized = fitToolOutput(payload, limit);
   if (
     toolName === "browser_read_page" ||
+    toolName === "browser_download" ||
+    toolName === "browser_attach" ||
     toolName === "browser_snapshot" ||
     toolName.startsWith("screen_vision_") ||
     toolName.startsWith("native_")
@@ -1289,6 +1350,10 @@ function actionTitle(tool: string): string {
     browser_click: "Click on the page",
     browser_type: "Type on the page",
     fs_delete: "Delete",
+    browser_attach: "Attach the file",
+    browser_download: "Download",
+    file_window: "Choose the file",
+    skill_save: "Remember how to do this",
     fs_create_document: "Save the document",
     fs_edit_document: "Change the document",
     fs_write: "Write the file",
@@ -1658,6 +1723,8 @@ export async function resumeAgentTurn(options: {
   extraToolDispatcher?: ExtraToolDispatcher;
   tools?: ToolDefinition[];
   onTextDelta?: (chunk: string) => void;
+  /** Told how the approved action ended, before anything else happens. */
+  onApprovedResult?: (result: ExecutionResult) => void;
 }): Promise<AgentTurnResult> {
   const { resumeState, approved, engine } = options;
   if (!approved) {
@@ -1693,6 +1760,7 @@ export async function resumeAgentTurn(options: {
     ? await options.extraToolDispatcher(pendingInput, { approvedByUser: true, signal })
     : null;
   const approvedRes = extraApproved ?? (await engine.dispatch(pendingInput, { approvedByUser: true, signal }));
+  options.onApprovedResult?.(approvedRes);
   toolResults.push(approvedRes);
   messages.push({
     role: "tool",

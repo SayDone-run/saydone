@@ -63,7 +63,16 @@ const api: SayDoneBridge = {
     ipcRenderer.invoke("saydone:submit-command", text),
   transcribeEarly: (id: number, audioBase64: string, mimeType: string) =>
     ipcRenderer.invoke("saydone:transcribe-early", id, audioBase64, mimeType),
-  submitCommand: (text: string) => ipcRenderer.invoke("saydone:submit-command", text),
+  startPointing: () => ipcRenderer.invoke("saydone:point-start"),
+  clearPointed: () => ipcRenderer.invoke("saydone:point-clear"),
+  onBeginVoice: (listener: () => void) => {
+    const wrapped = () => listener();
+    ipcRenderer.on("saydone:begin-voice", wrapped);
+    return () => ipcRenderer.removeListener("saydone:begin-voice", wrapped);
+  },
+  getMailStatus: () => ipcRenderer.invoke("saydone:mail-status"),
+  connectMail: (input) => ipcRenderer.invoke("saydone:mail-connect", input),
+  forgetMail: () => ipcRenderer.invoke("saydone:mail-forget"),
   submitAudio: (audioBase64: string, mimeType: string, earlyId?: number) =>
     ipcRenderer.invoke("saydone:submit-audio", audioBase64, mimeType, earlyId),
   updateWaveform: (levels: number[]) =>

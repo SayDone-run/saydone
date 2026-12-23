@@ -248,6 +248,15 @@ app.whenReady().then(() => {
     toggleHudWindow();
   });
 
+  // Point at anything, press the keys and say what to do with it.
+  globalShortcut.register("Control+Alt+Space", () => {
+    void bridge?.pointHere().then((found) => {
+      if (!hudWindow || hudWindow.isDestroyed()) return;
+      hudWindow.showInactive();
+      if (found) hudWindow.webContents.send("saydone:begin-voice");
+    });
+  });
+
   bridge = new DesktopIpcBridge(
     () => hudWindow,
     overlayManager,

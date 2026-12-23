@@ -68,6 +68,15 @@ export const SpeechPicker: React.FC<SpeechPickerProps> = ({ settings, onUpdate }
         </select>
       </div>
 
+      <label className="sd-check">
+        <input
+          type="checkbox"
+          checked={settings.earlySteps !== false}
+          onChange={() => onUpdate({ earlySteps: settings.earlySteps === false })}
+        />
+        <span>Open programs while I am still speaking</span>
+      </label>
+
       {chosen.map((service) => {
         const owner = service.keyProvider;
         return (

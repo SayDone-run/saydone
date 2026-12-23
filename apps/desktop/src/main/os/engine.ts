@@ -1,7 +1,9 @@
+import type { SavedFile } from "../browser/pageFiles";
+import { answerFileWindow } from "./fileDialog";
 import { evaluateClickRisk, evaluateEnterRisk, hotkeyNeedsConfirm, isActionUrl } from "./knownSafe";
 import { execFile, spawn } from "node:child_process";
 import fs from "node:fs/promises";
-import { statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -40,7 +42,7 @@ import {
 } from "./nativeUiAdapter";
 import { describeSeveral, isDisabled, isDone, isOutOfView, judge, pickElement, type ActionOutcome } from "./screenMap";
 import { checkSensitiveSurface } from "./sensitiveSurface";
-import { openChat, sendToOpenChat, type MessengerHands } from "./messenger";
+import { chatShows, openChat, sendToOpenChat, type MessengerHands } from "./messenger";
 import { quoteAppleScript, quotePowerShell } from "./shellQuote";
 
 const execFileAsync = promisify(execFile);
@@ -116,6 +118,11 @@ export interface ScreenVisionAdapter {
   }>;
 }
 
+/** They look or calculate and change nothing. */
+const LOOKING_TOOLS = new Set([
+  "native_inspect", "native_find_elements", "fs_search_content", "fs_read_document", "math_calculate", "form_inspect", "doc_ask_whole",
+]);
+
 const TIER1_TOOLS = new Set([
   "app_focus",
   "app_open",
@@ -132,6 +139,7 @@ const TIER1_TOOLS = new Set([
   "native_scroll",
   "native_drag",
   "native_hotkey",
+  "file_window",
 ]);
 
 /** Trash, Recycle Bin and their Russian and Ukrainian names. */
@@ -177,6 +185,8 @@ const TIER2_TOOLS = new Set([
   "browser_scroll",
   "browser_read_page",
   "browser_save_image",
+  "browser_download",
+  "browser_attach",
 ]);
 
 /** Local file tools: whatever they write stays on this computer. */
@@ -196,6 +206,30 @@ const ORGANIZE_CATEGORIES: Record<string, string[]> = {
   Archives: [".zip", ".tar", ".gz", ".7z", ".rar", ".dmg", ".deb", ".AppImage"],
   Code: [".ts", ".tsx", ".js", ".jsx", ".py", ".go", ".rs", ".json", ".yml", ".yaml", ".sh"],
 };
+
+/** Where the person's downloads go; on Linux the folder is named in their own language. */
+function downloadsFolder(): string {
+  if (process.platform === "linux") {
+    try {
+      const named = /^XDG_DOWNLOAD_DIR="(?:\$HOME\/)?([^"]+)"/m.exec(readFileSync(path.join(os.homedir(), ".config", "user-dirs.dirs"), "utf8"))?.[1];
+      if (named) return path.resolve(os.homedir(), named);
+    } catch {
+      /* no such list */
+    }
+  }
+  return path.join(os.homedir(), "Downloads");
+}
+
+/** A folder new files may go to. Places from which systems start programs by themselves are refused. */
+function saveFolder(folder: string): string {
+  const full = path.isAbsolute(folder) || folder.startsWith("~") ? folder : path.join(os.homedir(), folder);
+  const check = validateSafeFsPath(full, { allowHomeRoot: true });
+  if (!check.ok) throw new Error(`Blocked: ${check.reason ?? "this folder is protected."}`);
+  if (path.relative(os.homedir(), check.resolved).split(/[\\/]/).some((part) => /^(?:\.[^.].*|startup|launchagents|library|appdata)$/i.test(part))) {
+    throw new Error("Blocked: files are not saved into system or hidden folders.");
+  }
+  return check.resolved;
+}
 
 function defaultExecCommand(
   file: string,
@@ -267,6 +301,9 @@ export class NativeOsEngine {
   private nativeUiAdapter: NativeUiAdapter;
   private lastOtherWindow: NativeWindowInfo | null = null;
   private people?: PeopleBook;
+  /** True when an earlier try of the same thing was cut off and nobody knows how it ended. */
+  private brokeOff?: (tool: string, target: string) => boolean;
+  private askAlways = false;
   private platform: NodeJS.Platform;
   private runCmd: CommandRunner;
   private isAbortedCheck?: () => boolean;
@@ -288,6 +325,7 @@ export class NativeOsEngine {
     photoEngine?: PhotoEngine;
     profile?: ProfileStore;
     people?: PeopleBook;
+    brokeOff?: (tool: string, target: string) => boolean;
   }) {
     this.guardrails = options?.guardrails ?? DEFAULT_GUARDRAILS;
     this.visionAdapter = options?.visionAdapter;
@@ -307,12 +345,18 @@ export class NativeOsEngine {
     this.photoEngine = options?.photoEngine;
     this.profile = options?.profile;
     this.people = options?.people;
+    this.brokeOff = options?.brokeOff;
     this.fileOps = new FileOpsEngine({
       platform: this.platform,
       runCmd: this.runCmd,
       backupRoot: options?.backupRoot,
     });
     this.formsMath = new FormsMathEngine({ undoManager: this.fileOps.undoManager });
+  }
+
+  /** For tasks nobody is watching, such as those a letter starts: every step that is more than looking needs a yes. */
+  public setAskAlways(on: boolean): void {
+    this.askAlways = on;
   }
 
   public setPhotoEngine(photoEngine: PhotoEngine): void {
@@ -418,6 +462,7 @@ export class NativeOsEngine {
       });
     }
     if (input.tool.trim().toLowerCase() === "message_send") return this.sendMessage(input, options);
+    if (/^(?:browser_download|browser_attach|file_window)$/.test(input.tool.trim().toLowerCase())) return this.moveFiles(input, options);
     const photoRisk = inspectPhotoToolRisk(input.tool, input.payload);
     if (photoRisk?.requireConfirm && !options?.approvedByUser) {
       const reason = photoRisk.reason ?? "Photo action requires confirmation.";
@@ -589,6 +634,29 @@ export class NativeOsEngine {
       }
     }
 
+    if (this.askAlways && !options?.approvedByUser && !isReadOnlyTool(input.tool) && !LOOKING_TOOLS.has(browserTool)) {
+      const spot = input.payload.target ?? input.payload.selector;
+      const meta = /^browser_(?:click|type)$/.test(browserTool) && spot !== undefined ? await this.browserEngine?.inspectTarget(spot as string | number).catch(() => null) : null;
+      const reason = "Nobody asked for this step just now, so it needs a yes.";
+      return {
+        status: "needs_confirm",
+        tier: "tier4_confirm_guard",
+        proposedAction: {
+          id: input.id,
+          tool: input.tool,
+          title: input.title ?? input.tool,
+          target: (meta && "label" in meta && meta.label) || (input.target ?? "Desktop OS"),
+          summary: reason,
+          payload: input.payload,
+          tier: "tier4_confirm_guard",
+          risk: "medium",
+          requiresConfirm: true,
+          reason,
+        },
+        evaluation: { requiresConfirm: true, hardBlocked: false, risk: "medium", category: "unknown", reason },
+      };
+    }
+
     const normalizedTool = input.tool.trim().toLowerCase();
     if (UNIMPLEMENTED_TOOLS.has(normalizedTool) && !FILE_TOOLS.has(normalizedTool) &&
       !PHOTO_TOOLS.has(normalizedTool) && !FORMS_MATH_TOOL_NAMES.has(normalizedTool)) {
@@ -699,7 +767,10 @@ export class NativeOsEngine {
             : `There is no chat called "${chat}" in ${app}.${names ? ` Similar: ${names}.` : ""} Ask the user which chat it is, then call message_send again with who and the exact chat. Nothing was sent.`,
         );
       }
-      if (!options?.approvedByUser && this.guardrails.alwaysConfirmSend) {
+      if (!options?.approvedByUser && text && this.brokeOff?.("message_send", `${app} · ${chat}`) && (await chatShows(hands, text))) {
+        return fail(`This message is already in the chat with "${chat}": it went out before the interruption. Tell the user. Nothing was sent again.`);
+      }
+      if (!options?.approvedByUser && (this.guardrails.alwaysConfirmSend || this.askAlways)) {
         const reason = "Sending an external message or public post requires Confirm approval.";
         const evaluation: ConfirmEvaluation = { requiresConfirm: true, hardBlocked: false, risk: "high", category: "send", reason };
         return {
@@ -733,6 +804,125 @@ export class NativeOsEngine {
       }
       if (who) this.people?.remember(who, app, chat);
       return { status: "executed", tier, output: { ...sent, app, chat, files: paths.length } };
+    } catch (err) {
+      return fail(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  /** Files between this computer and a page or a program: saving them here, or handing the person's own files over. */
+  private async moveFiles(
+    input: ToolCallInput,
+    options?: { approvedByUser?: boolean; isAborted?: () => boolean; signal?: AbortSignal },
+  ): Promise<ExecutionResult> {
+    const tool = input.tool.trim().toLowerCase();
+    const tier = tool === "file_window" ? ("tier1_native_api" as const) : ("tier2_fs_browser" as const);
+    const fail = (error: string): ExecutionResult => ({ status: /^(?:Blocked|Stopped|Aborted)/.test(error) ? "blocked" : "error", tier, error });
+    const ask = (target: string, reason: string, payload: Record<string, unknown>, category: ConfirmEvaluation["category"]): ExecutionResult => ({
+      status: "needs_confirm",
+      tier: "tier4_confirm_guard",
+      evaluation: { requiresConfirm: true, hardBlocked: false, risk: "high", category, reason },
+      proposedAction: {
+        id: input.id, tool: input.tool, title: input.title ?? input.tool, target, summary: reason, payload,
+        tier: "tier4_confirm_guard", risk: "high", requiresConfirm: true, reason,
+      },
+    });
+    const list = (value: unknown) => (Array.isArray(value) ? value : value === undefined || value === "" ? [] : [value]);
+    const approved = Boolean(options?.approvedByUser);
+    try {
+      this.assertNotAborted(options);
+      if (tool === "browser_download") {
+        const browser = (this.browserEngine ??= new CdpBrowserEngine());
+        const wanted: { target?: string | number; url?: string }[] = [
+          ...list(input.payload.targets ?? input.payload.target).map((t) => ({ target: typeof t === "number" ? t : String(t) })),
+          ...list(input.payload.urls ?? input.payload.url).map((u) => ({ url: /^https?:\/\//i.test(String(u)) ? String(u) : `https://${String(u)}` })),
+        ].slice(0, 50);
+        if (!wanted.length) return fail("Say what to download: the number of a link or button from browser_snapshot, or an address.");
+        const folder = input.payload.folder ? saveFolder(String(input.payload.folder)) : downloadsFolder();
+        if (!approved) {
+          for (const w of wanted) {
+            const meta = w.target !== undefined ? await browser.inspectTarget(w.target) : null;
+            if (meta && !meta.found) return fail(`There is no "${w.target}" on the page. Take a new browser_snapshot. Nothing was saved.`);
+            const risk = meta && evaluateClickRisk(meta, this.guardrails);
+            if (risk?.hardBlocked) return fail(`Blocked: ${risk.reason}`);
+            if (risk?.requiresConfirm || (w.url && isActionUrl(w.url)) || this.askAlways) {
+              return ask(meta?.label ?? w.url ?? "", risk?.reason ?? "Saving this file needs a yes.", input.payload, risk?.category ?? "unknown");
+            }
+          }
+        }
+        const saved: SavedFile[] = [];
+        const failed: { what: string; error: string }[] = [];
+        for (const w of wanted) {
+          this.assertNotAborted(options);
+          try {
+            saved.push(await browser.download(w, folder, options?.signal));
+          } catch (err) {
+            const error = err instanceof Error ? err.message : String(err);
+            if (wanted.length === 1 || /^(?:Blocked|Aborted)/.test(error)) return fail(error);
+            failed.push({ what: String(w.target ?? w.url), error });
+          }
+        }
+        if (!saved.length) return fail(failed[0].error);
+        return { status: "executed", tier, output: { path: saved[0].path, saved, ...(failed.length ? { failed } : {}) } };
+      }
+
+      const files: string[] = [];
+      for (const file of list(input.payload.files).map(String)) {
+        const check = validateSafeFsPath(file, { allowHomeRoot: false });
+        if (!check.ok) return fail(`Blocked: ${check.reason ?? "this file cannot be handed over."}`);
+        if (!statSync(check.resolved, { throwIfNoEntry: false })?.isFile()) return fail(`There is no file ${file}. Look for it with fs_search. Nothing was attached.`);
+        files.push(check.resolved);
+      }
+
+      if (tool === "browser_attach") {
+        if (!files.length) return fail("Say which files to attach, with their full paths. fs_search finds them.");
+        const browser = (this.browserEngine ??= new CdpBrowserEngine());
+        const spot = input.payload.target === undefined ? undefined : typeof input.payload.target === "number" ? input.payload.target : String(input.payload.target);
+        const meta = spot === undefined ? null : await browser.inspectTarget(spot);
+        if (meta && !meta.found) return fail(`There is no "${spot}" on the page. Take a new browser_snapshot. Nothing was attached.`);
+        const risk = meta && evaluateClickRisk(meta, this.guardrails);
+        if (risk?.hardBlocked) return fail(`Blocked: ${risk.reason}`);
+        if (meta && (meta.submits || risk?.category === "payment" || risk?.category === "delete") && meta.type !== "file") {
+          return fail(`"${meta.label}" is the button that finishes the form, not the place for files. Attach to the field or the "add file" button. Nothing was attached.`);
+        }
+        if (!approved && (this.guardrails.alwaysConfirmSend || this.askAlways)) {
+          const page = (await browser.openPageUrl()) ?? "";
+          const site = page ? new URL(page).host || "the open page" : "the open page";
+          return ask(site, "A site can receive the file as soon as it is attached.", { files, ...(spot === undefined ? {} : { target: spot }), site }, "send");
+        }
+        // The question named a site. If another page is open by now, the files do not go there.
+        if (approved && typeof input.payload.site === "string") {
+          const page = (await browser.openPageUrl()) ?? "";
+          if (page && (new URL(page).host || "the open page") !== input.payload.site) return fail(`Another page is open now, not ${input.payload.site}. Nothing was attached.`);
+        }
+        const done = await browser.attach(spot, files, options?.signal);
+        return {
+          status: "executed", tier,
+          output: { ...done, ...(done.verified ? {} : { note: "The page does not show the file. Look with browser_snapshot before you say it is attached, and do not attach it twice." }) },
+        };
+      }
+
+      const saveAs = String(input.payload.saveAs ?? "").trim();
+      if (Boolean(saveAs) === files.length > 0) return fail("Give either files to choose or saveAs with the full path for the new file.");
+      let paths = files;
+      if (saveAs) {
+        const target = path.join(saveFolder(path.dirname(saveAs)), path.basename(saveAs));
+        const check = validateSafeFsPath(target, { allowHomeRoot: false });
+        if (!check.ok) return fail(`Blocked: ${check.reason ?? "this place is protected."}`);
+        if (statSync(check.resolved, { throwIfNoEntry: false })) return fail(`There is already a file ${check.resolved}. Choose another name. Nothing was saved.`);
+        paths = [check.resolved];
+      }
+      const hands = this.messengerHands(options);
+      if (!approved && (this.askAlways || (files.length > 0 && this.guardrails.alwaysConfirmSend))) {
+        const front = await hands.front();
+        return ask(front.appName || front.title, saveAs ? "Saving this file needs a yes." : "The program or site receives the file as soon as it is chosen.", input.payload, saveAs ? "unknown" : "send");
+      }
+      const done = await answerFileWindow({ adapter: this.nativeUiAdapter, platform: this.platform, front: hands.front, wait: hands.wait }, paths);
+      if (saveAs && done.verified) {
+        for (let i = 0; i < 20 && !statSync(paths[0], { throwIfNoEntry: false }); i++) await hands.wait(250);
+        const there = statSync(paths[0], { throwIfNoEntry: false });
+        return { status: "executed", tier, output: { ...done, path: paths[0], verified: Boolean(there), ...(there ? {} : { note: "The file is not there yet. The program may still be writing it or may have added its own ending to the name." }) } };
+      }
+      return { status: "executed", tier, output: { ...done, chosen: paths, ...(done.verified ? {} : { note: "The window is still open. Look at it before going on." }) } };
     } catch (err) {
       return fail(err instanceof Error ? err.message : String(err));
     }
@@ -1770,7 +1960,7 @@ export class NativeOsEngine {
         return browser.scroll(dir, amt);
       }
       if (tool === "browser_save_image") {
-        return browser.saveImage(input.payload.target === undefined ? undefined : String(input.payload.target), path.join(os.homedir(), "Downloads"));
+        return browser.saveImage(input.payload.target === undefined ? undefined : String(input.payload.target), downloadsFolder());
       }
       if (tool === "browser_read_page") {
         return browser.readPage();

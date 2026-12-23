@@ -1,3 +1,4 @@
+import { attachFiles, downloadFile, type PageLink, type SavedFile } from "./pageFiles";
 import { SEARCH_PATTERN, type ClickTargetMeta } from "../os/knownSafe";
 import { isForeignSecretField } from "../os/riskWords";
 import { spawn, type ChildProcess } from "node:child_process";
@@ -1734,6 +1735,52 @@ export class CdpBrowserEngine {
       headings: data.headings,
       text: data.text,
     };
+  }
+
+  private pageLink(): PageLink {
+    return {
+      send: (method, params) => this.send(method, params),
+      evaluate: (expression) => this.evaluate(expression),
+      on: (event, listener) => {
+        const set = this.eventListeners.get(event) ?? new Set();
+        this.eventListeners.set(event, set);
+        set.add(listener);
+        return () => set.delete(listener);
+      },
+      tabs: async () => {
+        const res = await fetch(`http://127.0.0.1:${this.port}/json/list`, { signal: AbortSignal.timeout(2000) });
+        return ((await res.json()) as CdpTargetInfo[]).filter((t) => t.type === "page").map((t) => t.url);
+      },
+      click: (target) => this.click(target),
+      finder: DEEP_QUERY_FN,
+    };
+  }
+
+  private selectorFor(target: string | number | undefined): string | undefined {
+    if (target === undefined || String(target).trim() === "") return undefined;
+    const id = String(target).trim();
+    if (!/^\d+$/.test(id)) return id;
+    const known = this.lastSnapshot.find((e) => e.id === Number(id));
+    if (!known) throw new Error(`Snapshot element #${id} not found. Run browser_snapshot first.`);
+    return known.selector;
+  }
+
+  /** Saves the file behind a link, button or video of the page, or at an address, into `folder`. */
+  public async download(what: { target?: string | number; url?: string }, folder: string, signal?: AbortSignal): Promise<SavedFile> {
+    if (what.url) {
+      const check = checkSensitiveUrl(what.url);
+      if (check.blocked) throw new Error(check.reason ?? "Blocked sensitive URL.");
+    }
+    await this.connectOrLaunch();
+    await this.assertSafeCurrentPage();
+    return downloadFile(this.pageLink(), { ...what, selector: this.selectorFor(what.target) }, folder, { signal });
+  }
+
+  /** Attaches files from this computer to the page. Without `target` the page must have exactly one place for files. */
+  public async attach(target: string | number | undefined, files: string[], signal?: AbortSignal): ReturnType<typeof attachFiles> {
+    await this.connectOrLaunch();
+    await this.assertSafeCurrentPage();
+    return attachFiles(this.pageLink(), { target, selector: this.selectorFor(target) }, files, { signal });
   }
 
   /** Saves a picture of the open page as the page already has it, without asking the site for it again. */

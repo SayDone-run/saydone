@@ -43,7 +43,7 @@ export const MemoryPanel: React.FC<MemoryPanelProps> = () => {
       category,
       title: title.trim() || (category === "app_note" ? appName.trim() || "App note" : "Preference"),
       content: content.trim(),
-      appName: category !== "preference" ? appName.trim() || undefined : undefined,
+      appName: category === "app_note" || category === "person" ? appName.trim() || undefined : undefined,
       userApproved: true,
     });
     if (res && !res.ok) {
@@ -109,6 +109,7 @@ export const MemoryPanel: React.FC<MemoryPanelProps> = () => {
                   <option value="preference">Preference</option>
                   <option value="app_note">App note</option>
                   <option value="person">Person</option>
+                  <option value="skill">Skill</option>
                 </select>
               </div>
               <div className="sd-field">
@@ -138,12 +139,12 @@ export const MemoryPanel: React.FC<MemoryPanelProps> = () => {
             </div>
 
             <div className="sd-field">
-              <label htmlFor="sd-mem-content">{category === "person" ? "Chat" : "Note or preference"}</label>
+              <label htmlFor="sd-mem-content">{category === "person" ? "Chat" : category === "skill" ? "Steps" : "Note or preference"}</label>
               <input
                 id="sd-mem-content"
                 className="sd-input"
                 type="text"
-                placeholder={category === "person" ? "Exact name of the chat" : "Add a user-approved preference or per-app note..."}
+                placeholder={category === "person" ? "Exact name of the chat" : category === "skill" ? "1. Open ... 2. Press ..." : "Add a user-approved preference or per-app note..."}
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 onKeyDown={(e) => {
@@ -217,10 +218,10 @@ export const MemoryPanel: React.FC<MemoryPanelProps> = () => {
                       <span className="sd-row-title">
                         {entry.title}
                         <span className="sd-card-meta">
-                          {entry.category === "person" ? `Person, ${entry.appName ?? ""}` : entry.category === "app_note" ? (entry.appName || "App note") : "Preference"}
+                          {entry.category === "skill" ? "Skill" : entry.category === "person" ? `Person, ${entry.appName ?? ""}` : entry.category === "app_note" ? (entry.appName || "App note") : "Preference"}
                         </span>
                       </span>
-                      <span className="sd-row-desc">{entry.content}</span>
+                      <span className="sd-row-desc" style={entry.category === "skill" ? { whiteSpace: "pre-line" } : undefined}>{entry.content}</span>
                     </div>
                     <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
                       <button

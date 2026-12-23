@@ -67,7 +67,22 @@ export function parseSpokenConfirm(text: string, critical: boolean, names: strin
 }
 
 /** The question asked aloud, in the language the person was speaking. */
-export function spokenConfirmQuestion(command: string, target: string, critical: boolean): string {
+export function spokenConfirmQuestion(
+  command: string,
+  target: string,
+  critical: boolean,
+  earlier?: { state: "unclear" | "done"; at: number },
+): string {
+  const question = plainQuestion(command, target, critical);
+  if (!earlier) return question;
+  const time = new Date(earlier.at).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+  const done = earlier.state === "done";
+  if (/[іїєґ]/iu.test(command)) return `${done ? `Це вже зроблено о ${time}` : `О ${time} це могло вже виконатися`}. ${question}`;
+  if (/[а-яё]/iu.test(command)) return `${done ? `Это уже сделано в ${time}` : `В ${time} это могло уже выполниться`}. ${question}`;
+  return `${done ? `This was already done at ${time}` : `This may already have gone through at ${time}`}. ${question}`;
+}
+
+function plainQuestion(command: string, target: string, critical: boolean): string {
   const what = target.replace(/\s+/g, " ").trim().slice(0, 80);
   if (/[іїєґ]/iu.test(command)) return `${what}. ${critical ? "Скажи «підтверджую» або «ні»." : "Виконати? Так чи ні?"}`;
   if (/[а-яё]/iu.test(command)) return `${what}. ${critical ? "Скажи «подтверждаю» или «нет»." : "Выполнить? Да или нет?"}`;
