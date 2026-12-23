@@ -253,6 +253,7 @@ export class NativeOsEngine {
   private visionAdapter?: ScreenVisionAdapter;
   private browserEngine?: CdpBrowserEngine;
   private nativeUiAdapter: NativeUiAdapter;
+  private lastOtherWindow: NativeWindowInfo | null = null;
   private platform: NodeJS.Platform;
   private runCmd: CommandRunner;
   private isAbortedCheck?: () => boolean;
@@ -649,9 +650,24 @@ export class NativeOsEngine {
     }
   }
 
+  /** The person's own click on "Yes" leaves SayDone in front: an approved action goes back to its program. */
+  private async leaveOwnWindow(
+    active: NativeWindowInfo | null,
+    options?: { approvedByUser?: boolean; signal?: AbortSignal },
+  ): Promise<NativeWindowInfo | null> {
+    if (active?.pid !== process.pid) {
+      this.lastOtherWindow = active;
+      return active;
+    }
+    if (!options?.approvedByUser || !this.lastOtherWindow) return active;
+    await this.nativeUiAdapter.focusWindow(this.lastOtherWindow.title || this.lastOtherWindow.appName, options.signal);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    return this.nativeUiAdapter.getActiveWindow(options.signal);
+  }
+
   private async ensureSafeActiveNativeWindow(
     expectedWindow?: string,
-    options?: { isAborted?: () => boolean; signal?: AbortSignal },
+    options?: { approvedByUser?: boolean; isAborted?: () => boolean; signal?: AbortSignal },
   ): Promise<NativeWindowInfo> {
     this.assertNotAborted(options);
     const avail = await this.nativeUiAdapter.isAvailable(options?.signal);
@@ -661,7 +677,7 @@ export class NativeOsEngine {
       );
     }
 
-    const active = await this.nativeUiAdapter.getActiveWindow(options?.signal);
+    const active = await this.leaveOwnWindow(await this.nativeUiAdapter.getActiveWindow(options?.signal), options);
     const sens = checkSensitiveSurface(
       active
         ? {
@@ -675,6 +691,11 @@ export class NativeOsEngine {
       throw new Error(
         sens.reason ?? "Blocked (fail-closed): cannot verify active window as non-sensitive.",
       );
+    }
+
+    // No AI may press the buttons that ask the person for permission, or change SayDone's own settings.
+    if (active.pid === process.pid) {
+      throw new Error("Blocked: SayDone's own window is in front, and only the person may use it. Bring the other program to the front first.");
     }
 
     if (active.isElevated) {
@@ -1642,6 +1663,10 @@ export class NativeOsEngine {
           : undefined;
 
     if (tool === "screen_vision_click" || tool === "screen_vision_type") {
+      const front = await this.nativeUiAdapter.getActiveWindow(options?.signal).catch(() => null);
+      if ((await this.leaveOwnWindow(front, options))?.pid === process.pid) {
+        throw new Error("Blocked: SayDone's own window is in front, and only the person may use it. Bring the other program to the front first.");
+      }
       const target = String(
         input.payload.target ?? input.payload.prompt ?? input.target ?? "",
       ).trim();

@@ -158,7 +158,7 @@ export class VoiceAudioClient {
 
   public playBase64Audio(base64: string, onEnd?: () => void): void {
     this.stopPlayback();
-    const el = new Audio(`data:audio/mp3;base64,${base64}`);
+    const el = new Audio(`data:audio/${base64.startsWith("UklGR") ? "wav" : "mp3"};base64,${base64}`);
     this.activeAudioEl = el;
     const finish = () => {
       // Stopping playback also ends here; only a reply that ran to its end counts.

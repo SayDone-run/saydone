@@ -101,6 +101,8 @@ export interface McpStarterPreset {
 export interface McpHostConfig {
   enabled: boolean;
   port: number;
+  /** Also lets the other AI see and use the programs on the screen, not only the browser. */
+  desktop?: boolean;
 }
 
 export interface McpHostStatus {
@@ -110,6 +112,7 @@ export interface McpHostStatus {
   port: number;
   url: string;
   hasToken: boolean;
+  desktop: boolean;
   exposedTools: string[];
   error?: string;
 }

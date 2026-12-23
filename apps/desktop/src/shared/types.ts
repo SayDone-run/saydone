@@ -24,7 +24,23 @@ export type ProviderId =
   | "openai"
   | "anthropic"
   | "xai"
+  | "mistral"
   | "custom";
+
+/** Services that are used only for speech have a key too. */
+export type KeyOwner = ProviderId | "elevenlabs" | "deepgram";
+
+/** Who turns speech into text and answers aloud. */
+export type SpeechServiceId =
+  | "auto"
+  | "computer"
+  | "gemini"
+  | "groq"
+  | "elevenlabs"
+  | "deepgram"
+  | "mistral"
+  | "xai"
+  | "openai";
 
 export type RiskLevel = "low" | "medium" | "high" | "critical";
 
@@ -71,6 +87,8 @@ export interface PermissionSnapshot {
 export interface AppSettings {
   provider: ProviderConfig;
   voiceSlug: string;
+  /** Unset means automatic. */
+  speech?: { listen: SpeechServiceId; speak: SpeechServiceId };
   language: string;
   toneMode: ToneMode;
   hotkey: string;
@@ -325,8 +343,10 @@ export interface ProfileResult {
 export interface SayDoneBridge {
   getSettings(): Promise<AppSettings>;
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
-  saveApiKey(provider: ProviderId, apiKey: string): Promise<{ ok: boolean }>;
-  clearApiKey(provider: ProviderId): Promise<{ ok: boolean }>;
+  saveApiKey(provider: KeyOwner, apiKey: string): Promise<{ ok: boolean }>;
+  clearApiKey(provider: KeyOwner): Promise<{ ok: boolean }>;
+  /** Names of the services with a saved key, never the keys. */
+  savedKeys(): Promise<KeyOwner[]>;
   clearBrowserData?(): Promise<{ ok: boolean }>;
   getPermissions(): Promise<PermissionSnapshot>;
   requestPermission?(kind: "microphone" | "accessibility" | "screenRecording"): Promise<PermissionSnapshot>;

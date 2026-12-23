@@ -22,7 +22,7 @@ describe("Guards understand Russian and Ukrainian", () => {
 
   it.each([
     "Отправить", "Оплатить 500 ₽", "Заказать", "Подтвердить", "Удаление аккаунта", "Оформить заказ",
-    "Надіслати", "Видалити", "Сплатити", "Підтвердити", "Confirm",
+    "Відправити", "Стерти", "Придбати", "Підписати", "Подписать", "Надіслати", "Видалити", "Сплатити", "Підтвердити", "Confirm",
   ])("asks before pressing %s", (label) => expect(confirms(label)).toBe(true));
 
   it.each(["Далее", "Показать ещё", "Настройки", "Search"])(
@@ -42,6 +42,7 @@ describe("Guards understand Russian and Ukrainian", () => {
 describe("Native field checks", () => {
   it("treats a Russian password field as sensitive but not Shipping", () => {
     expect(isPasswordFieldDescriptor({ label: "Пароль" })).toBe(true);
+    for (const label of ["Код безпеки", "Термін дії", "Номер картки"]) expect(isPasswordFieldDescriptor({ label })).toBe(true);
     expect(isPasswordFieldDescriptor({ label: "Shipping address" })).toBe(false);
   });
   it("refuses to type into a field called Пароль", async () => {

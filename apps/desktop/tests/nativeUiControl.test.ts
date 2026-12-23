@@ -549,3 +549,32 @@ describe("MacOsNativeUiAdapter (AXUIElement + CGEvent + honest permission checks
     expect(res.error).toMatch(/Accessibility permission/i);
   });
 });
+
+describe("SayDone's own window", () => {
+  const own: NativeWindowInfo = { ...sampleWindow, title: "SayDone", appName: "SayDone", pid: process.pid };
+
+  it("can't be clicked, typed into or read by any AI, so it never presses Yes itself", async () => {
+    const adapter = createMockLinuxAdapter({ getActiveWindow: vi.fn(async () => own) });
+    const engine = new NativeOsEngine({ platform: "linux", nativeUiAdapter: adapter });
+    for (const [tool, payload] of [["native_click", { name: "Save Draft" }], ["native_type", { text: "a" }], ["native_hotkey", { keys: "Return" }], ["native_inspect", {}]] as const) {
+      const res = await engine.dispatch({ id: "o", tool, payload });
+      expect(res.error).toMatch(/own window/);
+    }
+    expect(adapter.clickElement).not.toHaveBeenCalled();
+    expect(adapter.pressHotkey).not.toHaveBeenCalled();
+  });
+
+  it("gives way to the program again after the person's yes", async () => {
+    let front = sampleWindow;
+    const adapter = createMockLinuxAdapter({
+      getActiveWindow: vi.fn(async () => front),
+      focusWindow: vi.fn(async () => (front = sampleWindow)),
+    });
+    const engine = new NativeOsEngine({ platform: "linux", nativeUiAdapter: adapter });
+    const call = { id: "d", tool: "native_click", payload: { name: "Delete Note" } };
+    expect((await engine.dispatch(call)).status).toBe("needs_confirm");
+    front = own;
+    expect((await engine.dispatch(call, { approvedByUser: true })).status).toBe("executed");
+    expect(adapter.focusWindow).toHaveBeenCalledWith(sampleWindow.title, undefined);
+  });
+});

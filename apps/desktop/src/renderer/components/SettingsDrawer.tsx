@@ -30,6 +30,7 @@ import { PhotosPanel } from "./PhotosPanel";
 import { ProfilePanel } from "./ProfilePanel";
 import { RecordingsPanel } from "./RecordingsPanel";
 import { SchedulesPanel } from "./SchedulesPanel";
+import { SpeechPicker } from "./SpeechPicker";
 import { PillButton, SurfaceCard, ToggleSwitch } from "./ui";
 
 interface SettingsDrawerProps {
@@ -309,6 +310,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               title={<><Volume2 size={16} strokeWidth={1.6} /> Voices &amp; tone</>}
               meta="48 kHz studio"
             >
+              <SpeechPicker settings={settings} onUpdate={onUpdate} />
+
               <div className="sd-field-row">
                 <div className="sd-field">
                   <label htmlFor="sd-lang-select">Language</label>

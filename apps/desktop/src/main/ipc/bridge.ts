@@ -17,6 +17,7 @@ import type {
   AppSettings,
   OrbitState,
   PermissionSnapshot,
+  KeyOwner,
   ProviderId,
   TargetHighlightPayload,
   VoiceSessionSnapshot,
@@ -64,6 +65,8 @@ import {
   type ScreenCaptureResult,
 } from "../vision/screenVision";
 import { parseSpokenConfirm, spokenConfirmQuestion } from "../control/spokenConfirm";
+import { resolveSpeech } from "../../shared/speech";
+import { isSpeaking } from "../voice/cloudSpeech";
 import { SystemTtsAdapter, WhisperSttAdapter } from "../voice/adapters";
 import { warmUpLocalSpeech } from "../voice/localWhisper";
 import { VoicePipeline } from "../voice/pipeline";
@@ -322,6 +325,7 @@ export class DesktopIpcBridge {
       configPath: path.join(userDataDir, "saydone-mcp-host.json"),
       secretStore: this.mcpSecretStore,
       engine: this.engine,
+      isQuestionOpen: () => Boolean(this.pipeline.getSnapshot().pendingConfirm),
       onConfirmRequired: (action) =>
         new Promise<boolean>((resolve) => {
           this.pendingHostConfirm = { id: action.id, resolve };
@@ -397,7 +401,7 @@ export class DesktopIpcBridge {
 
     ipcMain.handle(
       "saydone:save-api-key",
-      (_event, provider: ProviderId, apiKey: string) => {
+      (_event, provider: KeyOwner, apiKey: string) => {
         const trimmed = apiKey.trim();
         if (!trimmed) return { ok: false };
         if (safeStorage.isEncryptionAvailable()) {
@@ -418,7 +422,7 @@ export class DesktopIpcBridge {
       return this.browserEngine.clearBrowserData();
     });
 
-    ipcMain.handle("saydone:clear-api-key", (_event, provider: ProviderId) => {
+    ipcMain.handle("saydone:clear-api-key", (_event, provider: KeyOwner) => {
       delete this.secrets[provider];
       if (this.settings.provider.provider === provider) {
         this.settings.provider.hasStoredKey = false;
@@ -426,6 +430,8 @@ export class DesktopIpcBridge {
       this.savePersistedState();
       return { ok: true };
     });
+
+    ipcMain.handle("saydone:saved-keys", () => Object.keys(this.secrets));
 
     ipcMain.handle("saydone:get-permissions", (): PermissionSnapshot => {
       return this.getPermissionSnapshot();
@@ -531,7 +537,7 @@ export class DesktopIpcBridge {
         this.earlyTranscript?.abort.abort();
         this.earlyTranscript = null;
         // Without a key the computer does the work: going through a long recording at every pause would only delay it.
-        if (audioBase64.length > 1_300_000 && !this.decryptApiKey("openai")) return;
+        if (audioBase64.length > 1_300_000 && this.speechService("listen") === "computer") return;
         const abort = new AbortController();
         const text = this.transcribe(audioBase64, mimeType, abort.signal);
         text.catch(() => {});
@@ -685,7 +691,7 @@ export class DesktopIpcBridge {
   }
 
   private startListening(): VoiceSessionSnapshot {
-    if (!this.decryptApiKey("openai")) warmUpLocalSpeech();
+    if (this.speechService("listen") === "computer") warmUpLocalSpeech();
     this.beginRecording();
     return this.pipeline.startListening();
   }
@@ -701,7 +707,7 @@ export class DesktopIpcBridge {
     signal?: AbortSignal,
     language = this.settings.language,
   ): Promise<string> {
-    const stt = new WhisperSttAdapter({ apiKey: this.decryptApiKey("openai") });
+    const stt = this.listener();
     return stt.transcribe(new Uint8Array(Buffer.from(audioBase64, "base64")), language, mimeType, signal);
   }
 
@@ -779,7 +785,7 @@ export class DesktopIpcBridge {
   /** Someone who gave the command by voice can also answer by voice. */
   private async askConfirmAloud(action: ProposedAction, command: string): Promise<void> {
     const signal = this.pipeline.createTurnAbortSignal();
-    const tts = new SystemTtsAdapter({ openAiApiKey: this.decryptApiKey("openai") });
+    const tts = this.speaker();
     const question = spokenConfirmQuestion(command, action.target, action.risk === "critical");
     const [out] = await Promise.all([
       tts.speak(question, this.settings.voiceSlug, signal).catch(() => null),
@@ -1067,9 +1073,7 @@ export class DesktopIpcBridge {
     const signal = this.pipeline.createTurnAbortSignal();
     // The text is ready now; speech takes a moment longer.
     this.pipeline.setAssistantReply(reply);
-    const tts = new SystemTtsAdapter({
-      openAiApiKey: this.decryptApiKey("openai"),
-    });
+    const tts = this.speaker();
     try {
       const out = await tts.speak(reply, this.settings.voiceSlug, signal);
       if (signal.aborted) return this.pipeline.getSnapshot();
@@ -1157,7 +1161,7 @@ export class DesktopIpcBridge {
           timer = setTimeout(() => controller.abort(), abortAfterMs);
         }
         try {
-          const tts = new SystemTtsAdapter({ openAiApiKey: this.decryptApiKey("openai") });
+          const tts = this.speaker();
           await tts.speak(text, this.settings.voiceSlug, controller.signal);
           return { ok: true, aborted: controller.signal.aborted, elapsedMs: Date.now() - t0 };
         } finally {
@@ -1366,7 +1370,25 @@ export class DesktopIpcBridge {
     };
   }
 
-  private decryptApiKey(provider: ProviderId): string | undefined {
+  private speechService(job: "listen" | "speak") {
+    return resolveSpeech(this.settings.speech?.[job], (p) => Boolean(this.decryptApiKey(p)));
+  }
+
+  private listener(): WhisperSttAdapter {
+    const service = this.speechService("listen");
+    return service === "computer"
+      ? new WhisperSttAdapter()
+      : new WhisperSttAdapter({ service, apiKey: this.decryptApiKey(service) });
+  }
+
+  private speaker(): SystemTtsAdapter {
+    const service = this.speechService("speak");
+    return service === "computer" || !isSpeaking(service)
+      ? new SystemTtsAdapter()
+      : new SystemTtsAdapter({ service, apiKey: this.decryptApiKey(service) });
+  }
+
+  private decryptApiKey(provider: KeyOwner): string | undefined {
     const stored = this.secrets[provider];
     if (!stored) return undefined;
     try {

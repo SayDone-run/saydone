@@ -142,7 +142,9 @@ export function transcribeLocally(samples: Float32Array, language: string, signa
     // A newer recording replaced this one while it waited.
     if (signal?.aborted) throw new Error("Aborted");
     const { run } = await load();
-    const lang = language && language !== "auto" ? language.slice(0, 2).toLowerCase() : await hearLanguage(samples);
+    const wanted = language.split("-")[0].toLowerCase();
+    // The model has its own name for Javanese and does not tell Cantonese from Chinese.
+    const lang = wanted && wanted !== "auto" ? (({ jv: "jw", yue: "zh" }) as Record<string, string>)[wanted] ?? wanted : await hearLanguage(samples);
     const texts: string[] = [];
     for (const piece of splitAtPauses(samples)) {
       if (signal?.aborted) throw new Error("Aborted");

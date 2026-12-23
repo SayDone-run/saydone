@@ -6,14 +6,15 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { quotePowerShell } from "../os/shellQuote";
 import { localSpeechAvailable, transcribeLocally, wavToSamples } from "./localWhisper";
+import { type CloudSpeechId, isSpeaking, speakOnline, transcribeOnline } from "./cloudSpeech";
 import type { SttAdapter, TtsAdapter } from "./pipeline";
 
 const execFileAsync = promisify(execFile);
 
 export interface WhisperSttOptions {
   apiKey?: string;
-  endpoint?: string; // OpenAI or Groq Whisper compatible endpoint
-  model?: string;
+  /** Which service the key belongs to. */
+  service?: CloudSpeechId;
   localModelPath?: string;
   fetchImpl?: typeof fetch;
 }
@@ -41,7 +42,7 @@ function findLocalWhisperModel(explicit?: string): string | undefined {
 
 /**
  * Real STT Adapter:
- * 1. Uses OpenAI / Groq Whisper API when a BYOK API key is configured.
+ * 1. Uses the chosen online service when its key is saved.
  * 2. Without a key or without internet, uses the speech model that comes with the app.
  * 3. Falls back to an installed Whisper program (whisper-cli / whisper).
  */
@@ -61,7 +62,11 @@ export class WhisperSttAdapter implements SttAdapter {
     const samples = localSpeechAvailable() ? wavToSamples(audioChunk) : null;
     if (this.opts.apiKey) {
       try {
-        return await this.transcribeOnline(audioChunk, language, mimeType, signal);
+        return await transcribeOnline(this.opts.service ?? "openai", audioChunk, language, mimeType, {
+          apiKey: this.opts.apiKey,
+          signal,
+          fetchImpl: this.opts.fetchImpl,
+        });
       } catch (err) {
         // No internet, or the service refused: the computer can still do it.
         if (signal?.aborted || !samples) throw err;
@@ -69,33 +74,6 @@ export class WhisperSttAdapter implements SttAdapter {
     }
     if (samples) return transcribeLocally(samples, language, signal);
     return this.transcribeWithProgram(audioChunk, language, mimeType, signal);
-  }
-
-  private async transcribeOnline(audioChunk: Uint8Array, language: string, mimeType: string, signal?: AbortSignal): Promise<string> {
-    const fetchFn = this.opts.fetchImpl ?? fetch;
-    const endpoint =
-      this.opts.endpoint ?? "https://api.openai.com/v1/audio/transcriptions";
-    const form = new FormData();
-    const ext = mimeType.includes("wav") ? "wav" : "webm";
-    const blob = new Blob([Buffer.from(audioChunk)], { type: mimeType });
-    form.append("file", blob, `utterance.${ext}`);
-    form.append("model", this.opts.model ?? "whisper-1");
-    if (language && language !== "auto") {
-      form.append("language", language);
-    }
-
-    const res = await fetchFn(endpoint, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${this.opts.apiKey}` },
-      body: form,
-      signal,
-    });
-    if (!res.ok) {
-      const body = await res.text().catch(() => "");
-      throw new Error(`Whisper STT HTTP ${res.status}: ${body.slice(0, 160)}`);
-    }
-    const data = (await res.json()) as { text?: string };
-    return (data.text ?? "").trim();
   }
 
   /** Uses whisper-cli (whisper-cpp) or whisper, if the person has installed one. */
@@ -168,28 +146,17 @@ export class WhisperSttAdapter implements SttAdapter {
 }
 
 export interface SystemTtsOptions {
-  openAiApiKey?: string;
+  apiKey?: string;
+  /** Which service the key belongs to. */
+  service?: CloudSpeechId;
   platform?: NodeJS.Platform;
   fetchImpl?: typeof fetch;
 }
 
-const COSMIC_TO_OPENAI_VOICE: Record<string, string> = {
-  lyra: "shimmer",
-  nova: "nova",
-  vega: "alloy",
-  astra: "sage",
-  kael: "echo",
-  orion: "ash",
-  zenith: "onyx",
-  atlas: "onyx",
-  kronos: "onyx",
-  solon: "onyx",
-};
-
 /**
  * Real TTS Adapter with instant AbortSignal barge-in cancellation:
- * - Uses OpenAI TTS API when an OpenAI key is configured (returns base64 mp3 for renderer playback).
- * - Otherwise speaks locally via macOS `say`, Windows SpeechSynthesizer, or Linux `espeak-ng`/`spd-say`.
+ * - Uses the chosen online service when its key is saved (returns base64 sound for renderer playback).
+ * - Otherwise, or when that service refuses, speaks locally via macOS `say`, Windows SpeechSynthesizer, or Linux `espeak-ng`/`spd-say`.
  */
 export class SystemTtsAdapter implements TtsAdapter {
   private opts: SystemTtsOptions;
@@ -206,25 +173,19 @@ export class SystemTtsAdapter implements TtsAdapter {
     const clean = text.trim();
     if (!clean || signal.aborted || process.env.SAYDONE_DISABLE_TTS === "1") return {};
 
-    if (this.opts.openAiApiKey) {
-      const fetchFn = this.opts.fetchImpl ?? fetch;
-      const res = await fetchFn("https://api.openai.com/v1/audio/speech", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${this.opts.openAiApiKey}`,
-        },
-        body: JSON.stringify({
-          model: "gpt-4o-mini-tts",
-          voice: COSMIC_TO_OPENAI_VOICE[voiceSlug] ?? "nova",
-          input: clean,
-          response_format: "mp3",
-        }),
-        signal,
-      });
-      if (res.ok) {
-        const buf = Buffer.from(await res.arrayBuffer());
-        return { audioBase64: buf.toString("base64") };
+    const service = this.opts.service ?? "openai";
+    if (this.opts.apiKey && isSpeaking(service)) {
+      try {
+        return {
+          audioBase64: await speakOnline(service, clean, voiceSlug, {
+            apiKey: this.opts.apiKey,
+            signal,
+            fetchImpl: this.opts.fetchImpl,
+          }),
+        };
+      } catch {
+        // No internet, or the free limit is used up: the computer answers with its own voice.
+        if (signal.aborted) return {};
       }
     }
 
@@ -237,7 +198,10 @@ export class SystemTtsAdapter implements TtsAdapter {
       const safeDarwinText = clean.startsWith("-") ? ` ${clean}` : clean;
       const [cmd, args] =
         platform === "darwin"
-          ? ["say", [safeDarwinText]]
+          ? lang
+            ? // The first voice of that language which the Mac has; without one, the voice chosen in the system.
+              ["sh", ["-c", `v=$(say -v '?' | sed -n 's/  *${lang}_.*//p' | head -1); if [ -n "$v" ]; then exec say -v "$v" -- "$0"; else exec say -- "$0"; fi`, clean]]
+            : ["say", [safeDarwinText]]
           : platform === "win32"
             ? [
                 "powershell.exe",

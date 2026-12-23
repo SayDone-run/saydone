@@ -124,16 +124,26 @@ export const TONE_MODES: {
   },
 ];
 
+/** Every language the built-in speech model knows. */
+const LANGUAGE_CODES =
+  "en ru uk de fr es it pl pt ja zh yue ko ar hi tr af am as az ba be bg bn bo br bs ca cs cy da el et eu fa fi fo gl gu ha haw he hr ht hu hy id is jv ka kk km kn la lb ln lo lt lv mg mi mk ml mn mr ms mt my ne nl nn no oc pa ps ro sa sd si sk sl sn so sq sr su sv sw ta te tg th tk tl tt ur uz vi yi yo".split(
+    " ",
+  );
+
+function languageLabel(code: string): string {
+  const name = (inLanguage: string) => {
+    try {
+      return new Intl.DisplayNames([inLanguage], { type: "language" }).of(code) ?? code;
+    } catch {
+      return code;
+    }
+  };
+  const own = name(code);
+  const english = name("en");
+  return own === english ? english : `${own} (${english})`;
+}
+
 export const SUPPORTED_LANGUAGES = [
-  { code: "auto", label: "Auto-detect (20+ languages)" },
-  { code: "en", label: "English" },
-  { code: "ru", label: "Русский (Russian)" },
-  { code: "uk", label: "Українська (Ukrainian)" },
-  { code: "de", label: "Deutsch (German)" },
-  { code: "fr", label: "Français (French)" },
-  { code: "es", label: "Español (Spanish)" },
-  { code: "it", label: "Italiano (Italian)" },
-  { code: "pl", label: "Polski (Polish)" },
-  { code: "ja", label: "日本語 (Japanese)" },
-  { code: "zh", label: "中文 (Chinese)" },
+  { code: "auto", label: "Auto-detect (99 languages)" },
+  ...LANGUAGE_CODES.map((code) => ({ code, label: languageLabel(code) })),
 ];

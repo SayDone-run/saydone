@@ -250,7 +250,7 @@ export const App: React.FC = () => {
     }
     setSettings((prev) => ({
       ...prev,
-      provider: { ...prev.provider, hasStoredKey: true },
+      provider: prev.provider.provider === provider ? { ...prev.provider, hasStoredKey: true } : prev.provider,
     }));
   }, []);
 

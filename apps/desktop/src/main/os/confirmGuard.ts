@@ -214,7 +214,7 @@ export interface BrowserTargetMeta {
 const SENSITIVE_SUBMIT_EN =
   /(?:^|[^a-z])(submit|send|delete|remove|trash|purge|buy|purchase|pay|checkout|place\s+order|confirm|order\s+now|publish|post\s+comment|transfer|wire)(?:$|[^a-z])/i;
 const SENSITIVE_SUBMIT_CYRILLIC =
-  /(?<!\p{L})(отправить|удалить|удаление|стереть|купить|заказать|оплатить|оплата|оформить|подтвердить|подтверждаю|опубликовать|разместить|перевести|надіслати|видалити|купити|замовити|сплатити|оплатити|оформити|підтвердити|опублікувати|переказати)(?!\p{L})/iu;
+  /(?<!\p{L})(отправить|удалить|удаление|стереть|купить|заказать|оплатить|оплата|оформить|подтвердить|подтверждаю|опубликовать|разместить|перевести|выслать|послать|приобрести|подписать|очистить|надіслати|відправити|відправлення|вислати|стерти|вилучити|очистити|придбати|перерахувати|підписати|підтверджую|розмістити|поширити|поділитися|видалити|купити|замовити|сплатити|оплатити|оформити|підтвердити|опублікувати|переказати)(?!\p{L})/iu;
 
 /**
  * Evaluates a resolved browser DOM target before click/submit so submit, send,
@@ -253,8 +253,8 @@ export function evaluateBrowserTargetRisk(
   const isClickable = !tag || tag === "button" || tag === "a" || tag === "input" || tag === "div" || tag === "span";
   const foreign = isClickable ? foreignRisk(label) : null;
   if (isClickable && (foreign || SENSITIVE_SUBMIT_EN.test(combined) || SENSITIVE_SUBMIT_CYRILLIC.test(combined))) {
-    const isDelete = foreign === "delete" || /(?:delete|remove|trash|purge|удал|стереть|видалити)/iu.test(combined);
-    const isPay = foreign === "payment" || /(?:buy|purchase|pay|checkout|order|transfer|wire|купить|заказать|оплат|оформить|перевести|купити|замовити|сплатити|оформити|переказати)/iu.test(combined);
+    const isDelete = foreign === "delete" || /(?:delete|remove|trash|purge|удал|стереть|очистить|видалити|стерти|вилучити|очистити)/iu.test(combined);
+    const isPay = foreign === "payment" || /(?:buy|purchase|pay|checkout|order|transfer|wire|купить|заказать|оплат|оформить|перевести|приобрести|купити|придбати|замовити|сплатити|оформити|переказати|перерахувати)/iu.test(combined);
     const requires = isDelete
       ? guardrails.alwaysConfirmDelete
       : isPay

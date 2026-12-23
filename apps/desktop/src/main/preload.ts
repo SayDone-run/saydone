@@ -10,6 +10,7 @@ import type { PhotoIndexProgress, PhotoSearchQuery } from "../shared/photoTypes"
 import type {
   AppSettings,
   OrbitState,
+  KeyOwner,
   ProviderId,
   SayDoneBridge,
   TargetHighlightPayload,
@@ -20,10 +21,11 @@ const api: SayDoneBridge = {
   getSettings: () => ipcRenderer.invoke("saydone:get-settings"),
   updateSettings: (patch: Partial<AppSettings>) =>
     ipcRenderer.invoke("saydone:update-settings", patch),
-  saveApiKey: (provider: ProviderId, apiKey: string) =>
+  saveApiKey: (provider: KeyOwner, apiKey: string) =>
     ipcRenderer.invoke("saydone:save-api-key", provider, apiKey),
-  clearApiKey: (provider: ProviderId) =>
+  clearApiKey: (provider: KeyOwner) =>
     ipcRenderer.invoke("saydone:clear-api-key", provider),
+  savedKeys: () => ipcRenderer.invoke("saydone:saved-keys"),
   clearBrowserData: () => ipcRenderer.invoke("saydone:clear-browser-data"),
   getPermissions: () => ipcRenderer.invoke("saydone:get-permissions"),
   requestPermission: (kind: "microphone" | "accessibility" | "screenRecording") =>

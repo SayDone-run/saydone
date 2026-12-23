@@ -130,6 +130,7 @@ const DEMO_SNAPSHOT: McpExtensionsSnapshot = {
     port: 3847,
     url: "http://127.0.0.1:3847/mcp",
     hasToken: true,
+    desktop: false,
     exposedTools: [
       "browser_open",
       "browser_snapshot",
@@ -151,6 +152,7 @@ const EMPTY_SNAPSHOT: McpExtensionsSnapshot = {
     port: 3847,
     url: "http://127.0.0.1:3847/mcp",
     hasToken: false,
+    desktop: false,
     exposedTools: [
       "browser_open",
       "browser_snapshot",
@@ -161,6 +163,31 @@ const EMPTY_SNAPSHOT: McpExtensionsSnapshot = {
     ],
   },
 };
+
+interface AiClient {
+  id: string;
+  label: string;
+  command: (url: string, token: string) => string;
+}
+
+/** Programs that run on this computer, so they reach SayDone without opening it to the internet. */
+const AI_CLIENTS: AiClient[] = [
+  {
+    id: "claude",
+    label: "Claude Code",
+    command: (url, token) => `claude mcp add --transport http --scope user saydone ${url} --header "Authorization: Bearer ${token}"`,
+  },
+  {
+    id: "grok",
+    label: "Grok Build",
+    command: (url, token) => `grok mcp add --transport http saydone ${url} --header "Authorization: Bearer ${token}"`,
+  },
+  {
+    id: "antigravity",
+    label: "Google Antigravity",
+    command: (url, token) => `agy mcp add --type http -H "Authorization: Bearer ${token}" saydone ${url}`,
+  },
+];
 
 export const ExtensionsPanel: React.FC<ExtensionsPanelProps> = ({ previewDemo }) => {
   const mcpApi = window.saydone?.mcp;
@@ -189,6 +216,7 @@ export const ExtensionsPanel: React.FC<ExtensionsPanelProps> = ({ previewDemo })
   const [feedback, setFeedback] = useState<string | null>(null);
 
   // Host MCP server token state
+  const [copiedClient, setCopiedClient] = useState<string | null>(null);
   const [hostToken, setHostToken] = useState<string | null>(null);
   const [copiedToken, setCopiedToken] = useState(false);
 
@@ -436,6 +464,23 @@ export const ExtensionsPanel: React.FC<ExtensionsPanelProps> = ({ previewDemo })
       ...prev,
       host: { ...prev.host, enabled, running: enabled },
     }));
+  };
+
+  const handleToggleDesktop = async (desktop: boolean) => {
+    if (mcpApi) {
+      const status = await mcpApi.setHostConfig({ desktop });
+      setSnapshot((prev) => ({ ...prev, host: status }));
+      return;
+    }
+    setSnapshot((prev) => ({ ...prev, host: { ...prev.host, desktop } }));
+  };
+
+  /** One command to paste: it holds the token, so it goes only to the clipboard. */
+  const handleCopyClient = async (client: AiClient) => {
+    const token = mcpApi ? (await mcpApi.getHostToken()).token : "sd_mcp_preview_local_token";
+    await navigator.clipboard.writeText(client.command(snapshot.host.url, token)).catch(() => undefined);
+    setCopiedClient(client.id);
+    setTimeout(() => setCopiedClient(null), 1800);
   };
 
   const handleCopyToken = async () => {
@@ -867,19 +912,45 @@ export const ExtensionsPanel: React.FC<ExtensionsPanelProps> = ({ previewDemo })
       </SurfaceCard>
 
       <SurfaceCard
-        title={<><Server size={16} strokeWidth={1.6} /> SayDone as MCP server</>}
+        title={<><Server size={16} strokeWidth={1.6} /> Let other AIs use this computer</>}
         meta={snapshot.host.running ? "Listening locally" : "Off by default"}
       >
         <div className="sd-row">
           <div className="sd-row-main">
-            <span className="sd-row-title">Expose safe browser tools locally</span>
-            <span className="sd-row-desc">127.0.0.1 only · Bearer token &amp; Confirm Guard enforced</span>
+            <span className="sd-row-title">Let them use SayDone's browser</span>
+            <span className="sd-row-desc">Only from this computer · sending, deleting and paying wait for your yes</span>
           </div>
           <ToggleSwitch
             checked={snapshot.host.enabled}
-            label="Expose safe browser tools locally"
+            label="Let them use SayDone's browser"
             onChange={() => void handleToggleHost(!snapshot.host.enabled)}
           />
+        </div>
+
+        <div className="sd-row">
+          <div className="sd-row-main">
+            <span className="sd-row-title">Let them see and use open programs</span>
+            <span className="sd-row-desc">They read what is in the window in front, click and type. Passwords stay hidden.</span>
+          </div>
+          <ToggleSwitch
+            checked={snapshot.host.desktop}
+            label="Let them see and use open programs"
+            onChange={() => void handleToggleDesktop(!snapshot.host.desktop)}
+          />
+        </div>
+
+        <div className="sd-row" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
+          <div className="sd-row-main">
+            <span className="sd-row-title">Connect an AI</span>
+            <span className="sd-row-desc">Copy the line, paste it into the terminal once. It holds your secret token: do not share it.</span>
+          </div>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            {AI_CLIENTS.map((c) => (
+              <PillButton key={c.id} size="sm" variant="secondary" onClick={() => void handleCopyClient(c)}>
+                {copiedClient === c.id ? "Copied" : c.label}
+              </PillButton>
+            ))}
+          </div>
         </div>
 
         <div className="sd-list">

@@ -146,7 +146,7 @@ export class McpClientManager extends EventEmitter {
           host: "127.0.0.1",
           port: 3847,
           url: "http://127.0.0.1:3847/mcp",
-          hasToken: false,
+          hasToken: false, desktop: false,
           exposedTools: [],
         };
     return {

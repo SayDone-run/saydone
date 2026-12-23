@@ -270,4 +270,31 @@ describe("SayDone as an MCP Server (local-only HTTP, Bearer token, Confirm Guard
       await host.stop();
     }
   }, 15_000);
+
+  it("shows the screen tools only after the person allows them, and does nothing while a question is open", async () => {
+    const dir = makeTempDir("sd-mcp-desk-");
+    const secretStore = new McpSecretStore(path.join(dir, "secrets.json"), makeFakeSafeStorage());
+    const engine = new NativeOsEngine({ guardrails: DEFAULT_GUARDRAILS });
+    let open = false;
+    const host = new SayDoneMcpHostServer({ configPath: path.join(dir, "host.json"), secretStore, engine, isQuestionOpen: () => open });
+    const status = await host.setConfig({ enabled: true, port: 0 });
+    const ask = async (method: string, params: unknown = {}) => {
+      const res = await fetch(status.url, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${host.ensureToken()}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      });
+      return res.text();
+    };
+    try {
+      expect(await ask("tools/list")).not.toContain("native_click");
+      expect(await ask("tools/call", { name: "native_click", arguments: { name: "OK" } })).toContain("not exposed");
+      expect((await host.setConfig({ desktop: true })).exposedTools).toContain("native_click");
+      expect(await ask("tools/list")).toContain("native_click");
+      open = true;
+      expect(await ask("tools/call", { name: "native_click", arguments: { name: "OK" } })).toContain("waiting for the person");
+    } finally {
+      await host.stop();
+    }
+  }, 15_000);
 });

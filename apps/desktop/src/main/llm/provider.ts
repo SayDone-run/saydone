@@ -345,6 +345,7 @@ const DEFAULT_ENDPOINTS: Record<ProviderId, string> = {
   "github-models": "https://models.inference.ai.azure.com/chat/completions",
   openai: "https://api.openai.com/v1/chat/completions",
   anthropic: "https://api.anthropic.com/v1/messages",
+  mistral: "https://api.mistral.ai/v1/chat/completions",
   xai: "https://api.grok.com/v1/chat/completions",
   custom: "http://127.0.0.1:8080/v1/chat/completions",
 };
@@ -659,7 +660,7 @@ export function buildProviderRequest(options: LlmRequestOptions): PreparedHttpRe
         "anthropic-version": "2023-06-01",
       },
       body: {
-        model: config.model || "claude-sonnet-4-20250514",
+        model: config.model || "claude-sonnet-5-6",
         max_tokens: 16_000,
         stream: true,
         system: systemPrompt,
