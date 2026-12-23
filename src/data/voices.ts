@@ -164,8 +164,8 @@ export const COSMIC_VOICES: CosmicVoice[] = [
     slug: "regulus",
     name: "Regulus",
     gender: "Male",
-    ageProfile: 46,
-    timbre: "Commanding, hard, resonant",
+    ageProfile: 40,
+    timbre: "Clear, firm, precise",
     role: "Alerts and urgent steps",
     audioSrc: "/audio/regulus-en.mp3",
     audioSrcRu: "/audio/regulus-ru.mp3",
@@ -216,7 +216,18 @@ export const TONE_MODES = [
   },
 ] as const;
 
-export type VoiceLang = "en" | "ru";
+/** Languages that have a recorded preview for every voice. English comes first and is the default. */
+export const VOICE_LANGS = [
+  { code: "en", name: "English" },
+  { code: "ru", name: "Русский · Russian" },
+] as const;
+
+export type VoiceLang = (typeof VOICE_LANGS)[number]["code"];
+
+/** The preview of a voice in a language. */
+export function voiceSample(voice: Pick<CosmicVoice, "slug">, lang: VoiceLang): string {
+  return `/audio/${voice.slug}-${lang}.mp3`;
+}
 
 export const VOICE_LANG_NOTE =
-  "Each preview goes from a normal voice to strong emotion and then to a quiet voice or whisper, in English and Russian. These are AI-generated voices of fictional people.";
+  "In English and Russian each preview goes from a normal voice to strong emotion and then to a quiet voice or whisper. In the other languages the voice says a short greeting. These are AI-generated voices of fictional people.";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { COSMIC_VOICES, type CosmicVoice, type VoiceLang } from "@/data/voices";
+import { COSMIC_VOICES, VOICE_LANGS, voiceSample, type CosmicVoice, type VoiceLang } from "@/data/voices";
 
 const WAVE = [0.35, 0.6, 0.85, 0.5, 0.95, 0.4, 0.7, 1, 0.55, 0.8, 0.3, 0.65, 0.9, 0.45, 0.75, 0.5, 0.85, 0.35, 0.6, 0.4];
 
@@ -39,7 +39,7 @@ function PauseGlyph() {
 
 export function VoicePills({ voices = COSMIC_VOICES, describe = true }: { voices?: CosmicVoice[]; describe?: boolean }) {
   const [playing, setPlaying] = useState<string | null>(null);
-  const [langs, setLangs] = useState<Record<string, VoiceLang>>({});
+  const [lang, setLang] = useState<VoiceLang>("en");
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => () => audioRef.current?.pause(), []);
@@ -52,7 +52,7 @@ export function VoicePills({ voices = COSMIC_VOICES, describe = true }: { voices
 
   function play(voice: CosmicVoice, lang: VoiceLang) {
     audioRef.current?.pause();
-    const audio = new Audio(lang === "ru" ? voice.audioSrcRu : voice.audioSrc);
+    const audio = new Audio(voiceSample(voice, lang));
     audioRef.current = audio;
     setPlaying(voice.slug);
     audio.onended = () => {
@@ -65,19 +65,33 @@ export function VoicePills({ voices = COSMIC_VOICES, describe = true }: { voices
 
   function toggle(voice: CosmicVoice) {
     if (playing === voice.slug) return stop();
-    play(voice, langs[voice.slug] ?? "en");
+    play(voice, lang);
   }
 
-  function setLang(voice: CosmicVoice, lang: VoiceLang) {
-    setLangs((s) => ({ ...s, [voice.slug]: lang }));
-    if (playing === voice.slug) play(voice, lang);
+  /** One choice for all voices: the voice that is speaking starts again in the new language. */
+  function chooseLang(next: VoiceLang) {
+    setLang(next);
+    const speaking = voices.find((v) => v.slug === playing);
+    if (speaking) play(speaking, next);
   }
+
+  const langName = VOICE_LANGS.find((l) => l.code === lang)?.name ?? "English";
 
   return (
+    <>
+      <label className="vlang">
+        <span>Preview language</span>
+        <select value={lang} onChange={(e) => chooseLang(e.target.value as VoiceLang)} aria-label="Language of the voice previews">
+          {VOICE_LANGS.map((l) => (
+            <option key={l.code} value={l.code}>
+              {l.name}
+            </option>
+          ))}
+        </select>
+      </label>
     <ul className="vpill-grid" aria-label="SayDone voice previews">
       {voices.map((voice) => {
         const isPlaying = playing === voice.slug;
-        const lang = langs[voice.slug] ?? "en";
         return (
           <li key={voice.slug} className={isPlaying ? "vpill playing" : "vpill"}>
             <VoiceOrb />
@@ -92,26 +106,12 @@ export function VoicePills({ voices = COSMIC_VOICES, describe = true }: { voices
               </div>
               {describe ? <p className="vpill-desc">Best for {voice.role.toLowerCase()}</p> : null}
             </div>
-            <div className={lang === "ru" ? "vpill-lang ru" : "vpill-lang"} role="group" aria-label={voice.name + " preview language"}>
-              {(["en", "ru"] as const).map((l) => (
-                <button
-                  key={l}
-                  type="button"
-                  aria-pressed={lang === l}
-                  aria-label={voice.name + (l === "en" ? " in English" : " in Russian")}
-                  className={lang === l ? "on" : undefined}
-                  onClick={() => setLang(voice, l)}
-                >
-                  {l.toUpperCase()}
-                </button>
-              ))}
-            </div>
             <button
               type="button"
               className="vpill-play"
               onClick={() => toggle(voice)}
               aria-pressed={isPlaying}
-              aria-label={(isPlaying ? "Pause " : "Play ") + voice.name + (lang === "ru" ? " Russian" : " English") + " sample"}
+              aria-label={(isPlaying ? "Pause " : "Play ") + voice.name + " sample in " + langName}
             >
               {isPlaying ? <PauseGlyph /> : <PlayGlyph />}
             </button>
@@ -119,5 +119,6 @@ export function VoicePills({ voices = COSMIC_VOICES, describe = true }: { voices
         );
       })}
     </ul>
+    </>
   );
 }

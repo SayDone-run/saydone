@@ -12,7 +12,7 @@ import { TierGlassBand } from "@/components/GlassArtSection";
 import { SITE } from "@/data/site";
 import { Soon } from "@/components/Soon";
 import { VoicePills } from "@/components/VoicePills";
-import { COSMIC_VOICES } from "@/data/voices";
+import { COSMIC_VOICES, VOICE_LANGS } from "@/data/voices";
 import { AppleIcon, GitHubIcon, ShieldIcon, WindowsIcon } from "@/components/Icons";
 
 export default function HomePage() {
@@ -220,7 +220,7 @@ export default function HomePage() {
 
       <section className="home-voices" aria-labelledby="home-voices-title">
         <div className="wrap">
-          <span className="eyebrow">New voices in English and Russian</span>
+          <span className="eyebrow">New voices in {VOICE_LANGS.length} languages</span>
           <h2 id="home-voices-title" className="section-h2">Two of our 18 voices. Tap to listen.</h2>
           <VoicePills describe={false} voices={COSMIC_VOICES.filter((v) => v.slug === "mira" || v.slug === "sirius")} />
           <div className="home-voices-cta">

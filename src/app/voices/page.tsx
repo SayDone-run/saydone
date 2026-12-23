@@ -4,11 +4,12 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { VoiceGallery } from "@/components/VoiceGallery";
 import { SITE } from "@/data/site";
+import { VOICE_LANGS } from "@/data/voices";
 
 export const metadata: Metadata = {
   title: "18 AI Voices with Emotion & Whisper",
   description:
-    "Listen to 18 AI-generated SayDone voices in English and Russian: Mira, Stella, Kira, Aurora, Elara, Selena, Diana, Carina, Leo, Max, Rigel, Orpheus, Sirius, Altair, Draco, Regulus, Antares and Perseus. Each one speaks normally, with emotion and in a whisper.",
+    `Listen to 18 AI-generated SayDone voices in ${VOICE_LANGS.length} languages: Mira, Stella, Kira, Aurora, Elara, Selena, Diana, Carina, Leo, Max, Rigel, Orpheus, Sirius, Altair, Draco, Regulus, Antares and Perseus. In English and Russian each one speaks normally, with emotion and in a whisper.`,
   alternates: { canonical: `${SITE.url}/voices` },
 };
 
@@ -19,7 +20,7 @@ export default function VoicesPage() {
 
       <section className="page-hero">
         <div className="wrap">
-          <span className="eyebrow">18 voices · English and Russian</span>
+          <span className="eyebrow">18 voices · {VOICE_LANGS.length} languages</span>
           <h1 className="page-title">Voices engineered from scratch.</h1>
           <p className="page-lead">
             Eight women and ten men, from a cheeky girl to a trailer bass. Every

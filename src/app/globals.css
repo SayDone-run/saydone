@@ -2370,6 +2370,13 @@ a.slab:hover {
 .vpill-play{flex:0 0 48px;width:48px;height:48px;border-radius:999px;border:0;background:#F5F6F8;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .14s ease}
 .vpill-play:hover{transform:scale(1.04)}
 .vpill-play:focus-visible,.vpill-lang button:focus-visible{outline:2px solid #F5F6F8;outline-offset:2px}
+/* One language choice for every voice preview. */
+.vlang{display:flex;align-items:center;gap:12px;margin:0 0 20px;color:#9297A1;font-size:14px}
+.vlang select{appearance:none;-webkit-appearance:none;min-width:220px;max-width:100%;height:44px;padding:0 44px 0 18px;border:0;border-radius:999px;color:#F5F6F8;font:inherit;font-size:15px;cursor:pointer;background:rgba(190,196,210,.12) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%23F5F6F8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 18px center}
+.vlang select:hover{background-color:rgba(190,196,210,.2)}
+.vlang select:focus-visible{outline:2px solid #F5F6F8;outline-offset:2px}
+.vlang option{color:#0A0B0E;background:#F5F6F8}
+@media (max-width:480px){.vlang{flex-direction:column;align-items:stretch;gap:8px}.vlang select{width:100%}}
 .home-voices{padding:72px 0 8px}
 @media (max-width:900px){.vpill-grid{grid-template-columns:1fr}}
 /* On wide screens the light fades out before the edge of the list. */
