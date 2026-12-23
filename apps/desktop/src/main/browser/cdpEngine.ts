@@ -1,4 +1,5 @@
 import { attachFiles, downloadFile, type PageLink, type SavedFile } from "./pageFiles";
+import { HUMAN_CHECK_FACTS_JS, HUMAN_CHECK_SELECTOR, findHumanCheck, type HumanCheckFacts } from "./humanCheck";
 import { SEARCH_PATTERN, type ClickTargetMeta } from "../os/knownSafe";
 import { isForeignSecretField } from "../os/riskWords";
 import { spawn, type ChildProcess } from "node:child_process";
@@ -1444,6 +1445,15 @@ export class CdpBrowserEngine {
     const cx = el.viewportBbox.x + el.viewportBbox.width / 2;
     const cy = el.viewportBbox.y + el.viewportBbox.height / 2;
 
+    // A check that the visitor is a human is for the person, never for SayDone.
+    const onCheck = await this.evaluate<boolean>(
+      `(() => { const e = document.elementFromPoint(${cx}, ${cy}); return Boolean(e && e.closest(${JSON.stringify(HUMAN_CHECK_SELECTOR)})); })()`,
+    ).catch(() => false);
+    if (onCheck) {
+      await this.finishTracking();
+      throw new Error("This is a check that the visitor is a human. SayDone does not pass such checks: ask the user to do it themselves and then say \"continue\".");
+    }
+
     await this.send("Input.dispatchMouseEvent", {
       type: "mouseMoved",
       x: cx,
@@ -1676,6 +1686,15 @@ export class CdpBrowserEngine {
       scrollY: result.scrollY,
       scrollHeight: result.scrollHeight,
     };
+  }
+
+  /** Names a check that the visitor is a human on the open page, or null. Never throws. */
+  public async humanCheck(): Promise<string | null> {
+    try {
+      return findHumanCheck(await this.evaluate<HumanCheckFacts>(HUMAN_CHECK_FACTS_JS));
+    } catch {
+      return null;
+    }
   }
 
   public async readPage(): Promise<{

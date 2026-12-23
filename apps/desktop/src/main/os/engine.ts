@@ -1,4 +1,5 @@
 import type { SavedFile } from "../browser/pageFiles";
+import { humanCheckNote } from "../browser/humanCheck";
 import { answerFileWindow } from "./fileDialog";
 import { evaluateClickRisk, evaluateEnterRisk, hotkeyNeedsConfirm, isActionUrl } from "./knownSafe";
 import { execFile, spawn } from "node:child_process";
@@ -1907,11 +1908,17 @@ export class NativeOsEngine {
 
     if (tool.startsWith("browser_") && tool !== "browser_group_tabs" && tool !== "browser_list_tabs") {
       const browser = (this.browserEngine ??= new CdpBrowserEngine());
+      // Whatever shows the page to the AI also says when the page asks to confirm a human.
+      const seen = async <T extends object>(shown: Promise<T>): Promise<T> => {
+        const result = await shown;
+        const check = await browser.humanCheck();
+        return check ? { ...result, humanCheck: humanCheckNote(check) } : result;
+      };
       if (tool === "browser_navigate") {
-        return browser.navigate(String(input.payload.url ?? ""));
+        return seen(browser.navigate(String(input.payload.url ?? "")));
       }
       if (tool === "browser_snapshot") {
-        return browser.snapshot();
+        return seen(browser.snapshot());
       }
       if (tool === "browser_click") {
         const target =
@@ -1932,7 +1939,7 @@ export class NativeOsEngine {
         );
       }
       if (tool === "browser_form_read") {
-        return browser.readForm();
+        return seen(browser.readForm());
       }
       if (tool === "browser_form_fill") {
         const entries = Array.isArray(input.payload.fields) ? input.payload.fields : [];
@@ -1963,7 +1970,7 @@ export class NativeOsEngine {
         return browser.saveImage(input.payload.target === undefined ? undefined : String(input.payload.target), downloadsFolder());
       }
       if (tool === "browser_read_page") {
-        return browser.readPage();
+        return seen(browser.readPage());
       }
     }
 
