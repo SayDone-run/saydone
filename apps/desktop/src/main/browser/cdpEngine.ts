@@ -1010,6 +1010,27 @@ export class CdpBrowserEngine {
     });
   }
 
+  /**
+   * The person asked for a page, so the browser comes in front of whatever window was there.
+   * Windows may refuse a plain request from a program in the background; taking the window
+   * down and up again is honoured, so that is done only when the plain request did not work.
+   */
+  private async comeForward(): Promise<void> {
+    await this.send("Page.bringToFront").catch(() => undefined);
+    if (process.platform !== "win32" || this.headless) return;
+    try {
+      if (await this.evaluate<boolean>("document.hasFocus()")) return;
+      const win = await this.send<{ windowId: number; bounds?: { windowState?: string } }>("Browser.getWindowForTarget", {});
+      const was = win.bounds?.windowState === "maximized" || win.bounds?.windowState === "fullscreen" ? win.bounds.windowState : "normal";
+      await this.send("Browser.setWindowBounds", { windowId: win.windowId, bounds: { windowState: "minimized" } });
+      await sleep(150);
+      await this.send("Browser.setWindowBounds", { windowId: win.windowId, bounds: { windowState: was } });
+      await sleep(150);
+    } catch {
+      // The page is still opened; it may only stay behind another window.
+    }
+  }
+
   private async evaluate<T>(expression: string): Promise<T> {
     const res = await this.send<{
       result?: { value?: T };
@@ -1106,8 +1127,7 @@ export class CdpBrowserEngine {
 
     await this.connectOrLaunch();
     this.lastSnapshot = [];
-    // The person asked for a page, so the browser comes in front of whatever window was there.
-    await this.send("Page.bringToFront").catch(() => undefined);
+    await this.comeForward();
     const loaded = this.waitForEvent("Page.loadEventFired", 15000).catch(() => ({}));
     await this.send("Page.navigate", { url: normalized });
     await loaded;
