@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Runs the installed app like a person would, records the screen and checks every result on disk.
 // Usage: node scripts/full-check.mjs <path-to-installed-SayDone> <output-folder>
-// Needs Ollama on this computer with the model named in SAYDONE_CHECK_MODEL, and ffmpeg.
+// Needs ffmpeg and a local AI on this computer: Ollama with the model named in SAYDONE_CHECK_MODEL,
+// or another one named in SAYDONE_CHECK_PROVIDER (lmstudio, qvac) at SAYDONE_CHECK_URL.
+// A cloud AI works too: name it in SAYDONE_CHECK_PROVIDER (gemini) and give its key in SAYDONE_CHECK_KEY.
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
@@ -11,7 +13,10 @@ import path from "node:path";
 
 const require = createRequire(import.meta.url);
 const [exe, outDir] = process.argv.slice(2).map((p) => path.resolve(p));
-const model = process.env.SAYDONE_CHECK_MODEL ?? "granite4:tiny-h";
+const provider = process.env.SAYDONE_CHECK_PROVIDER ?? "ollama";
+const model = process.env.SAYDONE_CHECK_MODEL ?? ({ qvac: "saydone", gemini: "gemini-3.1-flash-lite" }[provider] ?? "granite4:tiny-h");
+const baseUrl = process.env.SAYDONE_CHECK_URL ?? { ollama: "http://127.0.0.1:11434", lmstudio: "http://127.0.0.1:1234/v1", qvac: "http://127.0.0.1:11435/v1", gemini: "https://generativelanguage.googleapis.com/v1beta/openai" }[provider];
+const key = process.env.SAYDONE_CHECK_KEY;
 const win = process.platform === "win32";
 const port = 19222;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -88,7 +93,7 @@ let health;
 for (let i = 0; i < 60 && !health; i++) health = await call("/health").catch(() => sleep(1000));
 if (!health) throw new Error("The installed app did not start");
 
-const report = { system: `${os.type()} ${os.release()}`, version: health.version, model, steps: [] };
+const report = { system: `${os.type()} ${os.release()}`, version: health.version, provider, model, steps: [] };
 const save = () => fs.writeFileSync(path.join(outDir, "report.json"), JSON.stringify(report, null, 2));
 async function step(part, title, run) {
   const s = { part, title, from: clock(), ok: false, note: "" };
@@ -109,7 +114,8 @@ const must = (ok, why) => {
 };
 
 await step("start", "Программа запустилась", () => `версия ${health.version}`);
-await call("/settings", { provider: { provider: "ollama", baseUrl: "http://127.0.0.1:11434", model, hasStoredKey: false } });
+if (key) await call("/save-key", { provider, apiKey: key });
+await call("/settings", { provider: { provider, baseUrl, model, hasStoredKey: Boolean(key) } });
 await call("/memory/add", { category: "preference", title: "Work folder", content: `My folder is ${dir} . Always use full paths inside it for my files.`, userApproved: true });
 
 /** Says a command, then answers every question from the approval card the same way. */
@@ -388,7 +394,8 @@ await step("voice", "Большой документ (45 000 знаков)", asy
   return r;
 });
 if (win) {
-  for (const program of [exe, execFileSync("where", ["ollama"]).toString().split(/\r?\n/)[0]])
+  // The app and the program that runs the local AI lose the internet
+  for (const program of [exe, execFileSync("where", [provider === "ollama" ? "ollama" : "node"]).toString().split(/\r?\n/)[0]])
     execFileSync("netsh", ["advfirewall", "firewall", "add", "rule", "name=SayDoneOffline", "dir=out", "action=block", "remoteip=1.0.0.0-126.255.255.255,128.0.0.0-223.255.255.255", `program=${program}`]);
 }
 await step("voice", win ? "Интернет отключён: создать файл" : "Ещё одна команда: создать файл", async (s) => {

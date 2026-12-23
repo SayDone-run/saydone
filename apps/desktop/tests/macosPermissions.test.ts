@@ -47,3 +47,15 @@ describe("macOS permission state mapping", () => {
     });
   });
 });
+
+describe("an answer that only pretends to act", () => {
+  it("is caught when it shows steps or files as text and no tool ran", async () => {
+    const { onlyPretendsToAct } = await import("../src/main/ipc/bridge");
+    const faked = 'Файл offline.txt создан.\n(Steps: fs_create_document {"path":"/home/a/offline.txt"})';
+    expect(onlyPretendsToAct(faked, 0)).toBe(true);
+    expect(onlyPretendsToAct("Готово.\n(Files: /home/a/plan.docx)", 0)).toBe(true);
+    // The same words after a tool really ran, and an ordinary answer, are fine.
+    expect(onlyPretendsToAct(faked, 1)).toBe(false);
+    expect(onlyPretendsToAct("18% от 2450 — это 441. Прибавив 99, получаем 540.", 0)).toBe(false);
+  });
+});
