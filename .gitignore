@@ -5,3 +5,6 @@ out
 .DS_Store
 *.log
 verify-*.png
+
+# TypeScript build cache
+*.tsbuildinfo
