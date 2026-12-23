@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Northlight Barbers · Book online</title>
+<style>
+  body { margin: 0; font: 17px/1.5 "Segoe UI", system-ui, sans-serif; background: #f4f1ec; color: #1d1b19; }
+  header { background: #1d1b19; color: #f4f1ec; padding: 22px 48px; font-size: 22px; letter-spacing: .04em; }
+  header small { opacity: .6; margin-left: 14px; font-size: 14px; letter-spacing: 0; }
+  main { max-width: 620px; margin: 44px auto; background: #fff; border-radius: 14px; padding: 36px 44px; box-shadow: 0 8px 30px rgba(0,0,0,.08); }
+  h1 { margin: 0 0 6px; font-size: 30px; }
+  p.note { margin: 0 0 26px; color: #77706a; }
+  label { display: block; margin: 16px 0 6px; font-weight: 600; }
+  input, select { width: 100%; box-sizing: border-box; font: inherit; padding: 11px 13px; border: 1px solid #cfc8c0; border-radius: 9px; background: #fff; }
+  button { margin-top: 28px; width: 100%; font: 600 18px "Segoe UI", sans-serif; padding: 14px; border: 0; border-radius: 10px; background: #b4532a; color: #fff; cursor: pointer; }
+  .ok { text-align: center; padding: 30px 0; font-size: 24px; }
+</style>
+</head>
+<body>
+<header>NORTHLIGHT BARBERS <small>Practice page for the SayDone film. Not a real shop.</small></header>
+<main>
+  <h1>Book online</h1>
+  <p class="note">200 Broadway, New York · Mon–Sat 9:00–19:00</p>
+  <form method="post" action="/booked">
+    <label for="name">Your name</label><input id="name" name="name" autocomplete="off">
+    <label for="service">Service</label>
+    <select id="service" name="service"><option>Haircut</option><option>Beard trim</option><option>Haircut and beard</option></select>
+    <label for="day">Day</label><input id="day" name="day" placeholder="For example: Friday" autocomplete="off">
+    <label for="time">Time</label><input id="time" name="time" placeholder="For example: 15:00" autocomplete="off">
+    <button type="submit">Book appointment</button>
+  </form>
+</main>
+</body>
+</html>
