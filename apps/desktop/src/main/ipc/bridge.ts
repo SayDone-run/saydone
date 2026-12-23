@@ -777,7 +777,11 @@ export class DesktopIpcBridge {
   private async answerOrCommand(words: string, confirmId: string | null): Promise<VoiceSessionSnapshot> {
     const pending = this.pipeline.getSnapshot().pendingConfirm;
     if (!pending) return this.handleCommand(words);
-    const answer = parseSpokenConfirm(words, pending.action.risk === "critical");
+    const answer = parseSpokenConfirm(
+      words,
+      pending.action.risk === "critical",
+      pending.action.tool === "message_send" ? [pending.action.payload.who, pending.action.payload.chat].map((n) => String(n ?? "")) : [],
+    );
     if (answer === "yes" && pending.id === confirmId) return this.resolveConfirm(pending.id, true);
     const more = words.trim().split(/\s+/).length > 2;
     // "No, write that we meet at six": the old message is dropped and a new one is made and asked about again.
