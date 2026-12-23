@@ -60,6 +60,8 @@ jobs:
           # LibreOffice opens without its first-run windows
           $office = "$env:APPDATA\LibreOffice\4\user"; New-Item -ItemType Directory -Force $office | Out-Null
           Copy-Item apps/desktop/scripts/libreoffice-quiet.xcu "$office\registrymodifications.xcu"
+          Get-Process SystemProperties* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { "window: $($_.ProcessName) | $($_.MainWindowTitle)" }
           node apps/desktop/scripts/film/take.mjs
           $out = "$env:RUNNER_TEMP\out"
           ffmpeg -y -loglevel error -i "$out\raw.mkv" -c:v libx264 -preset medium -crf 24 -pix_fmt yuv420p -movflags +faststart "$out\take.mp4"

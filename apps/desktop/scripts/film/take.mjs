@@ -92,7 +92,10 @@ async function say(name, text, { answer = true, after = 3000 } = {}) {
       const { id, action } = session.pendingConfirm;
       s.asked.push({ at: clock(), what: action?.summary ?? action?.title ?? "?" });
       await sleep(3500);
-      session = await call("/resolve-confirm", { id, approved: answer });
+      const what = s.asked[s.asked.length - 1].what;
+      const yes = typeof answer === "function" ? answer(what) : answer;
+      s.asked[s.asked.length - 1].answered = yes;
+      session = await call("/resolve-confirm", { id, approved: yes });
     }
     s.reply = String(session.assistantReply ?? "").slice(0, 700);
   } catch (e) {
@@ -107,13 +110,26 @@ async function say(name, text, { answer = true, after = 3000 } = {}) {
 const only = process.env.FILM_SCENES?.split(",").filter(Boolean);
 const scene = (name, ...rest) => (!only || only.includes(name) ? say(name, ...rest) : null);
 await sleep(1500);
-await scene("barbers", "Find a barbershop near 200 Broadway, New York", { after: 4000 });
-await scene("route", "Show me the route to the first one from Times Square", { after: 5000 });
-await scene("book", `Open ${shop} and book a haircut for Anna Berg on Friday at 15:00`, { after: 4000 });
-await scene("compare", "Search Google Shopping for AirPods Pro 2 and tell me the three cheapest offers", { after: 4000 });
-await scene("hotels", "Find hotels in Rome for this weekend on Google Hotels and tell me three good ones with prices", { after: 4000 });
-await scene("invoice", "Create a Word invoice Invoice.docx for Anna Berg: 3 hours of design at 40 euros, with the total, and open it", { after: 6000 });
-await scene("delete", "Delete the file Invoice.docx", { answer: false, after: 3000 });
+// In a draft take nothing final is ever sent: a search may go, a booking or a sign-up may not.
+const FINAL = /book|appointment|reserv|sign[ -]?up|regist|create (an |your )?account|join|checkout|pay|order|purchase|confirm/i;
+const careful = (what) => !FINAL.test(what);
+const mail = "saydonerun@gmail.com";
+
+await scene("barbers", "Find a barbershop near 200 Broadway, New York", { after: 3000 });
+await scene("book", "Open the website of the first one and go to its online booking. Choose a haircut on Friday at 15:00 if it lets you, and stop before the final confirmation.", { answer: careful, after: 4000 });
+await scene("tires", "Find a tire shop in New York that is open now", { after: 3000 });
+await scene("route", "Show me the route to the first one from Times Square", { after: 4000 });
+await scene("signup", `Open https://www.openstreetmap.org/user/new and fill in the sign-up form: email ${mail}, display name SayDone. I will type the password myself. Do not press the sign-up button.`, { answer: careful, after: 5000 });
+await scene("receipt", "Write a loan receipt in Word, Receipt.docx: Mark Ozols borrowed 2,000 euros from Anna Berg on 23 December 2026 and will return it by 1 March 2027, with places for both signatures. Open it.", { after: 5000 });
+await scene("pdf", "Make a PDF from Receipt.docx and open the PDF", { after: 5000 });
+await scene("table", "Make an Excel table Expenses.xlsx of my monthly expenses: rent 900, food 420, transport 85, internet 30, with a total row, and open it", { after: 5000 });
+await scene("hotels", "Find hotels in Rome for this weekend and tell me three good ones with prices", { after: 4000 });
+await scene("delete", "Delete the file Receipt.docx", { answer: false, after: 3000 });
+
+// Scouting, not for the film: which real sign-up pages open without a human check from this machine.
+for (const [name, url] of [["archive", "https://archive.org/account/signup"], ["todoist", "https://app.todoist.com/auth/signup"], ["unsplash", "https://unsplash.com/join"], ["hn", "https://news.ycombinator.com/login"]]) {
+  await scene("scout-" + name, `Open ${url} . Tell me which fields its sign-up form has and whether the page asks to confirm that I am a human. Do not type, click or submit anything.`, { answer: false, after: 2500 });
+}
 log.booked = booked;
 log.hits = hits;
 save();
