@@ -73,6 +73,8 @@ const hidden = () => fs.readdirSync(folder).filter((x) => x.startsWith(".") && x
 const down = (target, name, data, more = {}) => async () => {
   const r = await run("browser_download", { targets: [target], folder });
   const f = r.output?.saved?.[0];
+  // The browser may hold the hidden waiting folder a moment longer; the app removes it again shortly after.
+  for (let i = 0; i < 100 && hidden().length; i++) await new Promise((s) => setTimeout(s, 100));
   return [r.status === "executed" && path.basename(f.path) === name && sha(fs.readFileSync(f.path)) === sha(data) && (!more.note || f.note) && !hidden().length, r.error ?? { ...f, hidden: hidden() }];
 };
 const up = (payload, where, data) => async () => {

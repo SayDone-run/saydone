@@ -84,6 +84,19 @@ function sweep(temp: string): void {
   for (const later of [1500, 6000, 20_000]) setTimeout(remove, later).unref();
 }
 
+/** A waiting folder that outlived its download (the app was closed too early) goes at the next one. */
+function sweepOld(folder: string): void {
+  try {
+    for (const name of fs.readdirSync(folder)) {
+      if (!/^\.saydone-[A-Za-z0-9]{6}$/.test(name)) continue;
+      const old = path.join(folder, name);
+      if (Date.now() - fs.statSync(old).mtimeMs > 10 * 60_000) fs.rmSync(old, { recursive: true, force: true });
+    }
+  } catch {
+    // Not ours to insist on.
+  }
+}
+
 function keep(from: string, folder: string, name: string): SavedFile {
   const ext = path.extname(name);
   for (let i = 1; i < 500; i++) {
@@ -142,6 +155,7 @@ export async function downloadFile(
   const { signal } = options;
   fs.mkdirSync(folder, { recursive: true });
   // Next to the final place, so that moving it there keeps the system's own marks on the file.
+  sweepOld(folder);
   const temp = fs.mkdtempSync(path.join(folder, ".saydone-"));
   let started: { guid: string; name: string; url: string } | null = null;
   const answers = new Map<string, Record<string, string>>();
