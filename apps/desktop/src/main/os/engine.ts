@@ -982,19 +982,43 @@ export class NativeOsEngine {
     }
   }
 
-  /** The person's own click on "Yes" leaves SayDone in front: an approved action goes back to its program. */
+  /**
+   * SayDone's own panel is often in front: the person typed a command into it or clicked "Yes".
+   * The AI may never use that panel, but it may leave it: for the program the step names, or else
+   * for the program the person used last. Every check that follows is made on that program.
+   */
   private async leaveOwnWindow(
     active: NativeWindowInfo | null,
     options?: { approvedByUser?: boolean; signal?: AbortSignal },
+    expectedWindow?: string,
   ): Promise<NativeWindowInfo | null> {
     if (active?.pid !== process.pid) {
       this.lastOtherWindow = active;
       return active;
     }
-    if (!options?.approvedByUser || !this.lastOtherWindow) return active;
-    await this.nativeUiAdapter.focusWindow(this.lastOtherWindow.title || this.lastOtherWindow.appName, options.signal);
+    const named = expectedWindow?.trim();
+    const target = named || this.lastOtherWindow?.title || this.lastOtherWindow?.appName;
+    if (!target) return active;
+    const moved = await this.nativeUiAdapter.focusWindow(target, options?.signal).catch(() => null);
+    if (!moved && named) return active;
     await new Promise((resolve) => setTimeout(resolve, 150));
-    return this.nativeUiAdapter.getActiveWindow(options.signal);
+    const now = await this.nativeUiAdapter.getActiveWindow(options?.signal);
+    if (now && now.pid !== process.pid) this.lastOtherWindow = now;
+    return now;
+  }
+
+  /** Says which other windows are open, so that the AI can name the one it means. */
+  private async ownWindowInFront(signal?: AbortSignal): Promise<Error> {
+    const others = (await this.nativeUiAdapter.listWindows(signal).catch(() => []))
+      .filter((w) => w.pid !== process.pid && (w.title || w.appName))
+      .slice(0, 12)
+      .map((w) => `"${w.title || w.appName}"`);
+    return new Error(
+      "Blocked: SayDone's own window is in front, and only the person may use it. " +
+        (others.length
+          ? `Name the program this step is for in expectedWindow and SayDone will go to it. Open windows: ${others.join(", ")}.`
+          : "Bring the other program to the front first."),
+    );
   }
 
   private async ensureSafeActiveNativeWindow(
@@ -1009,7 +1033,7 @@ export class NativeOsEngine {
       );
     }
 
-    const active = await this.leaveOwnWindow(await this.nativeUiAdapter.getActiveWindow(options?.signal), options);
+    const active = await this.leaveOwnWindow(await this.nativeUiAdapter.getActiveWindow(options?.signal), options, expectedWindow);
     const sens = checkSensitiveSurface(
       active
         ? {
@@ -1027,7 +1051,7 @@ export class NativeOsEngine {
 
     // No AI may press the buttons that ask the person for permission, or change SayDone's own settings.
     if (active.pid === process.pid) {
-      throw new Error("Blocked: SayDone's own window is in front, and only the person may use it. Bring the other program to the front first.");
+      throw await this.ownWindowInFront(options?.signal);
     }
 
     if (active.isElevated) {
@@ -1815,7 +1839,13 @@ export class NativeOsEngine {
         return { activeApp: stdout.trim(), backend: "windows-win32" };
       }
       const { stdout } = await this.runCmd("xdotool", ["getactivewindow", "getwindowname"]);
-      return { activeApp: stdout.trim(), backend: "linux-xdotool" };
+      // With SayDone's own panel in front, the windows the person works in are the useful answer.
+      const all = await this.nativeUiAdapter.listWindows(options?.signal).catch(() => []);
+      const own = all.some((w) => w.pid === process.pid && w.title === stdout.trim());
+      const others = all.filter((w) => w.pid !== process.pid && w.title).map((w) => w.title).slice(0, 12);
+      return own
+        ? { activeApp: stdout.trim(), ownPanelInFront: true, lastUsed: this.lastOtherWindow?.title ?? null, otherWindows: others, backend: "linux-xdotool" }
+        : { activeApp: stdout.trim(), otherWindows: others.filter((t) => t !== stdout.trim()), backend: "linux-xdotool" };
     }
 
     if (tool === "clipboard_read") {
@@ -1911,7 +1941,8 @@ export class NativeOsEngine {
       // Whatever shows the page to the AI also says when the page asks to confirm a human.
       const seen = async <T extends object>(shown: Promise<T>): Promise<T> => {
         const result = await shown;
-        const check = await browser.humanCheck();
+        // The page was read already: a failed look for a human check must not lose that.
+        const check = await Promise.resolve().then(() => browser.humanCheck()).catch(() => null);
         return check ? { ...result, humanCheck: humanCheckNote(check) } : result;
       };
       if (tool === "browser_navigate") {
@@ -2016,8 +2047,8 @@ export class NativeOsEngine {
 
     if (tool === "screen_vision_click" || tool === "screen_vision_type") {
       const front = await this.nativeUiAdapter.getActiveWindow(options?.signal).catch(() => null);
-      if ((await this.leaveOwnWindow(front, options))?.pid === process.pid) {
-        throw new Error("Blocked: SayDone's own window is in front, and only the person may use it. Bring the other program to the front first.");
+      if ((await this.leaveOwnWindow(front, options, expectedWindow))?.pid === process.pid) {
+        throw await this.ownWindowInFront(options?.signal);
       }
       const target = String(
         input.payload.target ?? input.payload.prompt ?? input.target ?? "",
