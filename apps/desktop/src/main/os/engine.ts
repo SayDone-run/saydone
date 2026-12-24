@@ -1,7 +1,7 @@
 import type { SavedFile } from "../browser/pageFiles";
 import { humanCheckNote } from "../browser/humanCheck";
 import { answerFileWindow } from "./fileDialog";
-import { evaluateClickRisk, evaluateEnterRisk, hotkeyNeedsConfirm, isActionUrl } from "./knownSafe";
+import { evaluateClickRisk, evaluateEnterRisk, hotkeyNeedsConfirm, isActionUrl, isTextField, textPressesKeys } from "./knownSafe";
 import { execFile, spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import { readFileSync, statSync } from "node:fs";
@@ -590,6 +590,23 @@ export class NativeOsEngine {
         evaluation: { requiresConfirm: true, hardBlocked: false, risk: "high", category: "unknown", reason },
       };
     }
+    // Typing starts with a click on the target. A button, link or tick box would be pressed by it
+    // with none of the questions a click gets, so text goes into text fields only.
+    if (browserTool === "browser_type" && this.browserEngine) {
+      const spot = input.payload.target ?? input.payload.selector ?? input.payload.id;
+      if (typeof spot === "number" || (typeof spot === "string" && spot.trim() !== "")) {
+        const field = await this.browserEngine.inspectTarget(spot).catch(() => null);
+        if (field?.found && !field.isPassword && !isTextField(field)) {
+          return {
+            status: "blocked",
+            tier: "tier4_confirm_guard",
+            error: `"${field.label || String(spot)}" is not a text field. browser_type writes only into text fields; to press a button or a link use browser_click.`,
+            evaluation,
+          };
+        }
+      }
+    }
+
     const pressesEnter = browserTool === "browser_type" && Boolean(input.payload.pressEnter);
     if ((browserTool === "browser_click" || pressesEnter) && this.browserEngine) {
       const rawTarget =
@@ -1621,8 +1638,8 @@ export class NativeOsEngine {
         }
       }
 
-      // A typed line break is an Enter key press in other programs.
-      if (pressEnter || /[\r\n]/.test(text)) {
+      // A typed line break is an Enter key press in other programs; Tab and a lone space press buttons too.
+      if (pressEnter || textPressesKeys(text)) {
         const targetEval = evaluateEnterRisk(matchedEl?.name || name, this.guardrails);
         if (targetEval?.requiresConfirm && !options?.approvedByUser) {
           return {
@@ -2070,7 +2087,7 @@ export class NativeOsEngine {
 
       const labelForRisk = analysis.targetLabel || target;
       const isPassword = isPasswordFieldDescriptor({ label: labelForRisk }) || isPasswordFieldDescriptor({ label: target });
-      const sendsEnter = Boolean(input.payload.pressEnter) || /[\r\n]/.test(String(input.payload.text ?? ""));
+      const sendsEnter = Boolean(input.payload.pressEnter) || textPressesKeys(String(input.payload.text ?? ""));
       const visionMeta = { label: labelForRisk, texts: [target], isPassword };
       const targetEval =
         tool === "screen_vision_click"

@@ -77,11 +77,39 @@ export interface MathCalcResult {
   error?: string;
 }
 
+/**
+ * A number as people write it: "1 234,56", "1,234.56", "1.234,56", "12,5". The last of two different
+ * marks is the decimal one. "1,234" alone can be read two ways, and a guess a thousand times off is
+ * worse than a question, so it is refused.
+ */
+export function plainNumber(raw: string, name = "number"): string {
+  const t = raw.replace(/[\s\u00a0\u2009\u202f'’]/g, "").replace(/\u2212/g, "-");
+  const commas = (t.match(/,/g) ?? []).length;
+  const dots = (t.match(/\./g) ?? []).length;
+  if (commas === 0 && dots <= 1) return t;
+  if (commas > 0 && dots > 0) {
+    const decimal = t.lastIndexOf(",") > t.lastIndexOf(".") ? "," : ".";
+    const other = decimal === "," ? /\./g : /,/g;
+    return t.replace(other, "").replace(",", ".");
+  }
+  const mark = commas > 0 ? "," : ".";
+  const parts = t.split(mark);
+  if (parts.length > 2) {
+    if (parts.slice(1).every((p) => /^\d{3}$/.test(p))) return parts.join("");
+    throw new Error(`Invalid number for ${name}: ${raw}`);
+  }
+  // One comma: "1234,56" and "12,5" are decimals; "1,234" may be either.
+  if (/^\d{3}$/.test(parts[1]) && /^-?\d{1,3}$/.test(parts[0]) && parts[0].replace("-", "") !== "0") {
+    throw new Error(`Ambiguous number for ${name}: "${raw}" can mean ${parts.join("")} or ${parts.join(".")}. Write it without the comma or with a point.`);
+  }
+  return parts.join(".");
+}
+
 function toDec(v: number | string | undefined, name: string): Decimal {
   if (v === undefined || v === null || v === "") {
     throw new Error(`Missing numeric parameter: ${name}`);
   }
-  const s = typeof v === "string" ? v.replace(/,/g, "").trim() : String(v);
+  const s = typeof v === "string" ? plainNumber(v, name) : String(v);
   try {
     const d = new Decimal(s);
     if (!d.isFinite()) throw new Error("Non-finite");
@@ -943,9 +971,12 @@ export function runDeterministicMath(req: MathCalcRequest): MathCalcResult {
             ],
           };
         }
-        const target = new Date(start.getTime());
-        if (typeof req.addYears === "number") target.setUTCFullYear(target.getUTCFullYear() + req.addYears);
-        if (typeof req.addMonths === "number") target.setUTCMonth(target.getUTCMonth() + req.addMonths);
+        // A month after 31 January is the last day of February, not a day in March.
+        const months = start.getUTCFullYear() * 12 + start.getUTCMonth() + (req.addYears ?? 0) * 12 + (req.addMonths ?? 0);
+        const year = Math.floor(months / 12);
+        const month = months - year * 12;
+        const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+        const target = new Date(Date.UTC(year, month, Math.min(start.getUTCDate(), lastDay)));
         if (typeof req.addDays === "number") target.setUTCDate(target.getUTCDate() + req.addDays);
         const resDate = formatIsoDate(target);
         return {

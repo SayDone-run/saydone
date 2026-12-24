@@ -325,6 +325,10 @@ describe("files", () => {
 
     expect(looksLikeFileWindow("Telegram", [el("Отправить", "button", 0, 0, 1, 1), el("Отмена", "button", 0, 0, 1, 1)])).toBe(false);
     expect(looksLikeFileWindow("Save As", [])).toBe(true);
+    // A question with the same two buttons is no file window; a real one has a place for the name.
+    expect(looksLikeFileWindow("Mail", [el("Cancel", "button", 0, 0, 1, 1), el("OK", "button", 0, 0, 1, 1)])).toBe(false);
+    expect(looksLikeFileWindow("Mail", [el("Cancel", "button", 0, 0, 1, 1), el("OK", "button", 0, 0, 1, 1), el("Name", "entry", 0, 0, 1, 1)])).toBe(true);
+    expect(looksLikeFileWindow("Save As", [el("Cancel", "button", 0, 0, 1, 1), el("Save", "button", 0, 0, 1, 1)])).toBe(true);
     expect(looksLikeFileWindow("Документ 1", [])).toBe(false);
     const chat = { ...hands, front: async () => win("1", "Telegram", "Telegram", 7), adapter: { ...adapter, getElementTree: async () => ({ elements: [el("Написать", "entry", 0, 0, 1, 1)] }) } as unknown as NativeUiAdapter };
     await expect(answerFileWindow(chat, ["/home/me/Договор.pdf"])).rejects.toThrow(/No window for choosing a file/);

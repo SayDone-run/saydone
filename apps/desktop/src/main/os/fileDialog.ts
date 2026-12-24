@@ -8,7 +8,13 @@ const plain = (name: string) => name.replace(/[_&…]/g, "").replace(/\(.\)$/, "
 /** The system window for picking or saving a file has both a button to go on and one to cancel. */
 export function looksLikeFileWindow(title: string, elements: Pick<NativeUiElement, "name" | "role">[]): boolean {
   const names = elements.filter((e) => /button/i.test(e.role)).map((e) => plain(e.name));
-  if (names.some((n) => CANCEL.test(n)) && names.some((n) => GO.test(n))) return true;
+  // "Delete all? Cancel / OK" has the same two buttons. A file window also has somewhere to write
+  // or pick a name, or says in its title what it is for.
+  const hasField = elements.some((e) => /text|edit|entry|combo|list|table|tree|outline|browser/i.test(e.role));
+  if (names.some((n) => CANCEL.test(n)) && names.some((n) => GO.test(n))) {
+    // "Open" or "Save" says what the window is for; a bare "OK" says nothing.
+    return names.some((n) => GO.test(n) && !/^ok$/i.test(n)) || hasField || TITLE.test(title);
+  }
   // Some systems do not name the buttons. Then the title must be all there is to go by.
   return names.length === 0 && TITLE.test(title);
 }

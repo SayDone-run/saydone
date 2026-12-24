@@ -1297,6 +1297,8 @@ export class CdpBrowserEngine {
     tag: string;
     type: string;
     isPassword: boolean;
+    /** The person can write in it although it is no form field (a message box, an editor). */
+    editable?: boolean;
   }> {
     // A click would connect by itself, so connect first: the check must never be skipped.
     if (!this.transport) await this.connectOrLaunch().catch(() => undefined);
@@ -1319,6 +1321,7 @@ export class CdpBrowserEngine {
       href: string;
       submits: boolean;
       texts: string[];
+      editable: boolean;
     }>(`(() => {
       const found = (${DEEP_QUERY_FN})(${JSON.stringify(sel)});
       if (!found) return { found: false };
@@ -1329,8 +1332,13 @@ export class CdpBrowserEngine {
       const tidy = (t) => String(t || '').replace(/\\s+/g, ' ').trim();
       const tag = el.tagName.toLowerCase();
       const button = tag === 'button' || (tag === 'input' && ['button', 'submit', 'reset', 'image'].includes(el.type));
-      const names = [el.getAttribute('aria-label'), el.getAttribute('placeholder'), el.getAttribute('title'),
-        tag === 'select' || tag === 'textarea' ? '' : (el.innerText || el.textContent), button ? el.value || el.getAttribute('alt') : '']
+      // What a picture-only control is called is often written on the picture inside it.
+      const labelledBy = (el.getAttribute('aria-labelledby') || '').split(/\\s+/).filter(Boolean)
+        .map((id) => { const n = document.getElementById(id); return n ? n.textContent : ''; }).join(' ');
+      const inside = tag === 'select' || tag === 'textarea' ? [] : Array.from(el.querySelectorAll('img[alt], [aria-label], [title], svg title')).slice(0, 6)
+        .map((n) => n.getAttribute('alt') || n.getAttribute('aria-label') || n.getAttribute('title') || n.textContent);
+      const names = [el.getAttribute('aria-label'), labelledBy, el.getAttribute('placeholder'), el.getAttribute('title'),
+        tag === 'select' || tag === 'textarea' ? '' : (el.innerText || el.textContent), button ? el.value || el.getAttribute('alt') : '', ...inside]
         .map(tidy).filter(Boolean);
       const script = el.onclick || el.hasAttribute('onclick') || Array.from(el.attributes).some((a) => /^data-(?:method|confirm|action|turbo-method)$/.test(a.name));
       const raw = el.getAttribute('href') || '';
@@ -1341,7 +1349,8 @@ export class CdpBrowserEngine {
         name: el.getAttribute('name') || '',
         id: el.id || '',
         autocomplete: el.getAttribute('autocomplete') || '',
-        label: (names[0] || el.getAttribute('name') || el.id || tag).slice(0, 80),
+        label: (names[0] || el.getAttribute('name') || el.id || '').slice(0, 80),
+        editable: Boolean(el.isContentEditable),
         role: (el.getAttribute('role') || (el.isContentEditable ? 'textbox' : '')).toLowerCase(),
         href: tag === 'a' && raw && !raw.startsWith('#') && !script ? String(el.href) : '',
         submits: Boolean(button && el.form && (el.type === 'submit' || el.type === 'image')),
@@ -1369,6 +1378,7 @@ export class CdpBrowserEngine {
       href: resolved.href,
       submits: resolved.submits,
       texts: isPassword ? [] : resolved.texts,
+      editable: Boolean(resolved.editable),
     };
   }
 
@@ -1517,6 +1527,15 @@ export class CdpBrowserEngine {
 
     const cx = el.viewportBbox.x + el.viewportBbox.width / 2;
     const cy = el.viewportBbox.y + el.viewportBbox.height / 2;
+
+    // Typing starts with a click, and a check that the visitor is a human is never for SayDone.
+    const onCheck = await this.evaluate<boolean>(
+      `(() => { const e = document.elementFromPoint(${cx}, ${cy}); return Boolean(e && e.closest(${JSON.stringify(HUMAN_CHECK_SELECTOR)})); })()`,
+    ).catch(() => false);
+    if (onCheck) {
+      await this.finishTracking();
+      throw new Error("This is a check that the visitor is a human. SayDone does not pass such checks: ask the user to do it themselves and then say \"continue\".");
+    }
 
     await this.send("Input.dispatchMouseEvent", {
       type: "mousePressed",

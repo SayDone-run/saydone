@@ -110,6 +110,17 @@ function isPlainLink(meta: ClickTargetMeta): boolean {
   return /^https?:/i.test(meta.href) && !/\/\d+\/[^/?#\d]+\/?(?:[?#]|$)/.test(meta.href);
 }
 
+const NO_TEXT_INPUTS = /^(?:button|submit|image|reset|checkbox|radio|file|range|color|hidden)$/;
+const TEXT_ROLES = /^(?:textbox|searchbox|combobox|spinbutton)$/;
+
+/** Something to write in. Typing starts with a click, so anything else would be pressed, not written in. */
+export function isTextField(meta: { tag?: string; type?: string; role?: string; editable?: boolean }): boolean {
+  const tag = (meta.tag ?? "").toLowerCase();
+  if (tag === "textarea" || meta.editable) return true;
+  if (tag === "input") return !NO_TEXT_INPUTS.test((meta.type ?? "").toLowerCase());
+  return TEXT_ROLES.test((meta.role ?? "").toLowerCase());
+}
+
 /** Decides whether a click may go ahead. Null means it is known to be harmless. */
 export function evaluateClickRisk(
   meta: ClickTargetMeta,
@@ -159,6 +170,14 @@ export function evaluateEnterRisk(
   const label = field?.trim() ?? "";
   if (label && isSearchLabel(label) && !evaluateBrowserTargetRisk({ label }, guardrails)) return null;
   return evaluateClickRisk({ label: label || "Enter", type: "submit" }, guardrails);
+}
+
+/**
+ * Text that is really key presses. A line break is Enter, Tab walks from control to control, and a
+ * space with nothing else presses the button the cursor is on. Such "text" gets the question a key press gets.
+ */
+export function textPressesKeys(text: string): boolean {
+  return /[\r\n\t]/.test(text) || (text.length > 0 && text.trim() === "");
 }
 
 const FREE_HOTKEY =

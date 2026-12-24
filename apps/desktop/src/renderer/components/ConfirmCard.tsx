@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { Check, ShieldAlert, X } from "lucide-react";
 import type { ConfirmRequest } from "../../shared/types";
 import { PillButton } from "./ui";
@@ -15,12 +15,21 @@ export const ConfirmCard: React.FC<ConfirmCardProps> = ({
   onCancel,
 }) => {
   const { action } = request;
+  // When this question appeared: a new question starts the count again.
+  const shownAt = useRef(Date.now());
+  useEffect(() => {
+    shownAt.current = Date.now();
+  }, [request.id]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       // Enter in the text field sends the words there; it must not approve anything.
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === "Enter") {
+        // Enter on a button presses that button ("Cancel" must cancel), and a key that is being
+        // held down was pressed before this card was there to read.
+        const onControl = e.target instanceof Element && e.target.closest("button, a, select, [role='button'], [contenteditable='true']");
+        if (onControl || e.repeat || Date.now() - shownAt.current < 500) return;
         e.preventDefault();
         onApprove(request.id);
       } else if (e.key === "Escape") {
