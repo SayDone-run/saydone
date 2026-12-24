@@ -577,4 +577,30 @@ describe("SayDone's own window", () => {
     expect((await engine.dispatch(call, { approvedByUser: true })).status).toBe("executed");
     expect(adapter.focusWindow).toHaveBeenCalledWith(sampleWindow.title, undefined);
   });
+
+  it("is left for the program a step names, and nothing is done in SayDone itself", async () => {
+    let front = own;
+    const adapter = createMockLinuxAdapter({
+      getActiveWindow: vi.fn(async () => front),
+      focusWindow: vi.fn(async () => (front = sampleWindow)),
+    });
+    const engine = new NativeOsEngine({ platform: "linux", nativeUiAdapter: adapter });
+    const res = await engine.dispatch({ id: "n", tool: "native_inspect", payload: { expectedWindow: sampleWindow.title } });
+    expect(res.error).toBeUndefined();
+    expect(adapter.focusWindow).toHaveBeenCalledWith(sampleWindow.title, undefined);
+  });
+
+  it("stays blocked when the named program is not open, and says which windows are", async () => {
+    const adapter = createMockLinuxAdapter({
+      getActiveWindow: vi.fn(async () => own),
+      focusWindow: vi.fn(async () => null),
+      listWindows: vi.fn(async () => [own, sampleWindow]),
+    });
+    const engine = new NativeOsEngine({ platform: "linux", nativeUiAdapter: adapter });
+    const res = await engine.dispatch({ id: "m", tool: "native_type", payload: { text: "a", expectedWindow: "No Such Program" } });
+    expect(res.error).toMatch(/own window/);
+    expect(res.error).toContain(sampleWindow.title);
+    expect(res.error).not.toContain('"SayDone"');
+    expect(adapter.typeText).not.toHaveBeenCalled();
+  });
 });
