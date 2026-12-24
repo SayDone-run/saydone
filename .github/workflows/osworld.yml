@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0, 1]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -72,7 +72,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OSW_APP_TGZ: ${{ runner.temp }}/saydone.tgz
           OSW_OUT: ${{ runner.temp }}/out
-          OSW_SHARD: ${{ matrix.shard }}/4
+          OSW_SHARD: ${{ matrix.shard }}/2
         run: |
           cd /mnt/osw/OSWorld
           cp "$GITHUB_WORKSPACE/apps/desktop/scripts/osworld/run.py" "$GITHUB_WORKSPACE/apps/desktop/scripts/osworld/guest.py" "$RUNNER_TEMP/"
