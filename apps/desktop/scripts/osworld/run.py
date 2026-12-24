@@ -38,6 +38,8 @@ if not KEY:
 os.makedirs(OUT, exist_ok=True)
 
 NEEDS = "xdotool xinput wmctrl xclip python3-gi gir1.2-atspi-2.0 poppler-utils libnotify-bin espeak-ng"
+# The person's AI did not answer at all (free limit spent, service overloaded): such a task says nothing about SayDone.
+NO_AI = re.compile(r"rate limit|HTTP 429|HTTP 503|temporarily overloaded|temporarily unavailable|Provider offline", re.I)
 GAVE_UP = re.compile(r"\b(can(?:no|')t|cannot|unable|not possible|impossible|not able|couldn't|could not|is not supported|does not exist)\b", re.I)
 
 
@@ -183,7 +185,11 @@ def one_task(env, app, tid):
             with open(os.path.join(OUT, f"{app}-{tid[:8]}.png"), "wb") as f:
                 f.write(shot)
         try:
-            row["score"] = float(env.evaluate())
+            score = float(env.evaluate())
+            if score < 1.0 and NO_AI.search(row["reply"]):
+                row["aiDidNotAnswer"] = True
+            else:
+                row["score"] = score
         except Exception as e:
             row["checkError"] = clean(e)[:300]
     except Exception as e:
@@ -202,9 +208,17 @@ def main():
     rows = []
     report = {"test": "OSWorld", "tasks": os.environ.get("OSW_TASKS", "evaluation_examples/test_small.json"), "shard": os.environ.get("OSW_SHARD", "0/1"), "model": MODEL, "secondsPerTask": SECONDS, "rows": rows}
     try:
+        silent = 0
         for app, tid in tasks:
+            if silent >= 3:
+                # Three tasks in a row without an answer from the AI: the key's limit is spent, the rest would be wasted.
+                rows.append({"app": app, "id": tid, "notRun": "the AI stopped answering"})
+                continue
             row = one_task(env, app, tid)
             rows.append(row)
+            silent = silent + 1 if row.get("aiDidNotAnswer") else 0
+            if row.get("aiDidNotAnswer"):
+                time.sleep(90)
             scored = [r for r in rows if "score" in r]
             report["scored"] = len(scored)
             report["passed"] = sum(1 for r in scored if r["score"] >= 1.0)
